@@ -50,10 +50,11 @@ async function getResponseError(response: Response): Promise<string> {
 
 /* ----------------------------- 普通 REST 请求 ----------------------------- */
 
-export function listConversations(): Promise<Conversation[]> {
+export function listConversations(signal?: AbortSignal): Promise<Conversation[]> {
   return http
     .get<Conversation[]>(API_PATH.conversations, {
       requestKey: REQUEST_KEY.conversations,
+      signal,
     })
     .then(unwrap);
 }
@@ -68,10 +69,11 @@ export function deleteConversation(id: string): Promise<void> {
   return http.delete(API_PATH.conversation(id)).then(() => undefined);
 }
 
-export function listMessages(conversationId: string): Promise<Message[]> {
+export function listMessages(conversationId: string, signal?: AbortSignal): Promise<Message[]> {
   return http
     .get<Message[]>(API_PATH.messages(conversationId), {
       requestKey: REQUEST_KEY.messages(conversationId),
+      signal,
     })
     .then(unwrap);
 }

@@ -3,6 +3,7 @@
 export const ROUTE_PATH = {
   root: '/',
   login: '/login',
+  register: '/register',
   chat: '/chat',
   analytics: '/analytics',
   settings: '/settings',

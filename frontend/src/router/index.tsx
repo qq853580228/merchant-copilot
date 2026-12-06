@@ -3,6 +3,7 @@ import { ROUTE_PATH } from '@/constants/route';
 import { ChatPage } from '@/pages/ChatPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { RegisterPage } from '@/pages/RegisterPage';
 import { RedirectIfAuthed, RequireAuth } from './guards';
 
 export const router = createBrowserRouter([
@@ -11,6 +12,14 @@ export const router = createBrowserRouter([
     element: (
       <RedirectIfAuthed>
         <LoginPage />
+      </RedirectIfAuthed>
+    ),
+  },
+  {
+    path: ROUTE_PATH.register,
+    element: (
+      <RedirectIfAuthed>
+        <RegisterPage />
       </RedirectIfAuthed>
     ),
   },

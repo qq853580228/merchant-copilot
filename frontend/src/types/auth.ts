@@ -1,5 +1,5 @@
 export interface User {
-  id: string;
+  id: string | number;
   username: string;
   nickname: string;
   avatar?: string | null;
@@ -7,9 +7,24 @@ export interface User {
   permissions: string[];
 }
 
+export interface CaptchaResponse {
+  captchaId: string;
+  image: string;
+}
+
 export interface LoginRequest {
   username: string;
   password: string;
+  captchaId: string;
+  captchaCode: string;
+}
+
+export interface RegisterRequest {
+  username: string;
+  password: string;
+  nickname?: string;
+  captchaId: string;
+  captchaCode: string;
 }
 
 export interface TokenPair {

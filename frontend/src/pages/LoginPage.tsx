@@ -1,10 +1,10 @@
 import { LockOutlined, ThunderboltFilled, UserOutlined } from '@ant-design/icons';
-import { login } from '@/api/auth';
+import { fetchCaptcha, login } from '@/api/auth';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
-import type { User } from '@/types/auth';
-import { Button, Card, Form, Input, Typography } from 'antd';
-import { useState } from 'react';
+import type { CaptchaResponse, User } from '@/types/auth';
+import { App as AntApp, Button, Card, Form, Input, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const isDemoAuth = import.meta.env.VITE_DEMO_AUTH !== 'false';
@@ -19,12 +19,34 @@ const DEMO_USER: User = {
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const { message } = AntApp.useApp();
   const setTokens = useAuthStore((state) => state.setTokens);
   const setUser = useAuthStore((state) => state.setUser);
   const [loading, setLoading] = useState(false);
+  const [captcha, setCaptcha] = useState<CaptchaResponse | null>(null);
+  const [captchaLoading, setCaptchaLoading] = useState(false);
   const [form] = Form.useForm();
 
-  async function handleFinish(values: { username: string; password: string }) {
+  async function loadCaptcha() {
+    setCaptchaLoading(true);
+    try {
+      setCaptcha(await fetchCaptcha());
+    } catch {
+      // http 拦截器已统一提示
+    } finally {
+      setCaptchaLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!isDemoAuth) void loadCaptcha();
+  }, []);
+
+  async function handleFinish(values: { username: string; password: string; captchaCode?: string }) {
+    if (!isDemoAuth && !captcha) {
+      message.warning('验证码尚未加载，请稍候');
+      return;
+    }
     setLoading(true);
     try {
       if (isDemoAuth) {
@@ -33,13 +55,22 @@ export function LoginPage() {
         setTokens('demo-access-token', 'demo-refresh-token');
         setUser(DEMO_USER);
       } else {
-        const result = await login(values);
+        const result = await login({
+          username: values.username,
+          password: values.password,
+          captchaId: captcha!.captchaId,
+          captchaCode: values.captchaCode || '',
+        });
         setTokens(result.accessToken, result.refreshToken);
         setUser(result.user);
       }
       navigate(ROUTE_PATH.root, { replace: true });
     } catch {
-      // http 拦截器已统一提示错误
+      // 登录失败后刷新一次性验证码
+      if (!isDemoAuth) {
+        form.setFieldValue('captchaCode', '');
+        void loadCaptcha();
+      }
     } finally {
       setLoading(false);
     }
@@ -78,15 +109,57 @@ export function LoginPage() {
             label="密码"
             name="password"
             rules={[{ required: true, message: '请输入密码' }]}
-            initialValue="Admin@123"
+            initialValue="666666"
           >
             <Input.Password prefix={<LockOutlined />} placeholder="请输入密码" size="large" />
           </Form.Item>
-          <Form.Item style={{ marginBottom: 0 }}>
+          {!isDemoAuth && (
+            <Form.Item
+              label="验证码"
+              name="captchaCode"
+              rules={[{ required: true, message: '请输入验证码' }]}
+            >
+              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                <Input placeholder="请输入验证码" size="large" style={{ flex: 1 }} />
+                {captcha?.image ? (
+                  <img
+                    src={captcha.image}
+                    alt="验证码"
+                    title="点击刷新验证码"
+                    onClick={() => void loadCaptcha()}
+                    style={{
+                      height: 40,
+                      cursor: 'pointer',
+                      borderRadius: 6,
+                      border: '1px solid #d9d9d9',
+                    }}
+                  />
+                ) : (
+                  <Button size="large" loading={captchaLoading} onClick={() => void loadCaptcha()}>
+                    加载
+                  </Button>
+                )}
+              </div>
+            </Form.Item>
+          )}
+          <Form.Item style={{ marginBottom: 8 }}>
             <Button type="primary" htmlType="submit" block size="large" loading={loading}>
               登 录
             </Button>
           </Form.Item>
+          {!isDemoAuth && (
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              还没有账号？
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0 }}
+                onClick={() => navigate(ROUTE_PATH.register)}
+              >
+                立即注册
+              </Button>
+            </Typography.Text>
+          )}
         </Form>
       </Card>
     </div>

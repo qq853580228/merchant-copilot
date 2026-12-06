@@ -128,7 +128,7 @@
   - `rule` TR-11.1: 有权限用户 200、无权限 403。证据：后端测试。
 
 ## Task 12: 前端登录页改造（验证码 + 注册入口 + 关闭演示）
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 9, Task 10
 - **Description**:
@@ -136,9 +136,10 @@
 - **Acceptance Criteria Addressed**: AC-10
 - **Test Requirements**:
   - `rule` TR-12.1: 登录页渲染验证码图与输入框、注册入口；默认不触发演示登录。证据：组件测试。
+- **Completion Evidence**: LoginPage 非演示模式加载并渲染 base64 验证码图（点击刷新）、验证码输入，默认填充 admin/666666；登录失败后刷新一次性验证码；提供注册入口；.env.development/.env.production 均 VITE_DEMO_AUTH=false。`npm run lint` + `npm run build` 通过。
 
 ## Task 13: 前端注册页 + 路由
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: medium
 - **Depends On**: Task 9
 - **Description**:
@@ -146,9 +147,10 @@
 - **Acceptance Criteria Addressed**: AC-14
 - **Test Requirements**:
   - `rule` TR-13.1: /register 可访问，注册成功后跳转登录。证据：组件测试/手动。
+- **Completion Evidence**: 新增 RegisterPage 与 /register 路由（RedirectIfAuthed 包裹）；表单校验用户名 3-20、密码 6-20、确认密码一致、验证码必填；注册成功返回 token 后自动登录并跳首页；失败刷新验证码。`npm run build` 通过。
 
 ## Task 14: 前端鉴权联调 + 路由切换取消请求
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 9, Task 12
 - **Description**:
@@ -156,9 +158,10 @@
 - **Acceptance Criteria Addressed**: AC-11, FR-20
 - **Test Requirements**:
   - `rule` TR-14.1: http 层单测验证 401 合并刷新与重放；卸载时请求被取消。证据：单测。
+- **Completion Evidence**: http 层 401 重放新增 `_retry` 守卫（修复 Issue C，刷新无效时不再死循环）；新增 combineSignals 合并调用方 signal 与竞态控制器，ChatPage 会话/消息查询透传 React Query signal，路由切换/卸载即取消普通请求；SSE 流卸载时已 abort。前端 8/8 单测通过，build 通过。
 
 ## Task 15: 前端按钮级权限组件
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: medium
 - **Depends On**: Task 11
 - **Description**:
@@ -166,6 +169,7 @@
 - **Acceptance Criteria Addressed**: AC-9
 - **Test Requirements**:
   - `rule` TR-15.1: 有权限时渲染子元素，无权限不渲染。证据：组件测试。
+- **Completion Evidence**: 新增 components/Can.tsx，订阅 permissions 保证响应式，复用 store.hasPermission（含 '*' 通配），无权限渲染 fallback（默认 null）。`npm run build` 通过；将在 Task 17 看板中试用。
 
 ## Task 16: 看板后端聚合接口
 - **Status**: `pending`

@@ -66,12 +66,12 @@ export function ChatPage() {
 
   const conversationsQuery = useQuery({
     queryKey: conversationsKey,
-    queryFn: listConversations,
+    queryFn: ({ signal }) => listConversations(signal),
   });
 
   const messagesQuery = useQuery({
     queryKey: messagesKey(activeId || 'none'),
-    queryFn: () => listMessages(activeId!),
+    queryFn: ({ signal }) => listMessages(activeId!, signal),
     enabled: Boolean(activeId),
   });
 

@@ -2,6 +2,7 @@ import axios, {
   AxiosError,
   type AxiosInstance,
   type AxiosResponse,
+  type GenericAbortSignal,
   type InternalAxiosRequestConfig,
 } from 'axios';
 import { message } from 'antd';
@@ -20,6 +21,8 @@ type Config = InternalAxiosRequestConfig & {
   requestKey?: string;
   retry?: number;
   retryCount?: number;
+  /** 标记该请求已因 401 重放过一次，防止刷新无效时死循环 */
+  _retry?: boolean;
 };
 
 /** 同 requestKey 未完成的请求控制器：新请求进来会先 abort 旧请求，解决竞态 */
@@ -31,6 +34,20 @@ function cancelByKey(key: string): void {
     controller.abort();
     pendingControllers.delete(key);
   }
+}
+
+/** 合并多个 AbortSignal：任一触发即取消，用于同时支持竞态取消与组件卸载取消 */
+function combineSignals(...signals: Array<GenericAbortSignal | undefined>): AbortSignal {
+  const controller = new AbortController();
+  for (const signal of signals) {
+    if (!signal) continue;
+    if (signal.aborted) {
+      controller.abort();
+      break;
+    }
+    signal.addEventListener?.('abort', () => controller.abort(), { once: true });
+  }
+  return controller.signal;
 }
 
 /** 并发控制信号量：超过 MAX_CONCURRENCY 的请求排队等待 */
@@ -130,12 +147,17 @@ export const http: AxiosInstance = axios.create({
 });
 
 http.interceptors.request.use(async (config: Config) => {
+  // 调用方传入的 signal（如 React Query 卸载取消）先暂存，再与竞态控制器合并
+  const callerSignal = config.signal;
   // 1. 竞态取消：同 key 的旧请求先 abort
   if (config.requestKey) {
     cancelByKey(config.requestKey);
     const controller = new AbortController();
-    config.signal = controller.signal;
+    config.signal = combineSignals(callerSignal, controller.signal);
     pendingControllers.set(config.requestKey, controller);
+  } else if (callerSignal) {
+    // 无 requestKey 时也要透传调用方 signal，保证卸载能取消普通请求
+    config.signal = callerSignal;
   }
 
   // 2. 注入 token
@@ -192,6 +214,16 @@ http.interceptors.response.use(
       error.response?.status === HTTP_STATUS.UNAUTHORIZED &&
       config.url !== API_PATH.refresh
     ) {
+      // 已重放过一次仍 401：刷新无效，不再循环，直接清理登录态并跳登录
+      if (config._retry) {
+        useAuthStore.getState().clearAuth();
+        if (window.location.pathname !== ROUTE_PATH.login) {
+          message.error('登录已过期，请重新登录');
+          window.location.assign(ROUTE_PATH.login);
+        }
+        return Promise.reject(error);
+      }
+      config._retry = true;
       const newToken = await refreshAccessToken();
       if (newToken) {
         config.headers.Authorization = `Bearer ${newToken}`;

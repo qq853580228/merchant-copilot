@@ -18,9 +18,11 @@ export const API_PATH = {
     `/api/conversations/${encodeURIComponent(id)}/messages/stream`,
 
   login: '/api/auth/login',
+  register: '/api/auth/register',
   refresh: '/api/auth/refresh',
   logout: '/api/auth/logout',
   me: '/api/auth/me',
+  captcha: '/api/auth/captcha',
 } as const;
 
 /** 竞态取消用的请求 key：同 key 的新请求会取消未完成的旧请求 */
