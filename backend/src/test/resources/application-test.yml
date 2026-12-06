@@ -14,6 +14,10 @@ spring:
       chat: none
 
 app:
+  auth:
+    # 测试环境关闭验证码校验，登录只需用户名密码
+    captcha:
+      enabled: false
   chat:
     rate-limit:
       enabled: false

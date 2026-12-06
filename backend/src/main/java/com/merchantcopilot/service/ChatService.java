@@ -5,9 +5,9 @@ import com.merchantcopilot.ai.ModelChunk;
 import com.merchantcopilot.dto.ChatEventPayloads;
 import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.model.MessageStatus;
+import com.merchantcopilot.security.CurrentUserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -26,20 +26,21 @@ public class ChatService {
     private final ConversationService conversationService;
     private final ChatModelClient chatModelClient;
     private final ChatRateLimiter rateLimiter;
-    private final String demoOwner;
+    private final CurrentUserService currentUserService;
 
     public ChatService(ConversationService conversationService, ChatModelClient chatModelClient,
-            ChatRateLimiter rateLimiter, @Value("${app.demo-owner:demo-owner}") String demoOwner) {
+            ChatRateLimiter rateLimiter, CurrentUserService currentUserService) {
         this.conversationService = conversationService;
         this.chatModelClient = chatModelClient;
         this.rateLimiter = rateLimiter;
-        this.demoOwner = demoOwner;
+        this.currentUserService = currentUserService;
     }
 
     public Flux<ServerSentEvent<Object>> stream(String conversationId, StreamMessageRequest request) {
-        rateLimiter.check(demoOwner);
+        String owner = String.valueOf(currentUserService.currentUserId());
+        rateLimiter.check(owner);
         String model = chatModelClient.modelName();
-        PreparedChat prepared = conversationService.prepareChat(conversationId, request, model);
+        PreparedChat prepared = conversationService.prepareChat(conversationId, request, model, owner);
         String messageId = prepared.assistantMessageId();
 
         long startedNanos = System.nanoTime();
@@ -63,7 +64,7 @@ public class ChatService {
                     long durationMs = elapsedMillis(startedNanos);
                     Long measuredTtft = nullableTtft(ttftMs.get());
                     finishOnce(finished, messageId, conversationId, answer.toString(), MessageStatus.DONE, model,
-                            durationMs, measuredTtft);
+                            durationMs, measuredTtft, owner);
                     return event("done", new ChatEventPayloads.Done(messageId, MessageStatus.DONE.getValue(),
                             durationMs, measuredTtft, promptTokens.get(), completionTokens.get()));
                 }));
@@ -72,19 +73,20 @@ public class ChatService {
                 .onErrorResume(error -> {
                     long durationMs = elapsedMillis(startedNanos);
                     finishOnce(finished, messageId, conversationId, answer.toString(), MessageStatus.ERROR, model,
-                            durationMs, nullableTtft(ttftMs.get()));
+                            durationMs, nullableTtft(ttftMs.get()), owner);
                     log.warn("Chat stream failed for message {} ({})", messageId, error.getClass().getSimpleName());
                     return Mono.just(event("error", new ChatEventPayloads.Error(
                             "AI 服务暂时不可用，请稍后重试", messageId, true)));
                 })
                 .doOnCancel(() -> finishOnce(finished, messageId, conversationId, answer.toString(),
-                        MessageStatus.STOPPED, model, elapsedMillis(startedNanos), nullableTtft(ttftMs.get())));
+                        MessageStatus.STOPPED, model, elapsedMillis(startedNanos), nullableTtft(ttftMs.get()), owner));
     }
 
     private void finishOnce(AtomicBoolean finished, String messageId, String conversationId, String content,
-            MessageStatus status, String model, Long durationMs, Long ttftMs) {
+            MessageStatus status, String model, Long durationMs, Long ttftMs, String owner) {
         if (finished.compareAndSet(false, true)) {
-            conversationService.completeMessage(messageId, conversationId, content, status, model, durationMs, ttftMs);
+            conversationService.completeMessage(messageId, conversationId, content, status, model, durationMs, ttftMs,
+                    owner);
         }
     }
 

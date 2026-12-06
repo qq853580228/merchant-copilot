@@ -8,6 +8,9 @@ import com.merchantcopilot.model.Conversation;
 import com.merchantcopilot.model.Message;
 import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
+import com.merchantcopilot.test.TestSecurity;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +26,8 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,6 +49,27 @@ class ConversationFlowIntegrationTest {
     private ChatService chatService;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    private String accessToken;
+
+    @BeforeEach
+    void loginAndSetContext() throws Exception {
+        TestSecurity.setCurrentUser();
+        String body = "{\"username\":\"admin\",\"password\":\"666666\",\"captchaId\":\"test\",\"captchaCode\":\"test\"}";
+        HttpResponse<String> loginResponse = httpClient.send(HttpRequest.newBuilder()
+                        .uri(URI.create(apiUrl("/api/auth/login")))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(loginResponse.statusCode()).isEqualTo(200);
+        this.accessToken = extractAccessToken(loginResponse.body());
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        TestSecurity.clear();
+    }
 
     @Test
     void demoConversationAndRegenerationWorkWithoutExternalServices() throws Exception {
@@ -80,6 +106,7 @@ class ConversationFlowIntegrationTest {
 
         HttpResponse<String> messagesResponse = httpClient.send(HttpRequest.newBuilder()
                         .uri(URI.create(apiUrl("/api/conversations/" + conversation.getId() + "/messages")))
+                        .header("Authorization", "Bearer " + accessToken)
                         .GET().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(messagesResponse.statusCode()).isEqualTo(200);
         assertThat(messagesResponse.body()).contains("\"status\":\"done\"")
@@ -103,6 +130,7 @@ class ConversationFlowIntegrationTest {
 
         HttpResponse<String> deleteResponse = httpClient.send(HttpRequest.newBuilder()
                         .uri(URI.create(apiUrl("/api/conversations/" + conversation.getId())))
+                        .header("Authorization", "Bearer " + accessToken)
                         .DELETE().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(deleteResponse.statusCode()).isEqualTo(204);
         assertThat(conversationService.listConversations()).isEmpty();
@@ -129,8 +157,17 @@ class ConversationFlowIntegrationTest {
                 .uri(URI.create(apiUrl("/api/conversations/" + conversationId + "/messages/stream")))
                 .header("Content-Type", "application/json")
                 .header("Accept", "text/event-stream")
+                .header("Authorization", "Bearer " + accessToken)
                 .POST(HttpRequest.BodyPublishers.ofString(json))
                 .build();
+    }
+
+    private static String extractAccessToken(String body) {
+        Matcher matcher = Pattern.compile("\"accessToken\":\"([^\"]+)\"").matcher(body);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        throw new AssertionError("登录响应缺少 accessToken: " + body);
     }
 
     private String apiUrl(String path) {

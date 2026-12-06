@@ -8,6 +8,8 @@ import com.merchantcopilot.dto.ChatEventPayloads;
 import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
+import com.merchantcopilot.security.CurrentUserService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -39,11 +41,18 @@ class ChatServiceTest {
     private ConversationService conversationService;
     @Mock
     private ChatRateLimiter rateLimiter;
+    @Mock
+    private CurrentUserService currentUserService;
+
+    @BeforeEach
+    void setUp() {
+        when(currentUserService.currentUserId()).thenReturn(1L);
+    }
 
     @Test
     void demoStreamEmitsNamedEventsAndPersistsDoneAnswer() {
         ChatService chatService = new ChatService(conversationService, new DemoChatModelClient(), rateLimiter,
-                "demo-owner");
+                currentUserService);
         givenPreparedChat("demo-merchant-copilot");
 
         List<ServerSentEvent<Object>> events = chatService.stream(CONVERSATION_ID,
@@ -70,8 +79,8 @@ class ChatServiceTest {
 
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
                 argThat(content -> content.contains("经营摘要（演示）")), eq(MessageStatus.DONE),
-                eq("demo-merchant-copilot"), anyLong(), isNotNull());
-        verify(rateLimiter).check("demo-owner");
+                eq("demo-merchant-copilot"), anyLong(), isNotNull(), eq("1"));
+        verify(rateLimiter).check("1");
     }
 
     @Test
@@ -88,7 +97,7 @@ class ChatServiceTest {
                         Flux.error(new IllegalStateException("upstream failed")));
             }
         };
-        ChatService chatService = new ChatService(conversationService, failingClient, rateLimiter, "demo-owner");
+        ChatService chatService = new ChatService(conversationService, failingClient, rateLimiter, currentUserService);
         givenPreparedChat("failing-model");
 
         List<ServerSentEvent<Object>> events = chatService.stream(CONVERSATION_ID,
@@ -100,7 +109,7 @@ class ChatServiceTest {
         assertThat(error.messageId()).isEqualTo(MESSAGE_ID);
         assertThat(error.retryable()).isTrue();
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID), eq("已生成部分"),
-                eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull());
+                eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull(), eq("1"));
     }
 
     @Test
@@ -117,7 +126,7 @@ class ChatServiceTest {
             }
         };
         ChatService chatService = new ChatService(conversationService, nonCompletingClient, rateLimiter,
-                "demo-owner");
+                currentUserService);
         givenPreparedChat("slow-model");
 
         StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false)))
@@ -127,11 +136,12 @@ class ChatServiceTest {
                 .verify(Duration.ofSeconds(5));
 
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID), eq("部分内容"),
-                eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull());
+                eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull(), eq("1"));
     }
 
     private void givenPreparedChat(String model) {
-        when(conversationService.prepareChat(eq(CONVERSATION_ID), any(StreamMessageRequest.class), eq(model)))
+        when(conversationService.prepareChat(eq(CONVERSATION_ID), any(StreamMessageRequest.class), eq(model),
+                eq("1")))
                 .thenReturn(new PreparedChat(MESSAGE_ID,
                         List.of(new ModelMessage(MessageRole.USER, "分析新品销售"))));
     }

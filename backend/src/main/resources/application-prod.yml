@@ -1,0 +1,9 @@
+# 生产环境配置
+app:
+  auth:
+    # 生产环境不固定验证码，必须通过环境变量注入 JWT 密钥
+    dev-verification-code: ""
+    seed:
+      enabled: false
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}

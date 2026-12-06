@@ -1,0 +1,18 @@
+# 开发环境配置（默认激活）
+spring:
+  datasource:
+    # 本地 MySQL 默认 root/root；可被环境变量 DB_USERNAME / DB_PASSWORD 覆盖
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
+
+app:
+  auth:
+    # dev 环境手机/邮箱验证码固定返回 666666，prod 置空走真实通道
+    dev-verification-code: "666666"
+    seed:
+      # dev 启动时保证存在测试账号 admin / 666666
+      enabled: true
+      admin-username: admin
+      admin-password: "666666"
+  cors:
+    allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"

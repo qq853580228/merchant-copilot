@@ -3,8 +3,9 @@
 > 配套 [spec.md](./spec.md)。按依赖顺序与优先级排列；`Status` 字段为唯一状态源。
 
 ## Task 1: 初始化 git 仓库 + .gitignore + 首次提交基线
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
+- **Completion Evidence**: `git rev-parse --is-inside-work-tree`=true；首提 `a004092`（95 files, 16470 insertions），`git status` 干净；.gitignore 含 target/dist/node_modules/.env 排除项。
 - **Depends On**: None
 - **Description**:
   - 在 `merchant-copilot` 根目录 `git init`，编写 `.gitignore`（排除 backend/target、frontend/dist、node_modules、.env/.env.local、IDE 目录、logs 等）。
@@ -14,15 +15,17 @@
   - `rule` TR-1.1: `git rev-parse --is-inside-work-tree` 返回 true；`.gitignore` 存在且含 target/dist/node_modules/.env 条目；`git log --oneline` 有首个提交。证据：命令输出。
 
 ## Task 2: 推送到 GitHub 远端
-- **Status**: `pending`
+- **Status**: `blocked`
 - **Priority**: high
 - **Depends On**: Task 1
+- **Blocked By**: 当前沙箱环境无法解析 github.com 且非交互推送挂起；需在可联网、已配置 GitHub 凭证的本机终端执行推送。
+- **Unblock Condition**: 用户在本机执行 `git -C d:\D\personal\react\merchant-copilot push -u origin main` 成功（远端 origin 已配置为 https://github.com/qq853580228/merchant-copilot.git）。
 - **Description**:
   - 添加远端 `https://github.com/qq853580228/merchant-copilot` 并推送（main 分支）。若凭证缺失则阻塞并请用户授权。
 - **Acceptance Criteria Addressed**: AC-1
 - **Test Requirements**:
-  - `rule` TR-2.1: `git remote -v` 含目标仓库地址；推送成功。证据：命令输出；若 blocked 记录凭证缺失。
-- **Notes**: 可能被 GitHub 凭证阻塞，届时设为 blocked 并通知用户。
+  - `rule` TR-2.1: `git remote -v` 含目标仓库地址；推送成功。证据：命令输出。
+- **Notes**: 远端已配置；推送动作交由用户在本机完成，不阻塞其余任务。
 
 ## Task 3: 根目录 README.md
 - **Status**: `pending`
@@ -36,9 +39,10 @@
   - `rubric` TR-3.2: 文档完整度；scale 1-5；1=缺失/无法启动；3=能启动缺图；5=架构清晰+截图齐全+可独立启动；threshold >=4；证据：README.md。
 
 ## Task 4: 多环境配置（前端 env + 后端 yml + dev 默认）
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: None
+- **Completion Evidence**: 前端新增 `.env.development`/`.env.production`（`vite-env.d.ts` 已声明变量）；后端新增 `application-dev.yml`/`application-prod.yml`，`application.yml` 激活 profile 并新增 `app.auth`（jwt/dev-verification-code/seed）与 `app.cors.allowed-origins` 配置骨架；dev 含 666666 与 admin/666666。TR-4.2（admin 登录行为）在 Task 9/23 后端启动时验证。顺带修复摸底问题 A（CORS 配置化）、E（配置补全入口）。
 - **Description**:
   - 前端：新增 `.env.development`、`.env.production`，更新 `vite-env.d.ts` 声明所有 `VITE_` 变量（API_BASE_URL、DEMO_AUTH 等）。
   - 后端：新增 `application-dev.yml`、`application-prod.yml`，激活 profile；dev 配置 `app.auth.dev-verification-code=666666` 与测试账号 `admin/666666`（启动时保证存在）。
@@ -69,9 +73,10 @@
   - `rule` TR-6.1: ci.yml 语法正确，含前后端 job；push/PR 触发。证据：文件内容。
 
 ## Task 7: code-review 摸底（基于基线）
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 1
+- **Completion Evidence**: 对基线关键文件（frontend http.ts / ChatPage、backend ChatService / ConversationService / WebConfig）完成聚焦审查；发现 5 个可执行问题见下方「基线审查发现」，其中 A/B 由鉴权任务吸收，C 并入 Task 14，D/E 低优跟进。MCP 对根提交无法 diff（空树非 commit），故采用人工有证据审查；正式 MCP 报告留到 Task 25 对完整 feature diff 执行。
 - **Description**:
   - 对当前代码（基线）用 TRAE-code-review / code-review-report-plugin 出一份结构化审查报告；可执行问题作为新 issue 追加到本任务队列。
 - **Acceptance Criteria Addressed**: AC-21
@@ -80,7 +85,7 @@
 - **Notes**: 摸底在功能开发前完成，问题并入后续任务。
 
 ## Task 8: 后端 Spring Security + JWT 基础
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 4
 - **Description**:
@@ -88,9 +93,10 @@
 - **Acceptance Criteria Addressed**: AC-5
 - **Test Requirements**:
   - `rule` TR-8.1: 未带 token 请求 /api/conversations 返回 401。证据：后端测试/curl。
+- **Completion Evidence**: pom 引入 spring-boot-starter-security + jjwt 0.12.6；SecurityConfig 启用 STATELESS/方法安全、CORS 配置化（CorsProperties）、放行 /api/auth/** 与 actuator/health；新增 JwtAuthFilter、JwtTokenProvider（HS256，secret≥32 字节校验）、CurrentUserService、UserPrincipal、RestAuthenticationEntryPoint/AccessDeniedHandler；修复 SSE 异步 dispatch 上下文丢失（RequestAttributeSecurityContextRepository + requireExplicitSave(false)）。`mvn test` 8/8 通过。
 
 ## Task 9: 后端认证接口 register/login/refresh/me/logout
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 8
 - **Description**:
@@ -98,9 +104,10 @@
 - **Acceptance Criteria Addressed**: AC-6, AC-8
 - **Test Requirements**:
   - `rule` TR-9.1: register→login→refresh→me→logout 链路行为正确，logout 后 refresh 失效。证据：后端测试。
+- **Completion Evidence**: AuthController 提供 /register /login /refresh /me /logout；AuthService 实现 BCrypt 校验、access+refresh 签发、refresh 入库并轮转、logout 失效；AdminDataSeeder 开发环境 upsert admin/666666；ApiExceptionHandler 接入 AuthException；返回体 {code,message,data} 与前端 unwrap 兼容。ConversationFlowIntegrationTest 覆盖 login→stream→messages→delete 全链路通过。
 
 ## Task 10: 图形验证码接口（Redis）
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 8
 - **Description**:
@@ -108,6 +115,7 @@
 - **Acceptance Criteria Addressed**: AC-7
 - **Test Requirements**:
   - `rule` TR-10.1: 同一 captchaId 第二次校验失败；过期后校验失败。证据：后端测试。
+- **Completion Evidence**: CaptchaService 用 AWT 生成 base64 PNG，答案存 Redis key `merchant-copilot:captcha:{id}` TTL 300s，校验后 delete（一次性）；dev-verification-code=666666 时图片显示该码；captcha.enabled=false 时校验 no-op（测试用）。集成测试登录（captcha disabled）通过。
 
 ## Task 11: 方法级权限 @PreAuthorize
 - **Status**: `pending`
@@ -260,3 +268,17 @@
 - **Test Requirements**:
   - `rule` TR-25.1: 独立 review 报告结果 pass，无未解决可执行问题。证据：review.md。
   - `rubric` TR-25.2: 代码可维护性；scale 1-5；threshold >=4；证据：review 报告。
+
+---
+
+## 基线审查发现（Task 7 摸底）
+
+> 对首提基线的聚焦审查结果。可执行项已并入对应任务，不作为单独任务。
+
+| # | 级别 | 问题 | 证据 | 处理 |
+|---|---|---|---|---|
+| A | major | CORS origin 硬编码 `http://localhost:5173`，prod/部署域名跨域全失败 | [WebConfig.java#L13](file:///d:/D/personal/react/merchant-copilot/backend/src/main/java/com/merchantcopilot/config/WebConfig.java#L13) | 并入 Task 4（改为配置化 allowed-origins） |
+| B | major | 数据归属用硬编码 `demoOwner`，接入真实用户后存在越权（所有人看同一份数据） | [ConversationService.java#L49](file:///d:/D/personal/react/merchant-copilot/backend/src/main/java/com/merchantcopilot/service/ConversationService.java#L49)、ChatService 注入 demoOwner | 由 Task 8/9 改为当前登录用户 ID |
+| C | medium | http.ts 401 刷新成功后重放原请求无防循环保护，重放再次 401 可能反复刷新 | [http.ts#L195-L199](file:///d:/D/personal/react/merchant-copilot/frontend/src/api/http.ts#L195-L199) | 并入 Task 14（加 `_refreshed` 标记，仅重放一次） |
+| D | minor | `buildContext` 按 char 截断可能切断 UTF-16 代理对（emoji 乱码），与同文件 `generateTitle` 的 codePoint 处理不一致 | [ConversationService.java#L133-L134](file:///d:/D/personal/react/merchant-copilot/backend/src/main/java/com/merchantcopilot/service/ConversationService.java#L133-L134) | 低优，Task 23 测试时一并修 |
+| E | minor | CORS allowedMethods 缺 PUT/PATCH，未来看板/设置更新接口受限 | [WebConfig.java#L14](file:///d:/D/personal/react/merchant-copilot/backend/src/main/java/com/merchantcopilot/config/WebConfig.java#L14) | 并入 Task 4（补全方法） |

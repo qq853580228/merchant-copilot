@@ -11,6 +11,7 @@ import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
 import com.merchantcopilot.persistence.ConversationMapper;
 import com.merchantcopilot.persistence.MessageMapper;
+import com.merchantcopilot.security.CurrentUserService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,24 +30,28 @@ public class ConversationService {
 
     private final ConversationMapper conversationMapper;
     private final MessageMapper messageMapper;
-    private final String demoOwner;
+    private final CurrentUserService currentUserService;
     private final int maxContextMessages;
     private final int maxContextCharacters;
 
     public ConversationService(ConversationMapper conversationMapper, MessageMapper messageMapper,
-            @Value("${app.demo-owner:demo-owner}") String demoOwner,
+            CurrentUserService currentUserService,
             @Value("${app.chat.max-context-messages:20}") int maxContextMessages,
             @Value("${app.chat.max-context-characters:12000}") int maxContextCharacters) {
         this.conversationMapper = conversationMapper;
         this.messageMapper = messageMapper;
-        this.demoOwner = demoOwner;
+        this.currentUserService = currentUserService;
         this.maxContextMessages = maxContextMessages;
         this.maxContextCharacters = maxContextCharacters;
     }
 
+    private String owner() {
+        return String.valueOf(currentUserService.currentUserId());
+    }
+
     @Transactional(readOnly = true)
     public List<Conversation> listConversations() {
-        return conversationMapper.findAllByOwner(demoOwner);
+        return conversationMapper.findAllByOwner(owner());
     }
 
     @Transactional
@@ -54,7 +59,7 @@ public class ConversationService {
         String requestedTitle = request == null ? null : request.title();
         String title = requestedTitle == null || requestedTitle.isBlank() ? DEFAULT_TITLE : requestedTitle.trim();
         Instant now = Instant.now();
-        Conversation conversation = new Conversation(UUID.randomUUID().toString(), demoOwner, title, now, now);
+        Conversation conversation = new Conversation(UUID.randomUUID().toString(), owner(), title, now, now);
         conversationMapper.insert(conversation);
         return conversation;
     }
@@ -62,7 +67,7 @@ public class ConversationService {
     @Transactional
     public void deleteConversation(String id) {
         getOwnedConversation(id);
-        if (conversationMapper.deleteByIdAndOwner(id, demoOwner) == 0) {
+        if (conversationMapper.deleteByIdAndOwner(id, owner()) == 0) {
             throw new ConversationNotFoundException(id);
         }
     }
@@ -74,8 +79,9 @@ public class ConversationService {
     }
 
     @Transactional
-    public PreparedChat prepareChat(String conversationId, StreamMessageRequest request, String modelName) {
-        Conversation conversation = getOwnedConversation(conversationId);
+    public PreparedChat prepareChat(String conversationId, StreamMessageRequest request, String modelName,
+            String owner) {
+        Conversation conversation = getOwnedConversation(conversationId, owner);
         List<ModelMessage> context;
 
         if (request.regenerate()) {
@@ -92,7 +98,7 @@ public class ConversationService {
                     content, MessageStatus.DONE, null, Instant.now(), null, null);
             messageMapper.insert(userMessage);
             if (existingMessageCount == 0 && DEFAULT_TITLE.equals(conversation.getTitle())) {
-                conversationMapper.updateTitle(conversationId, demoOwner, generateTitle(content), Instant.now());
+                conversationMapper.updateTitle(conversationId, owner, generateTitle(content), Instant.now());
             }
             context = buildContext(conversationId);
         }
@@ -100,21 +106,25 @@ public class ConversationService {
         Message assistantMessage = new Message(UUID.randomUUID().toString(), conversationId, MessageRole.ASSISTANT,
                 "", MessageStatus.STREAMING, modelName, Instant.now(), null, null);
         messageMapper.insert(assistantMessage);
-        conversationMapper.touch(conversationId, demoOwner, Instant.now());
+        conversationMapper.touch(conversationId, owner, Instant.now());
         return new PreparedChat(assistantMessage.getId(), context);
     }
 
     @Transactional
     public void completeMessage(String messageId, String conversationId, String content, MessageStatus status,
-            String model, Long durationMs, Long ttftMs) {
+            String model, Long durationMs, Long ttftMs, String owner) {
         int updated = messageMapper.completeStreaming(messageId, content, status, model, durationMs, ttftMs);
         if (updated > 0) {
-            conversationMapper.touch(conversationId, demoOwner, Instant.now());
+            conversationMapper.touch(conversationId, owner, Instant.now());
         }
     }
 
     private Conversation getOwnedConversation(String id) {
-        Conversation conversation = conversationMapper.findByIdAndOwner(id, demoOwner);
+        return getOwnedConversation(id, owner());
+    }
+
+    private Conversation getOwnedConversation(String id, String owner) {
+        Conversation conversation = conversationMapper.findByIdAndOwner(id, owner);
         if (conversation == null) {
             throw new ConversationNotFoundException(id);
         }

@@ -1,6 +1,7 @@
 package com.merchantcopilot.controller;
 
 import com.merchantcopilot.dto.ApiErrorResponse;
+import com.merchantcopilot.exception.AuthException;
 import com.merchantcopilot.exception.ChatRequestException;
 import com.merchantcopilot.exception.ConversationNotFoundException;
 import com.merchantcopilot.exception.RateLimitExceededException;
@@ -32,6 +33,12 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleChatRequest(ChatRequestException exception,
             HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, "INVALID_CHAT_REQUEST", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(AuthException.class)
+    public ResponseEntity<ApiErrorResponse> handleAuth(AuthException exception,
+            HttpServletRequest request) {
+        return response(exception.getStatus(), exception.getCode(), exception.getMessage(), request);
     }
 
     @ExceptionHandler(RateLimitExceededException.class)

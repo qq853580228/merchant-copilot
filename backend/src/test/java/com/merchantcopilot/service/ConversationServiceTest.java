@@ -8,6 +8,7 @@ import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
 import com.merchantcopilot.persistence.ConversationMapper;
 import com.merchantcopilot.persistence.MessageMapper;
+import com.merchantcopilot.security.CurrentUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,19 +34,21 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class ConversationServiceTest {
 
-    private static final String OWNER = "demo-owner";
+    private static final String OWNER = "1";
     private static final String CONVERSATION_ID = "conversation-1";
 
     @Mock
     private ConversationMapper conversationMapper;
     @Mock
     private MessageMapper messageMapper;
+    @Mock
+    private CurrentUserService currentUserService;
 
     private ConversationService conversationService;
 
     @BeforeEach
     void setUp() {
-        conversationService = new ConversationService(conversationMapper, messageMapper, OWNER, 20, 12000);
+        conversationService = new ConversationService(conversationMapper, messageMapper, currentUserService, 20, 12000);
     }
 
     @Test
@@ -61,7 +64,7 @@ class ConversationServiceTest {
                 .thenAnswer(invocation -> List.of(insertedMessages.get(0)));
 
         PreparedChat prepared = conversationService.prepareChat(CONVERSATION_ID,
-                new StreamMessageRequest("  分析本店利润  ", false), "demo-merchant-copilot");
+                new StreamMessageRequest("  分析本店利润  ", false), "demo-merchant-copilot", OWNER);
 
         assertThat(insertedMessages).hasSize(2);
         Message user = insertedMessages.get(0);
@@ -89,7 +92,7 @@ class ConversationServiceTest {
         when(messageMapper.findRecent(CONVERSATION_ID, 20)).thenReturn(List.of(latestUser));
 
         PreparedChat prepared = conversationService.prepareChat(CONVERSATION_ID,
-                new StreamMessageRequest("重新生成", true), "demo-merchant-copilot");
+                new StreamMessageRequest("重新生成", true), "demo-merchant-copilot", OWNER);
 
         ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
         verify(messageMapper).insert(messageCaptor.capture());
@@ -108,7 +111,7 @@ class ConversationServiceTest {
         when(conversationMapper.findByIdAndOwner(CONVERSATION_ID, OWNER)).thenReturn(null);
 
         assertThatThrownBy(() -> conversationService.prepareChat(CONVERSATION_ID,
-                new StreamMessageRequest("问题", false), "demo-merchant-copilot"))
+                new StreamMessageRequest("问题", false), "demo-merchant-copilot", OWNER))
                 .isInstanceOf(ConversationNotFoundException.class);
 
         verifyNoInteractions(messageMapper);
