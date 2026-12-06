@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: merchant-copilot-backend
+  datasource:
+    url: "${DB_URL:jdbc:mysql://localhost:${MYSQL_PORT:3306}/${MYSQL_DATABASE:merchant_copilot}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}"
+    username: ${DB_USERNAME:merchant}
+    password: ${DB_PASSWORD:merchant123}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+  mvc:
+    async:
+      request-timeout: 0
+  ai:
+    model:
+      chat: ${AI_PROVIDER:none}
+    openai:
+      api-key: ${AI_API_KEY:}
+      base-url: ${AI_BASE_URL:https://api.openai.com}
+      chat:
+        model: ${AI_MODEL:gpt-4o-mini}
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+
+app:
+  demo-owner: demo-owner
+  chat:
+    max-context-messages: 20
+    max-context-characters: 12000
+    rate-limit:
+      enabled: ${CHAT_RATE_LIMIT_ENABLED:true}
+      max-requests: ${CHAT_RATE_LIMIT_MAX_REQUESTS:10}
+      window-seconds: ${CHAT_RATE_LIMIT_WINDOW_SECONDS:60}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

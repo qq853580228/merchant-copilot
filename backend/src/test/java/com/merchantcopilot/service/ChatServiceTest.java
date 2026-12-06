@@ -1,0 +1,138 @@
+package com.merchantcopilot.service;
+
+import com.merchantcopilot.ai.ChatModelClient;
+import com.merchantcopilot.ai.DemoChatModelClient;
+import com.merchantcopilot.ai.ModelChunk;
+import com.merchantcopilot.ai.ModelMessage;
+import com.merchantcopilot.dto.ChatEventPayloads;
+import com.merchantcopilot.dto.StreamMessageRequest;
+import com.merchantcopilot.model.MessageRole;
+import com.merchantcopilot.model.MessageStatus;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.codec.ServerSentEvent;
+import reactor.core.publisher.Flux;
+import reactor.test.StepVerifier;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNotNull;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class ChatServiceTest {
+
+    private static final String CONVERSATION_ID = "conversation-1";
+    private static final String MESSAGE_ID = "assistant-1";
+
+    @Mock
+    private ConversationService conversationService;
+    @Mock
+    private ChatRateLimiter rateLimiter;
+
+    @Test
+    void demoStreamEmitsNamedEventsAndPersistsDoneAnswer() {
+        ChatService chatService = new ChatService(conversationService, new DemoChatModelClient(), rateLimiter,
+                "demo-owner");
+        givenPreparedChat("demo-merchant-copilot");
+
+        List<ServerSentEvent<Object>> events = chatService.stream(CONVERSATION_ID,
+                new StreamMessageRequest("分析新品销售", false)).collectList().block(Duration.ofSeconds(15));
+
+        assertThat(events).isNotNull();
+        assertThat(events).hasSizeGreaterThan(3);
+        assertThat(events.get(0).event()).isEqualTo("meta");
+        assertThat(events.get(0).data()).isEqualTo(new ChatEventPayloads.Meta(MESSAGE_ID, "demo-merchant-copilot"));
+        assertThat(events.subList(1, events.size() - 1))
+                .allSatisfy(event -> assertThat(event.event()).isEqualTo("delta"));
+        String answer = events.stream()
+                .filter(event -> "delta".equals(event.event()))
+                .map(event -> ((ChatEventPayloads.Delta) event.data()).content())
+                .collect(Collectors.joining());
+        assertThat(answer).contains("经营摘要（演示）").contains("| 方向 |");
+        ChatEventPayloads.Done done = (ChatEventPayloads.Done) events.get(events.size() - 1).data();
+        assertThat(events.get(events.size() - 1).event()).isEqualTo("done");
+        assertThat(done.messageId()).isEqualTo(MESSAGE_ID);
+        assertThat(done.status()).isEqualTo("done");
+        assertThat(done.ttftMs()).isNotNull();
+        assertThat(done.promptTokens()).isPositive();
+        assertThat(done.completionTokens()).isPositive();
+
+        verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
+                argThat(content -> content.contains("经营摘要（演示）")), eq(MessageStatus.DONE),
+                eq("demo-merchant-copilot"), anyLong(), isNotNull());
+        verify(rateLimiter).check("demo-owner");
+    }
+
+    @Test
+    void modelErrorPersistsPartialAnswerAsErrorAndEmitsErrorEvent() {
+        ChatModelClient failingClient = new ChatModelClient() {
+            @Override
+            public String modelName() {
+                return "failing-model";
+            }
+
+            @Override
+            public Flux<ModelChunk> stream(List<ModelMessage> messages) {
+                return Flux.concat(Flux.just(ModelChunk.content("已生成部分")),
+                        Flux.error(new IllegalStateException("upstream failed")));
+            }
+        };
+        ChatService chatService = new ChatService(conversationService, failingClient, rateLimiter, "demo-owner");
+        givenPreparedChat("failing-model");
+
+        List<ServerSentEvent<Object>> events = chatService.stream(CONVERSATION_ID,
+                new StreamMessageRequest("问题", false)).collectList().block(Duration.ofSeconds(5));
+
+        assertThat(events).isNotNull();
+        assertThat(events).extracting(ServerSentEvent::event).containsExactly("meta", "delta", "error");
+        ChatEventPayloads.Error error = (ChatEventPayloads.Error) events.get(2).data();
+        assertThat(error.messageId()).isEqualTo(MESSAGE_ID);
+        assertThat(error.retryable()).isTrue();
+        verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID), eq("已生成部分"),
+                eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull());
+    }
+
+    @Test
+    void cancellationPersistsReceivedAnswerAsStopped() {
+        ChatModelClient nonCompletingClient = new ChatModelClient() {
+            @Override
+            public String modelName() {
+                return "slow-model";
+            }
+
+            @Override
+            public Flux<ModelChunk> stream(List<ModelMessage> messages) {
+                return Flux.create(sink -> sink.next(ModelChunk.content("部分内容")));
+            }
+        };
+        ChatService chatService = new ChatService(conversationService, nonCompletingClient, rateLimiter,
+                "demo-owner");
+        givenPreparedChat("slow-model");
+
+        StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false)))
+                .expectNextMatches(event -> "meta".equals(event.event()))
+                .expectNextMatches(event -> "delta".equals(event.event()))
+                .thenCancel()
+                .verify(Duration.ofSeconds(5));
+
+        verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID), eq("部分内容"),
+                eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull());
+    }
+
+    private void givenPreparedChat(String model) {
+        when(conversationService.prepareChat(eq(CONVERSATION_ID), any(StreamMessageRequest.class), eq(model)))
+                .thenReturn(new PreparedChat(MESSAGE_ID,
+                        List.of(new ModelMessage(MessageRole.USER, "分析新品销售"))));
+    }
+}

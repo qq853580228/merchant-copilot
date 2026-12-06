@@ -1,0 +1,262 @@
+# Merchant Copilot - 求职向企业级加固 实施计划
+
+> 配套 [spec.md](./spec.md)。按依赖顺序与优先级排列；`Status` 字段为唯一状态源。
+
+## Task 1: 初始化 git 仓库 + .gitignore + 首次提交基线
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: None
+- **Description**:
+  - 在 `merchant-copilot` 根目录 `git init`，编写 `.gitignore`（排除 backend/target、frontend/dist、node_modules、.env/.env.local、IDE 目录、logs 等）。
+  - 完成首次提交作为 code-review 与后续 diff 的基线。
+- **Acceptance Criteria Addressed**: AC-1
+- **Test Requirements**:
+  - `rule` TR-1.1: `git rev-parse --is-inside-work-tree` 返回 true；`.gitignore` 存在且含 target/dist/node_modules/.env 条目；`git log --oneline` 有首个提交。证据：命令输出。
+
+## Task 2: 推送到 GitHub 远端
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 1
+- **Description**:
+  - 添加远端 `https://github.com/qq853580228/merchant-copilot` 并推送（main 分支）。若凭证缺失则阻塞并请用户授权。
+- **Acceptance Criteria Addressed**: AC-1
+- **Test Requirements**:
+  - `rule` TR-2.1: `git remote -v` 含目标仓库地址；推送成功。证据：命令输出；若 blocked 记录凭证缺失。
+- **Notes**: 可能被 GitHub 凭证阻塞，届时设为 blocked 并通知用户。
+
+## Task 3: 根目录 README.md
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 1
+- **Description**:
+  - 编写 README：项目简介、mermaid 架构图、技术栈、本地启动（前端/后端/全栈 docker）、默认账号（admin/666666 dev）、徽章占位、截图占位、目录结构说明。
+- **Acceptance Criteria Addressed**: AC-2, AC-20
+- **Test Requirements**:
+  - `rule` TR-3.1: 根目录存在 README.md，含架构图/技术栈/启动/默认账号/徽章/截图各章节。证据：文件内容。
+  - `rubric` TR-3.2: 文档完整度；scale 1-5；1=缺失/无法启动；3=能启动缺图；5=架构清晰+截图齐全+可独立启动；threshold >=4；证据：README.md。
+
+## Task 4: 多环境配置（前端 env + 后端 yml + dev 默认）
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: None
+- **Description**:
+  - 前端：新增 `.env.development`、`.env.production`，更新 `vite-env.d.ts` 声明所有 `VITE_` 变量（API_BASE_URL、DEMO_AUTH 等）。
+  - 后端：新增 `application-dev.yml`、`application-prod.yml`，激活 profile；dev 配置 `app.auth.dev-verification-code=666666` 与测试账号 `admin/666666`（启动时保证存在）。
+- **Acceptance Criteria Addressed**: AC-3, AC-8
+- **Test Requirements**:
+  - `rule` TR-4.1: 前端两 env 文件存在且变量声明完备；后端两 yml 存在且 dev 含 666666 与测试账号配置。证据：文件内容。
+  - `rule` TR-4.2: dev 启动后 `admin/666666` 可登录，验证码通道返回 666666。证据：后端测试。
+
+## Task 5: 前后端 Dockerfile + 全栈 compose
+- **Status**: `pending`
+- **Priority**: medium
+- **Depends On**: Task 4
+- **Description**:
+  - 前端 Dockerfile（多阶段构建 → nginx 托管，含 nginx.conf 兜底 SPA 路由）；后端 Dockerfile（maven build → jre 运行）。
+  - 根目录新增 `docker-compose.yml` 编排 mysql+redis+backend+frontend，含 healthcheck 与 depends_on 顺序；保留现有 compose.yml 或合并说明。
+- **Acceptance Criteria Addressed**: AC-4
+- **Test Requirements**:
+  - `rule` TR-5.1: 前后端 Dockerfile 与根 docker-compose.yml 存在；`docker compose config`（有 Docker 环境）解析通过；无 Docker 时保证 yaml 语法正确。证据：文件 + 校验输出。
+
+## Task 6: CI 增强
+- **Status**: `pending`
+- **Priority**: medium
+- **Depends On**: Task 1, Task 4
+- **Description**:
+  - 增强 [.github/workflows/ci.yml](file:///d:/D/personal/react/merchant-copilot/.github/workflows/ci.yml)：后端增加 package 构建、依赖缓存；前端保持 lint/test/build；为 README 徽章提供可用的 workflow 名称。
+- **Acceptance Criteria Addressed**: AC-18
+- **Test Requirements**:
+  - `rule` TR-6.1: ci.yml 语法正确，含前后端 job；push/PR 触发。证据：文件内容。
+
+## Task 7: code-review 摸底（基于基线）
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 1
+- **Description**:
+  - 对当前代码（基线）用 TRAE-code-review / code-review-report-plugin 出一份结构化审查报告；可执行问题作为新 issue 追加到本任务队列。
+- **Acceptance Criteria Addressed**: AC-21
+- **Test Requirements**:
+  - `rule` TR-7.1: 产出 code-review 报告，列出问题清单；可执行项已物化为 pending issue。证据：报告文件或对话记录。
+- **Notes**: 摸底在功能开发前完成，问题并入后续任务。
+
+## Task 8: 后端 Spring Security + JWT 基础
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 4
+- **Description**:
+  - pom 引入 `spring-boot-starter-security` 与 JWT 库（jjwt）；编写 SecurityConfig（放行 /api/auth/**，其余鉴权）、Jwt 工具、JWT 认证过滤器、当前用户上下文（@AuthenticationPrincipal）。
+- **Acceptance Criteria Addressed**: AC-5
+- **Test Requirements**:
+  - `rule` TR-8.1: 未带 token 请求 /api/conversations 返回 401。证据：后端测试/curl。
+
+## Task 9: 后端认证接口 register/login/refresh/me/logout
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 8
+- **Description**:
+  - 实现 AuthController 与 AuthService：register（BCrypt 入库+默认角色）、login（校验密码+验证码，签发 access/refresh，refresh 写 sys_refresh_token）、refresh（校验并轮转）、me、logout（失效 refresh）。返回结构与前端 axios/unwrap 兼容。
+- **Acceptance Criteria Addressed**: AC-6, AC-8
+- **Test Requirements**:
+  - `rule` TR-9.1: register→login→refresh→me→logout 链路行为正确，logout 后 refresh 失效。证据：后端测试。
+
+## Task 10: 图形验证码接口（Redis）
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 8
+- **Description**:
+  - `GET /api/auth/captcha` 生成 base64 图片，答案存 Redis（captchaId 为 key，5 分钟 TTL）；login 时校验后删除（一次性）。
+- **Acceptance Criteria Addressed**: AC-7
+- **Test Requirements**:
+  - `rule` TR-10.1: 同一 captchaId 第二次校验失败；过期后校验失败。证据：后端测试。
+
+## Task 11: 方法级权限 @PreAuthorize
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 8
+- **Description**:
+  - 启用方法安全；加载用户权限（sys_user→sys_role→sys_permission）；对 /api/analytics/** 等加 `@PreAuthorize("hasAuthority('analytics:view')")`；无权限返回 403。与前端 hasPermission 对齐权限编码。
+- **Acceptance Criteria Addressed**: AC-9
+- **Test Requirements**:
+  - `rule` TR-11.1: 有权限用户 200、无权限 403。证据：后端测试。
+
+## Task 12: 前端登录页改造（验证码 + 注册入口 + 关闭演示）
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 9, Task 10
+- **Description**:
+  - LoginPage 增加图形验证码图片（点击刷新）、验证码输入、注册入口链接；`VITE_DEMO_AUTH` 默认 false（dev 可在 env 开）；登录走真实 /api/auth/login。
+- **Acceptance Criteria Addressed**: AC-10
+- **Test Requirements**:
+  - `rule` TR-12.1: 登录页渲染验证码图与输入框、注册入口；默认不触发演示登录。证据：组件测试。
+
+## Task 13: 前端注册页 + 路由
+- **Status**: `pending`
+- **Priority**: medium
+- **Depends On**: Task 9
+- **Description**:
+  - 新增 RegisterPage 与 /register 路由，调 /api/auth/register，成功跳 /login；表单校验（用户名/密码/验证码）。
+- **Acceptance Criteria Addressed**: AC-14
+- **Test Requirements**:
+  - `rule` TR-13.1: /register 可访问，注册成功后跳转登录。证据：组件测试/手动。
+
+## Task 14: 前端鉴权联调 + 路由切换取消请求
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 9, Task 12
+- **Description**:
+  - 验证 axios 401→refresh→重放真实联调；刷新失败跳登录。路由切换/页面卸载时取消未完成请求（封装统一取消：ChatPage 卸载 abort 非 SSE 请求）。
+- **Acceptance Criteria Addressed**: AC-11, FR-20
+- **Test Requirements**:
+  - `rule` TR-14.1: http 层单测验证 401 合并刷新与重放；卸载时请求被取消。证据：单测。
+
+## Task 15: 前端按钮级权限组件
+- **Status**: `pending`
+- **Priority**: medium
+- **Depends On**: Task 11
+- **Description**:
+  - 新增 `<Can permission="...">` 组件（无权限渲染 null 或 fallback），基于 useAuthStore.hasPermission；在看板/聊天页关键按钮试用。
+- **Acceptance Criteria Addressed**: AC-9
+- **Test Requirements**:
+  - `rule` TR-15.1: 有权限时渲染子元素，无权限不渲染。证据：组件测试。
+
+## Task 16: 看板后端聚合接口
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 8, Task 11
+- **Description**:
+  - AnalyticsController + Mapper：sales-summary（销售额/订单量/客单价/转化率，支持日期范围）、sales-trend（按日）、store-ranking（按门店/区域）、top-products（按商品）。基于 biz_sales_daily/biz_store/biz_product。接口加权限。
+- **Acceptance Criteria Addressed**: AC-12
+- **Test Requirements**:
+  - `rule` TR-16.1: 四个接口返回正确聚合（用种子数据断言已知值）。证据：后端测试。
+
+## Task 17: 看板前端页（ECharts + KPI + 态）
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 16
+- **Description**:
+  - 新增 AnalyticsPage 并挂 /analytics 路由；KPI 卡片 + 至少 3 个 ECharts 图表（趋势折线/区域柱状/门店排行）；加载中/空/错误态；React Query 缓存。
+- **Acceptance Criteria Addressed**: AC-13
+- **Test Requirements**:
+  - `rule` TR-17.1: 页面渲染 KPI 与 ≥3 图表，三态具备，无控制台错误。证据：组件测试 + 截图。
+
+## Task 18: 看板 AI 联动入口
+- **Status**: `pending`
+- **Priority**: medium
+- **Depends On**: Task 17
+- **Description**:
+  - 看板「用 AI 分析」按钮：将当前筛选/汇总数据序列化，跳转 /chat 并预填分析 prompt（可选择自动发送）。
+- **Acceptance Criteria Addressed**: AC-14
+- **Test Requirements**:
+  - `rule` TR-18.1: 点击后跳聊天页且 prompt 含当前数据摘要。证据：手动/测试。
+
+## Task 19: 看板设计方案（frontend-design 方法）
+- **Status**: `pending`
+- **Priority**: medium
+- **Depends On**: Task 17
+- **Description**:
+  - 先尝试安装 frontend-design skill；不可用则按其方法论输出设计方案：颜色 token（4-6 hex）、字体角色、布局 ASCII 草图、签名元素（去模板化），给用户确认。
+- **Acceptance Criteria Addressed**: AC-19
+- **Test Requirements**:
+  - `rule` TR-19.1: 产出设计方案文档（颜色/字体/布局/签名元素）。证据：文档。
+  - `rubric` TR-19.2: 设计独特性；scale 1-5；1=纯换色模板；3=中规中矩；5=有签名元素+信息层级清晰；threshold >=4；证据：设计方案。
+
+## Task 20: 看板设计落地
+- **Status**: `pending`
+- **Priority**: medium
+- **Depends On**: Task 19
+- **Description**:
+  - 将确认的设计方案映射到 CSS token 与看板组件样式（必要时微调聊天页头部保持统一）。
+- **Acceptance Criteria Addressed**: AC-19
+- **Test Requirements**:
+  - `rule` TR-20.1: 看板视觉与设计方案一致，前端 build 通过。证据：截图 + build。
+
+## Task 21: 前端 http 层单测
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: None
+- **Description**:
+  - 为 [api/http.ts](file:///d:/D/personal/react/merchant-copilot/frontend/src/api/http.ts) 写单测：信号量并发排队、失败重试+指数退避、同 requestKey 竞态 abort、401 合并刷新+重放、unwrap 信封/裸数据解包。用 axios-mock-adapter 或自建拦截。
+- **Acceptance Criteria Addressed**: AC-15
+- **Test Requirements**:
+  - `rule` TR-21.1: 上述场景均有测试且 `npm run test -- --run` 通过。证据：测试文件 + 输出。
+
+## Task 22: 前端组件测试
+- **Status**: `pending`
+- **Priority**: medium
+- **Depends On**: Task 12, Task 13
+- **Description**:
+  - 引入 @testing-library/react + jsdom 测试环境；为 LoginPage、MessageBubble、Composer 写组件测试。
+- **Acceptance Criteria Addressed**: AC-16
+- **Test Requirements**:
+  - `rule` TR-22.1: ≥3 个组件测试通过。证据：测试输出。
+
+## Task 23: 后端测试（鉴权 + 看板）
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 9, Task 10, Task 11, Task 16
+- **Description**:
+  - 新增鉴权集成测试（注册/登录/验证码一次性/刷新轮转/权限 403）与看板查询测试；保持现有测试不回归。
+- **Acceptance Criteria Addressed**: AC-17
+- **Test Requirements**:
+  - `rule` TR-23.1: `mvn test` BUILD SUCCESS，含新增用例。证据：mvn 输出。
+
+## Task 24: 全链路验证 + CI 绿
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 1-Task 23
+- **Description**:
+  - 本地联调前端 dev→后端→MySQL/Redis；依次跑前端 lint/test/build 与后端 test，确保全绿。
+- **Acceptance Criteria Addressed**: AC-18
+- **Test Requirements**:
+  - `rule` TR-24.1: npm lint/test/build 与 mvn test 退出码均 0。证据：命令输出。
+
+## Task 25: 独立最终 review
+- **Status**: `pending`
+- **Priority**: high
+- **Depends On**: Task 24
+- **Description**:
+  - 对全量改动做一次独立 code-review（新上下文），核对所有 AC/TR；可执行问题入队修复，直到 pass。
+- **Acceptance Criteria Addressed**: AC-19, AC-20, AC-21
+- **Test Requirements**:
+  - `rule` TR-25.1: 独立 review 报告结果 pass，无未解决可执行问题。证据：review.md。
+  - `rubric` TR-25.2: 代码可维护性；scale 1-5；threshold >=4；证据：review 报告。

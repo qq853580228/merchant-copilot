@@ -1,0 +1,19 @@
+#!/bin/sh
+
+BASE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+WRAPPER_JAR="$BASE_DIR/.mvn/wrapper/maven-wrapper.jar"
+
+if [ -n "$JAVA_HOME" ]; then
+  JAVACMD="$JAVA_HOME/bin/java"
+else
+  JAVACMD=java
+fi
+
+if [ ! -f "$WRAPPER_JAR" ]; then
+  echo "ERROR: Maven Wrapper jar is missing: $WRAPPER_JAR" >&2
+  exit 1
+fi
+
+exec "$JAVACMD" $MAVEN_OPTS -classpath "$WRAPPER_JAR" \
+  "-Dmaven.multiModuleProjectDirectory=$BASE_DIR" \
+  org.apache.maven.wrapper.MavenWrapperMain "$@"

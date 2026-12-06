@@ -1,0 +1,208 @@
+import { http, refreshAccessToken, unwrap } from './http';
+import { parseSseData, SseParser, type SseEvent } from './sse';
+import { API_BASE_URL, API_PATH, REQUEST_KEY } from '@/constants/api';
+import { STREAM_EVENT } from '@/constants/chat';
+import { useAuthStore } from '@/store/auth';
+import type { ApiResponse } from '@/types/api';
+import type {
+  Conversation,
+  Message,
+  StreamDone,
+  StreamErrorPayload,
+  StreamMeta,
+} from '@/types/chat';
+import { buildAuthorizationHeader } from '@/utils/token';
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status?: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export class StreamRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly messageId?: string,
+    public readonly retryable = true,
+  ) {
+    super(message);
+    this.name = 'StreamRequestError';
+  }
+}
+
+function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
+
+async function getResponseError(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: string };
+    if (body.message) return body.message;
+  } catch {
+    // 非 JSON 错误响应用状态文案兜底
+  }
+  return `请求失败（HTTP ${response.status}），请稍后重试。`;
+}
+
+/* ----------------------------- 普通 REST 请求 ----------------------------- */
+
+export function listConversations(): Promise<Conversation[]> {
+  return http
+    .get<Conversation[]>(API_PATH.conversations, {
+      requestKey: REQUEST_KEY.conversations,
+    })
+    .then(unwrap);
+}
+
+export function createConversation(title?: string): Promise<Conversation> {
+  return http
+    .post<Conversation>(API_PATH.conversations, title ? { title } : {})
+    .then(unwrap);
+}
+
+export function deleteConversation(id: string): Promise<void> {
+  return http.delete(API_PATH.conversation(id)).then(() => undefined);
+}
+
+export function listMessages(conversationId: string): Promise<Message[]> {
+  return http
+    .get<Message[]>(API_PATH.messages(conversationId), {
+      requestKey: REQUEST_KEY.messages(conversationId),
+    })
+    .then(unwrap);
+}
+
+/* ------------------------------- 流式请求 ------------------------------- */
+
+interface StreamMessageOptions {
+  conversationId: string;
+  content: string;
+  regenerate?: boolean;
+  signal: AbortSignal;
+  onMeta: (meta: StreamMeta) => void;
+  onDelta: (content: string) => void;
+}
+
+function decodeEvent<T>(event: SseEvent): T {
+  try {
+    return parseSseData<T>(event.data);
+  } catch {
+    throw new StreamRequestError('服务返回了无法解析的数据，请重试。', undefined, true);
+  }
+}
+
+/** 带鉴权的 fetch：401 时触发一次无感刷新后重放（与 axios 层共享单例刷新） */
+async function fetchWithAuth(
+  url: string,
+  init: RequestInit,
+  retried = false,
+): Promise<Response> {
+  const token = useAuthStore.getState().accessToken;
+  const response = await fetch(url, {
+    ...init,
+    headers: {
+      ...init.headers,
+      ...buildAuthorizationHeader(token),
+    },
+  });
+
+  if (response.status === 401 && !retried) {
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      return fetchWithAuth(
+        url,
+        {
+          ...init,
+          headers: { ...init.headers, ...buildAuthorizationHeader(newToken) },
+        },
+        true,
+      );
+    }
+  }
+  return response;
+}
+
+export async function streamConversationMessage({
+  conversationId,
+  content,
+  regenerate = false,
+  signal,
+  onMeta,
+  onDelta,
+}: StreamMessageOptions): Promise<StreamDone> {
+  const response = await fetchWithAuth(apiUrl(API_PATH.streamMessage(conversationId)), {
+    method: 'POST',
+    headers: {
+      Accept: 'text/event-stream',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(regenerate ? { content, regenerate: true } : { content }),
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new StreamRequestError(
+      await getResponseError(response),
+      undefined,
+      response.status >= 500 || response.status === 429,
+    );
+  }
+  if (!response.body) {
+    throw new StreamRequestError('当前浏览器未收到可读取的流式响应，请重试。', undefined, true);
+  }
+
+  const reader = response.body.getReader();
+  const parser = new SseParser();
+
+  const handleEvent = (event: SseEvent): StreamDone | null => {
+    if (event.event === STREAM_EVENT.META) {
+      onMeta(decodeEvent<StreamMeta>(event));
+      return null;
+    }
+    if (event.event === STREAM_EVENT.DELTA) {
+      onDelta(decodeEvent<{ content: string }>(event).content);
+      return null;
+    }
+    if (event.event === STREAM_EVENT.DONE) return decodeEvent<StreamDone>(event);
+    if (event.event === STREAM_EVENT.ERROR) {
+      const error = decodeEvent<StreamErrorPayload>(event);
+      throw new StreamRequestError(
+        error.message || '生成失败，请重试。',
+        error.messageId,
+        error.retryable,
+      );
+    }
+    return null;
+  };
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      for (const event of parser.push(value)) {
+        const result = handleEvent(event);
+        if (result) {
+          await reader.cancel().catch(() => undefined);
+          return result;
+        }
+      }
+    }
+
+    for (const event of parser.end()) {
+      const result = handleEvent(event);
+      if (result) return result;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  throw new StreamRequestError('连接在回答完成前中断，请重试。', undefined, true);
+}
+
+// 保留类型导出，避免外部 import 断裂
+export type { ApiResponse };
