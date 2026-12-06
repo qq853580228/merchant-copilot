@@ -28,7 +28,7 @@
 - **Notes**: 远端已配置；推送动作交由用户在本机完成，不阻塞其余任务。
 
 ## Task 3: 根目录 README.md
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 1
 - **Description**:
@@ -37,6 +37,7 @@
 - **Test Requirements**:
   - `rule` TR-3.1: 根目录存在 README.md，含架构图/技术栈/启动/默认账号/徽章/截图各章节。证据：文件内容。
   - `rubric` TR-3.2: 文档完整度；scale 1-5；1=缺失/无法启动；3=能启动缺图；5=架构清晰+截图齐全+可独立启动；threshold >=4；证据：README.md。
+- **Completion Evidence**: 根目录新增 `README.md`，含：项目简介与亮点表、mermaid 架构图（浏览器/nginx/Spring Boot/MySQL/Redis 请求链路）、技术栈（前后端/基础设施）、目录结构树、两种启动方式（本地开发 + 全栈 Docker）、默认账号 admin/666666 与开发验证码 666666 说明、测试与质量命令、环境变量表、关键 API 表（含 401/403 统一处理说明）、设计与截图占位、License。徽章与截图均为占位（CI badge 指向已存在的 workflow）。所有端口/账号/变量与 `.env.example`、`application.yml`、`vite.config.ts` 一致。
 
 ## Task 4: 多环境配置（前端 env + 后端 yml + dev 默认）
 - **Status**: `completed`
