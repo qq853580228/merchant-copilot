@@ -113,11 +113,11 @@ export async function refreshAccessToken(): Promise<string | null> {
 
   refreshPromise = (async () => {
     try {
-      const response = await plainHttp.post<ApiResponse<{ accessToken: string; refreshToken: string }>>(
-        API_PATH.refresh,
-        { refreshToken },
-      );
-      const payload = response.data?.data;
+      const response = await plainHttp.post<
+        { accessToken: string; refreshToken: string } | ApiResponse<{ accessToken: string; refreshToken: string }>
+      >(API_PATH.refresh, { refreshToken });
+      // 后端 auth 返回裸 DTO（无信封），用 unwrap 兼容裸数据与 { code, data } 两种形态
+      const payload = unwrap<{ accessToken: string; refreshToken: string } | null>(response);
       if (!payload?.accessToken) throw new Error('invalid refresh response');
       useAuthStore.getState().setTokens(payload.accessToken, payload.refreshToken);
       return payload.accessToken;

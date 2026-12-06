@@ -1,0 +1,169 @@
+// @vitest-environment jsdom
+// http.ts 依赖 antd 静态 message 与 window.location，需在 jsdom 下运行
+import axios, { type AxiosResponse } from 'axios';
+import MockAdapter from 'axios-mock-adapter';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, plainHttp, unwrap } from './http';
+import { API_PATH } from '@/constants/api';
+
+// 用 vi.hoisted 避免 vi.mock 工厂在变量声明前引用导致 TDZ
+const auth = vi.hoisted(() => ({
+  accessToken: null as string | null,
+  refreshToken: null as string | null,
+  // 真实 store 的 setTokens 会写回 state，重放请求需读到新 token，故 mock 同时更新内存
+  setTokens: vi.fn((accessToken: string, refreshToken: string) => {
+    auth.accessToken = accessToken;
+    auth.refreshToken = refreshToken;
+  }),
+  clearAuth: vi.fn(() => {
+    auth.accessToken = null;
+    auth.refreshToken = null;
+  }),
+}));
+
+vi.mock('@/store/auth', () => ({
+  useAuthStore: {
+    getState: () => auth,
+    setState: (patch: Partial<typeof auth>) => Object.assign(auth, patch),
+  },
+}));
+
+vi.mock('antd', () => ({
+  message: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() },
+}));
+
+let mock: MockAdapter;
+let mockPlain: MockAdapter;
+
+beforeEach(() => {
+  mock = new MockAdapter(http);
+  mockPlain = new MockAdapter(plainHttp);
+  // 停在登录页路径，避免 401 分支调用 window.location.assign 触发 jsdom 未实现导航
+  window.history.pushState({}, '', '/login');
+  auth.accessToken = null;
+  auth.refreshToken = null;
+  auth.setTokens.mockClear();
+  auth.clearAuth.mockClear();
+});
+
+afterEach(() => {
+  mock.restore();
+  mockPlain.restore();
+});
+
+function resp<T>(data: T): AxiosResponse<T> {
+  return { data } as AxiosResponse<T>;
+}
+
+describe('unwrap', () => {
+  it('解包 { code, data } 信封', () => {
+    expect(unwrap(resp({ code: 0, data: { id: 1 } }))).toEqual({ id: 1 });
+  });
+
+  it('直接透传裸对象（后端 auth/analytics 风格）', () => {
+    expect(unwrap(resp({ id: 1 }))).toEqual({ id: 1 });
+  });
+
+  it('直接透传裸数组', () => {
+    expect(unwrap(resp([1, 2, 3]))).toEqual([1, 2, 3]);
+  });
+
+  it('信封内为数组时也正确解包', () => {
+    expect(unwrap(resp({ code: 0, data: [1, 2] }))).toEqual([1, 2]);
+  });
+});
+
+describe('失败重试 + 指数退避', () => {
+  it('幂等 GET 遇到 500 最多重试 MAX_RETRY 次后成功', async () => {
+    mock
+      .onGet('/api/retry')
+      .replyOnce(500)
+      .onGet('/api/retry')
+      .replyOnce(500)
+      .onGet('/api/retry')
+      .replyOnce(200, { ok: true });
+
+    const res = await http.get('/api/retry');
+    expect(res.data).toEqual({ ok: true });
+    expect(mock.history.get).toHaveLength(3);
+  });
+
+  it('非幂等 POST 遇到 500 不重试', async () => {
+    mock.onPost('/api/mutate').replyOnce(500);
+    await expect(http.post('/api/mutate', {})).rejects.toBeDefined();
+    expect(mock.history.post).toHaveLength(1);
+  });
+});
+
+describe('竞态取消（同 requestKey）', () => {
+  it('同 key 的新请求会 abort 旧请求', async () => {
+    mock.onGet('/api/race').reply(200, { winner: 'b' });
+
+    const oldReq = http
+      .get('/api/race', { requestKey: 'race' })
+      .then(() => 'ok', (err) => err);
+    const newReq = http.get('/api/race', { requestKey: 'race' });
+
+    const [oldResult, newResult] = await Promise.all([oldReq, newReq]);
+    expect(axios.isCancel(oldResult)).toBe(true);
+    expect(newResult.data).toEqual({ winner: 'b' });
+  });
+});
+
+describe('401 无感刷新 + 重放', () => {
+  it('首次 401 触发 refresh（裸 DTO）并用新 token 重放成功', async () => {
+    auth.accessToken = 'old-token';
+    auth.refreshToken = 'refresh-1';
+    mock.onGet('/api/protected').replyOnce(401).onGet('/api/protected').reply(200, 'ok');
+    // 后端返回裸 DTO：{ accessToken, refreshToken }，无信封
+    mockPlain.onPost(API_PATH.refresh).reply(200, { accessToken: 'new-token', refreshToken: 'refresh-2' });
+
+    const res = await http.get('/api/protected');
+    expect(res.data).toBe('ok');
+    expect(auth.setTokens).toHaveBeenCalledWith('new-token', 'refresh-2');
+    const secondReq = mock.history.get[1] as unknown as { headers: { Authorization?: string } };
+    expect(secondReq.headers.Authorization).toBe('Bearer new-token');
+  });
+
+  it('refresh 后重放仍 401：_retry 守卫阻止死循环，仅刷新一次', async () => {
+    auth.accessToken = 'old-token';
+    auth.refreshToken = 'refresh-1';
+    mock.onGet('/api/protected').reply(401);
+    mockPlain.onPost(API_PATH.refresh).reply(200, { accessToken: 'new-token', refreshToken: 'refresh-2' });
+
+    await expect(http.get('/api/protected')).rejects.toBeDefined();
+    expect(mockPlain.history.post).toHaveLength(1);
+    expect(mock.history.get).toHaveLength(2);
+    expect(auth.clearAuth).toHaveBeenCalledTimes(1);
+  });
+
+  it('没有 refreshToken 时直接清理登录态，不调用刷新', async () => {
+    auth.accessToken = 'expired';
+    auth.refreshToken = null;
+    mock.onGet('/api/protected').reply(401);
+
+    await expect(http.get('/api/protected')).rejects.toBeDefined();
+    expect(mockPlain.history.post).toHaveLength(0);
+    expect(auth.clearAuth).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('并发信号量', () => {
+  it('同时发起的请求数不超过 MAX_CONCURRENCY', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    mock.onGet('/api/sem').reply(() => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          inFlight -= 1;
+          resolve([200, { ok: 1 }]);
+        }, 10),
+      );
+    });
+
+    await Promise.all(Array.from({ length: 12 }, () => http.get('/api/sem')));
+    expect(maxInFlight).toBeLessThanOrEqual(6);
+  });
+});

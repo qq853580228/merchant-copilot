@@ -34,6 +34,11 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['./src/test/setup.ts'],
+    env: {
+      // 测试环境关闭演示登录，使登录页渲染真实验证码分支（与生产一致）
+      VITE_DEMO_AUTH: 'false',
+    },
   },
 });

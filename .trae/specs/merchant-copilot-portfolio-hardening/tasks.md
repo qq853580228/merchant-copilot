@@ -227,7 +227,7 @@
   - `rule` TR-20.1: 看板视觉与设计方案一致，前端 build 通过。证据：截图 + build。
 
 ## Task 21: 前端 http 层单测
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: None
 - **Description**:
@@ -235,9 +235,10 @@
 - **Acceptance Criteria Addressed**: AC-15
 - **Test Requirements**:
   - `rule` TR-21.1: 上述场景均有测试且 `npm run test -- --run` 通过。证据：测试文件 + 输出。
+- **Completion Evidence**: 新增 `src/api/http.test.ts`（11 用例，jsdom 环境）：unwrap 信封/裸对象/裸数组 4 例；幂等 GET 遇 500 重试 2 次后成功 + 非幂等 POST 不重试；同 requestKey 新请求 abort 旧请求（`axios.isCancel` 断言）；401→refresh（后端裸 DTO）→用新 token 重放成功且重放请求头为 `Bearer new`；refresh 后仍 401 的 `_retry` 守卫阻止死循环（仅刷新 1 次 + clearAuth）；无 refreshToken 直接清理；信号量最大并发 ≤6（12 并发请求断言 maxInFlight）。顺带修复真实 bug：`refreshAccessToken` 读取 `response.data?.data`（期望信封），但后端 auth 返回裸 DTO，导致 401 刷新必失败、用户被踢登录；改用 `unwrap` 兼容裸数据与 `{code,data}` 两种形态。`npm run test -- --run` 31/31 通过。
 
 ## Task 22: 前端组件测试
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: medium
 - **Depends On**: Task 12, Task 13
 - **Description**:
@@ -245,6 +246,7 @@
 - **Acceptance Criteria Addressed**: AC-16
 - **Test Requirements**:
   - `rule` TR-22.1: ≥3 个组件测试通过。证据：测试输出。
+- **Completion Evidence**: 安装 devDependencies：@testing-library/react、@testing-library/jest-dom、@testing-library/user-event、jsdom、axios-mock-adapter；`vite.config.ts` test 扩展 `include` 至 `.test.{ts,tsx}`，新增 `src/test/setup.ts`（注册 jest-dom 匹配器 + jsdom 缺失的 matchMedia/ResizeObserver polyfill + 显式 `afterEach(cleanup)`，避免非全局 afterEach 下 DOM 累积；polyfill 对 node 环境守卫 `window`）。新增 3 个组件测试共 12 用例：`Can.test.tsx`（权限命中/缺失 fallback/未登录/通配符 `*`，4 例）、`MessageBubble.test.tsx`（用户消息/Markdown 渲染/思考态/失败重试按钮/重新生成，5 例）、`LoginPage.test.tsx`（验证码图片渲染+默认账号 admin/点击刷新/登录成功写 token，3 例；测试 env 关闭 `VITE_DEMO_AUTH` 走真实验证码分支）。注意 antd 图标带 `aria-label` 使按钮可访问名含图标名前缀，断言改用正则匹配。`npm run lint` 与 `npm run build` 均 exit 0；测试总数 8→31。
 
 ## Task 23: 后端测试（鉴权 + 看板）
 - **Status**: `completed`
