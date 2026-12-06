@@ -53,7 +53,7 @@
   - `rule` TR-4.2: dev 启动后 `admin/666666` 可登录，验证码通道返回 666666。证据：后端测试。
 
 ## Task 5: 前后端 Dockerfile + 全栈 compose
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: medium
 - **Depends On**: Task 4
 - **Description**:
@@ -62,6 +62,7 @@
 - **Acceptance Criteria Addressed**: AC-4
 - **Test Requirements**:
   - `rule` TR-5.1: 前后端 Dockerfile 与根 docker-compose.yml 存在；`docker compose config`（有 Docker 环境）解析通过；无 Docker 时保证 yaml 语法正确。证据：文件 + 校验输出。
+- **Completion Evidence**: 新增 `backend/Dockerfile`（maven:3.9-temurin-21 多阶段构建 → eclipse-temurin:21-jre，安装 fontconfig 保证 headless 验证码渲染，仅拷贝 `merchant-copilot-backend-*.jar` 排除 sources/original）与 `backend/.dockerignore`；新增 `frontend/Dockerfile`（node:20-alpine 构建 → nginx:1.27-alpine，自动加载 `.env.production` 把 `/api` 烤进构建）、`frontend/nginx.conf`（SPA `try_files` 回退 + `/api/` 反代 `backend:8080`，关闭缓冲支持 SSE + gzip）与 `frontend/.dockerignore`；根 `compose.yml`（既有文件，沿用 Compose v2 默认名而非新建 docker-compose.yml）扩展为 mysql+redis+backend+frontend 四服务：mysql 挂载 `backend/sql/init.sql` 到 `/docker-entrypoint-initdb.d/01-init.sql` 自动建表播数，mysql/redis 带 healthcheck，backend `depends_on` 健康条件、环境变量连内部 mysql/redis 并以 `SEED_ADMIN_ENABLED=true` 统一账号为 admin/666666（prod profile 下仍为真实验证码图片），frontend 映射 `FRONTEND_PORT:-8080`→80。`.env.example` 补充 `JWT_SECRET`、`FRONTEND_PORT`；README「方式一/方式二」与账号说明同步更新。本沙箱无 docker/python，未能执行 `docker compose config`/构建，已人工复核 YAML；用户本机 `docker compose up -d --build` 即可验证。
 
 ## Task 6: CI 增强
 - **Status**: `pending`

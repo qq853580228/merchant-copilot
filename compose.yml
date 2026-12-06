@@ -16,6 +16,8 @@ services:
       - --collation-server=utf8mb4_0900_ai_ci
     volumes:
       - mysql-data:/var/lib/mysql
+      # 首次启动自动导入全量 schema + 演示数据
+      - ./backend/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-root123456}"]
       interval: 5s
@@ -35,6 +37,46 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  backend:
+    build: ./backend
+    container_name: merchant-copilot-backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-merchant_copilot}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      DB_USERNAME: ${MYSQL_USER:-merchant}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-merchant123}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      # 演示用：启动时播种 / 覆盖 admin 密码为 666666（与本地 dev 一致）
+      SEED_ADMIN_ENABLED: "true"
+      SEED_ADMIN_PASSWORD: "666666"
+      # 生产环境务必通过 .env 注入 ≥64 字符强随机密钥
+      JWT_SECRET: ${JWT_SECRET:-please-change-this-jwt-secret-to-a-random-64-char-string-before-production-use}
+      # none = 内置演示模型（零配置开箱）；openai = 走 OpenAI 兼容接口
+      AI_PROVIDER: ${AI_PROVIDER:-none}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      # 经 nginx 同源反代，浏览器不触发 CORS；置空即可
+      CORS_ALLOWED_ORIGINS: ""
+    expose:
+      - "8080"
+
+  frontend:
+    build: ./frontend
+    container_name: merchant-copilot-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
 
 volumes:
   mysql-data:

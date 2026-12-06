@@ -129,17 +129,14 @@ merchant-copilot/
 ### 方式一：本地开发（推荐用于二次开发）
 
 ```bash
-# 1. 起依赖（MySQL + Redis）
-docker compose up -d
+# 1. 只起依赖（MySQL + Redis）—— compose 会在首次启动自动导入 init.sql
+docker compose up -d mysql redis
 
-# 2. 初始化数据库（首次）—— 把 backend/sql/init.sql 导入 MySQL
-#    或让容器把 init.sql 挂到 /docker-entrypoint-initdb.d/（见部署章节）
-
-# 3. 后端（:8080）
+# 2. 后端（:8080，默认 dev profile：验证码固定 666666、自动播种 admin/666666）
 cd backend
 ./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
 
-# 4. 前端（:5173）
+# 3. 前端（:5173）
 cd frontend
 npm install
 npm run dev
@@ -149,14 +146,18 @@ npm run dev
 
 ### 方式二：全栈 Docker Compose（一键演示）
 
-> 生产/演示用：nginx 托管前端静态资源并反代 `/api` 到后端。
-> 详见下方「部署」章节（Task 5 完成后提供前端 / 后端 Dockerfile 与全栈 compose）。
+一条命令拉起 MySQL + Redis + 后端 + 前端（nginx 托管静态资源并反代 `/api`，含 SSE 流式对话）。
 
 ```bash
-cp .env.example .env            # 按需修改账号、JWT_SECRET、AI 配置
-docker compose up -d
-# 前端 http://localhost:8080  （或 compose 中暴露的端口）
+cp .env.example .env            # 生产请务必修改 JWT_SECRET；可配置 AI_PROVIDER=openai 接真实模型
+docker compose up -d --build
+# 打开 http://localhost:8080 （FRONTEND_PORT 可改）
 ```
+
+- 首次启动 MySQL 会自动执行 `backend/sql/init.sql`（schema + 演示数据）。
+- 后端启动时播种并统一账号为 `admin / 666666`。
+- 演示使用**真实图片验证码**（登录页看图填写），AI 默认为内置演示模型（`AI_PROVIDER=none`），零配置即可体验全流程。
+- 切换真实模型：在 `.env` 设置 `AI_PROVIDER=openai` + `AI_API_KEY` + `AI_BASE_URL` + `AI_MODEL` 后重启后端。
 
 ---
 
@@ -171,6 +172,7 @@ docker compose up -d
 | 开发验证码 | `666666` | `dev` profile 下 `app.auth.dev-verification-code=666666`，登录页任意输入 `666666` 即可通过 |
 | 生产验证码 | 真实图片验证码 | `prod` 下 `dev-verification-code` 置空，走 `/api/auth/captcha` 返回的图片 |
 
+> 全栈 Docker 演示（`docker compose up`）走 `prod` profile：账号统一为 `admin / 666666`，验证码为**真实图片**（看图填写，展示验证码特性）。
 > 前端 `VITE_DEMO_AUTH=false`（默认）走真实后端鉴权；设为 `true` 可跳过后端做纯前端联调，**生产必须为 false**。
 
 ---
