@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { ROUTE_PATH } from '@/constants/route';
+import { AnalyticsPage } from '@/pages/AnalyticsPage';
 import { ChatPage } from '@/pages/ChatPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -28,6 +29,14 @@ export const router = createBrowserRouter([
     element: (
       <RequireAuth>
         <ChatPage />
+      </RequireAuth>
+    ),
+  },
+  {
+    path: ROUTE_PATH.analytics,
+    element: (
+      <RequireAuth>
+        <AnalyticsPage />
       </RequireAuth>
     ),
   },

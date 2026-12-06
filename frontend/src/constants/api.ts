@@ -23,10 +23,23 @@ export const API_PATH = {
   logout: '/api/auth/logout',
   me: '/api/auth/me',
   captcha: '/api/auth/captcha',
+
+  analyticsSummary: (days: number) => `/api/analytics/summary?days=${days}`,
+  analyticsTrend: (days: number) => `/api/analytics/trend?days=${days}`,
+  analyticsStores: (days: number, limit: number) =>
+    `/api/analytics/stores?days=${days}&limit=${limit}`,
+  analyticsProducts: (days: number, limit: number) =>
+    `/api/analytics/products?days=${days}&limit=${limit}`,
+  analyticsRegions: (days: number) => `/api/analytics/regions?days=${days}`,
 } as const;
 
 /** 竞态取消用的请求 key：同 key 的新请求会取消未完成的旧请求 */
 export const REQUEST_KEY = {
   conversations: 'conversations',
   messages: (id: string) => `messages:${id}`,
+  analyticsSummary: 'analytics:summary',
+  analyticsTrend: 'analytics:trend',
+  analyticsStores: 'analytics:stores',
+  analyticsProducts: 'analytics:products',
+  analyticsRegions: 'analytics:regions',
 } as const;

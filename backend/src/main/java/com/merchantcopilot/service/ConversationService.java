@@ -140,11 +140,15 @@ public class ConversationService {
                 continue;
             }
             String content = message.getContent();
-            if (content.length() > remainingCharacters) {
-                content = content.substring(content.length() - remainingCharacters);
+            // 按 code point 截断，避免在 UTF-16 代理对（emoji 等）中间切开产生乱码
+            int codePointCount = content.codePointCount(0, content.length());
+            if (codePointCount > remainingCharacters) {
+                int start = content.offsetByCodePoints(content.length(), -remainingCharacters);
+                content = content.substring(start);
+                codePointCount = remainingCharacters;
             }
             selected.add(new ModelMessage(message.getRole(), content));
-            remainingCharacters -= content.length();
+            remainingCharacters -= codePointCount;
         }
         Collections.reverse(selected);
         return List.copyOf(selected);

@@ -11,6 +11,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 /** JWT 签发与解析：access / refresh 双 token，HS256 签名 */
 @Component
@@ -47,6 +48,7 @@ public class JwtTokenProvider {
     private String build(Long userId, String username, String type, long ttlSeconds) {
         Instant now = Instant.now();
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(String.valueOf(userId))
                 .claim(CLAIM_USERNAME, username)
                 .claim(CLAIM_TYPE, type)

@@ -20,7 +20,9 @@ import { ConversationSidebar } from '@/components/ConversationSidebar';
 import { MessageBubble } from '@/components/MessageBubble';
 import { Welcome } from '@/components/Welcome';
 import type { Conversation, Message } from '@/types';
+import { ROUTE_PATH } from '@/constants/route';
 import { createClientMessageId, findPreviousUserContent, getConversationTitle } from '@/utils/chat';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 const conversationsKey = ['conversations'] as const;
 const messagesKey = (conversationId: string) => ['messages', conversationId] as const;
@@ -52,6 +54,8 @@ function isAbortError(error: unknown): boolean {
 export function ChatPage() {
   const queryClient = useQueryClient();
   const { message } = AntApp.useApp();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -104,6 +108,17 @@ export function ChatPage() {
 
   useEffect(() => {
     return () => abortControllerRef.current?.abort();
+  }, []);
+
+  // 从看板「用 AI 分析」跳转过来时，预填提问草稿并清除 URL 参数
+  useEffect(() => {
+    const prompt = searchParams.get('prompt');
+    if (prompt) {
+      setDraft(prompt);
+      searchParams.delete('prompt');
+      setSearchParams(searchParams, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -420,6 +435,13 @@ export function ChatPage() {
           </div>
         </div>
         <div className="topbar-right">
+          <Button
+            type="text"
+            icon={<BarChartOutlined />}
+            onClick={() => navigate(ROUTE_PATH.analytics)}
+          >
+            经营分析
+          </Button>
           <span className="online-status">
             <i />
             经营助手在线

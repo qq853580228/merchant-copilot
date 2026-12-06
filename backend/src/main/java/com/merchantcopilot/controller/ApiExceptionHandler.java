@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -63,9 +64,19 @@ public class ApiExceptionHandler {
         return response(HttpStatus.BAD_REQUEST, "MALFORMED_JSON", "请求体不是有效的 JSON", request);
     }
 
+    /**
+     * 透传给 Spring Security 的 ExceptionTranslationFilter：匿名访问受保护资源返回 401，
+     * 已认证但无权限返回 403。若在此处捕获会绕过过滤器，导致全部变成 500。
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public void handleAccessDenied(AccessDeniedException exception) throws AccessDeniedException {
+        throw exception;
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception, HttpServletRequest request) {
-        log.error("Unhandled API error on {} ({})", request.getRequestURI(), exception.getClass().getSimpleName());
+        log.error("Unhandled API error on {} ({})", request.getRequestURI(),
+                exception.getClass().getSimpleName(), exception);
         return response(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "服务暂时不可用", request);
     }
 

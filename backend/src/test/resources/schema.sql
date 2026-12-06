@@ -86,3 +86,57 @@ CREATE TABLE sys_refresh_token (
     created_at DATETIME NOT NULL,
     CONSTRAINT uk_sys_refresh_token UNIQUE (token)
 );
+
+-- 经营分析看板测试表（精简为查询所需列，H2 兼容）
+CREATE TABLE biz_store (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    store_code VARCHAR(64),
+    store_name VARCHAR(128),
+    region VARCHAR(64),
+    city VARCHAR(64)
+);
+CREATE TABLE biz_product (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    sku_code VARCHAR(64),
+    product_name VARCHAR(128),
+    category VARCHAR(64),
+    brand VARCHAR(64),
+    price DECIMAL(12,2),
+    cost DECIMAL(12,2)
+);
+CREATE TABLE biz_sales_daily (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    store_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    sales_date DATE NOT NULL,
+    sales_quantity INT NOT NULL,
+    sales_amount DECIMAL(14,2) NOT NULL,
+    cost_amount DECIMAL(14,2) NOT NULL,
+    order_count INT NOT NULL
+);
+
+-- 角色 / 权限种子（与 init.sql 编码对齐）：admin 全部、operator 含分析、viewer 不含分析
+INSERT INTO sys_role (id, role_code, role_name) VALUES
+ (1, 'admin', '超级管理员'),
+ (2, 'operator', '运营'),
+ (3, 'viewer', '只读用户');
+INSERT INTO sys_permission (id, permission_code, permission_name) VALUES
+ (1, 'biz_analytics', '经营分析'),
+ (2, 'ai_conversation', 'AI 会话'),
+ (3, 'ai_assistant', 'AI 助手');
+INSERT INTO sys_role_permission (role_id, permission_id) VALUES
+ (1, 1), (1, 2), (1, 3),
+ (2, 1), (2, 2),
+ (3, 2);
+
+-- 看板演示数据：全部落在当天，任意 days≥1 窗口都能命中
+INSERT INTO biz_store (id, store_code, store_name, region) VALUES
+ (1, 'S001', '旗舰店', '华东'),
+ (2, 'S002', '社区店', '华南');
+INSERT INTO biz_product (id, product_name, category, price, cost) VALUES
+ (1, '拿铁', '咖啡', 20, 8),
+ (2, '蛋挞', '烘焙', 6, 2);
+INSERT INTO biz_sales_daily (store_id, product_id, sales_date, sales_quantity, sales_amount, cost_amount, order_count) VALUES
+ (1, 1, CURRENT_DATE, 10, 200, 80, 8),
+ (1, 2, CURRENT_DATE, 20, 120, 40, 15),
+ (2, 1, CURRENT_DATE, 5, 100, 40, 4);

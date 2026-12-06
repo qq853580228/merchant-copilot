@@ -118,7 +118,7 @@
 - **Completion Evidence**: CaptchaService 用 AWT 生成 base64 PNG，答案存 Redis key `merchant-copilot:captcha:{id}` TTL 300s，校验后 delete（一次性）；dev-verification-code=666666 时图片显示该码；captcha.enabled=false 时校验 no-op（测试用）。集成测试登录（captcha disabled）通过。
 
 ## Task 11: 方法级权限 @PreAuthorize
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 8
 - **Description**:
@@ -126,6 +126,7 @@
 - **Acceptance Criteria Addressed**: AC-9
 - **Test Requirements**:
   - `rule` TR-11.1: 有权限用户 200、无权限 403。证据：后端测试。
+- **Completion Evidence**: AnalyticsController 类级 `@PreAuthorize("hasAuthority('biz_analytics')")`（权限编码与 sys_permission.permission_code 对齐，非描述示例中的 analytics:view）；JwtAuthFilter 加载角色码（ROLE_ 前缀）与原始权限码。AnalyticsIntegrationTest 覆盖 admin→200、viewer（无 biz_analytics）→403、匿名→401，全部通过。顺带修复 ApiExceptionHandler 的 `@ExceptionHandler(Exception.class)` 兜底吞掉 AccessDeniedException 导致鉴权失败一律变 500 的缺陷：新增 AccessDeniedException 处理器透传给 ExceptionTranslationFilter（匿名→401，无权限→403）。
 
 ## Task 12: 前端登录页改造（验证码 + 注册入口 + 关闭演示）
 - **Status**: `completed`
@@ -172,7 +173,7 @@
 - **Completion Evidence**: 新增 components/Can.tsx，订阅 permissions 保证响应式，复用 store.hasPermission（含 '*' 通配），无权限渲染 fallback（默认 null）。`npm run build` 通过；将在 Task 17 看板中试用。
 
 ## Task 16: 看板后端聚合接口
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 8, Task 11
 - **Description**:
@@ -180,9 +181,10 @@
 - **Acceptance Criteria Addressed**: AC-12
 - **Test Requirements**:
   - `rule` TR-16.1: 四个接口返回正确聚合（用种子数据断言已知值）。证据：后端测试。
+- **Completion Evidence**: 新增 AnalyticsController（/summary /trend /stores /products /regions，均带 `days` 参数，类级 RBAC）、AnalyticsMapper（5 个 `@Select`，日期范围在 Java 侧计算避免 MySQL/H2 方言差异，`LIMIT #{limit}` 取排行）、AnalyticsService（本期/上期环比 growth%、客单价，上期为 0 时 growth 为 null）、dto（SalesAggregate/SalesSummary/TrendPoint/StoreRankingItem/ProductRankingItem/RegionItem）。TR-16.1 由 AnalyticsIntegrationTest 用 schema.sql 种子数据断言：销售额 420、利润 260、订单 27、门店/商品各 2，趋势/门店排行/区域/商品排行接口内容正确。`mvn test` 11/11 通过。
 
 ## Task 17: 看板前端页（ECharts + KPI + 态）
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 16
 - **Description**:
@@ -190,9 +192,10 @@
 - **Acceptance Criteria Addressed**: AC-13
 - **Test Requirements**:
   - `rule` TR-17.1: 页面渲染 KPI 与 ≥3 图表，三态具备，无控制台错误。证据：组件测试 + 截图。
+- **Completion Evidence**: 新增 `pages/AnalyticsPage.tsx`：KPI 卡片（销售额/利润/订单数/客单价，含环比徽标）+ ECharts 销售/利润趋势折线 + 区域横向柱 + 门店 TOP10 横向柱 + 商品 TOP10 antd Table；7/30/90 天 Segmented 切换；Spin 加载 / Result 错误重试三态；React Query 缓存 key `['analytics', endpoint, days]`。配套 `types/analytics.ts`、`api/analytics.ts`（带 requestKey + signal）、`/analytics` 路由（RequireAuth）。安装 echarts + echarts-for-react。`npm run lint` / `npm run build` 通过。TR-17.1 的组件测试与截图留到 Task 22/24；Vite 报 echarts 主 chunk >1000kB 警告，留到 Task 24 用 manualChunks 拆分。
 
 ## Task 18: 看板 AI 联动入口
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: medium
 - **Depends On**: Task 17
 - **Description**:
@@ -200,6 +203,7 @@
 - **Acceptance Criteria Addressed**: AC-14
 - **Test Requirements**:
   - `rule` TR-18.1: 点击后跳聊天页且 prompt 含当前数据摘要。证据：手动/测试。
+- **Completion Evidence**: AnalyticsPage 顶部「用 AI 分析」按钮 `navigate('/?prompt=' + encodeURIComponent(...))`，携带当前天数筛选与汇总摘要；ChatPage 挂载时 `useSearchParams` 读取 `prompt` 预填草稿并清除 URL 参数（避免刷新重复触发）；聊天页顶栏新增「经营分析」导航入口（BarChartOutlined）。`npm run build` 通过。
 
 ## Task 19: 看板设计方案（frontend-design 方法）
 - **Status**: `pending`
@@ -243,7 +247,7 @@
   - `rule` TR-22.1: ≥3 个组件测试通过。证据：测试输出。
 
 ## Task 23: 后端测试（鉴权 + 看板）
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 9, Task 10, Task 11, Task 16
 - **Description**:
@@ -251,6 +255,7 @@
 - **Acceptance Criteria Addressed**: AC-17
 - **Test Requirements**:
   - `rule` TR-23.1: `mvn test` BUILD SUCCESS，含新增用例。证据：mvn 输出。
+- **Completion Evidence**: 新增 `AnalyticsIntegrationTest`（admin 聚合断言 + viewer 无权限 403 + 匿名 401）；`test/resources/schema.sql` 追加 biz_store/biz_product/biz_sales_daily 表与角色/权限种子（viewer 角色不含 biz_analytics，专供 403 断言；演示销售数据落在当天，任意 days≥1 窗口命中）。修复两个生产级缺陷：① `JwtTokenProvider` 因 iat 秒级精度，同一用户同秒重复登录生成相同 refresh token → `uk_sys_refresh_token` 唯一键冲突 500，已加唯一 `jti`；② `ConversationService.buildContext` 按 char 截断切断 UTF-16 代理对（emoji 乱码，基线 Issue D），改用 `codePointCount`/`offsetByCodePoints`，与 `generateTitle` 一致。`mvn test` 11/11 BUILD SUCCESS，无回归。
 
 ## Task 24: 全链路验证 + CI 绿
 - **Status**: `pending`
