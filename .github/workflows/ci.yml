@@ -20,6 +20,15 @@ jobs:
           cache: maven
       - name: Test backend
         run: chmod +x mvnw && ./mvnw --batch-mode test
+      - name: Package backend（验证可构建出可部署 jar）
+        run: ./mvnw --batch-mode -q package -DskipTests
+      - name: 上传后端 jar 制品
+        uses: actions/upload-artifact@v4
+        with:
+          name: merchant-copilot-backend
+          path: backend/target/merchant-copilot-backend-*.jar
+          if-no-files-found: error
+          retention-days: 7
 
   frontend:
     runs-on: ubuntu-latest
