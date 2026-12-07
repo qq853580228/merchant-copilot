@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/qq853580228/merchant-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/qq853580228/merchant-copilot/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F?logo=springboot)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript)
 ![License](https://img.shields.io/badge/license-MIT-green)
@@ -35,7 +36,7 @@
 - Vitest + Testing Library + jsdom
 
 **后端**
-- Spring Boot 3 + Java 21
+- Spring Boot 4.2 + Java 21 + Spring AI 2.1
 - Spring Security + JWT（jjwt）+ MyBatis + Flyway
 - Spring AI（OpenAI 兼容 ChatModel，`AI_PROVIDER=none` 时降级内置演示模型）
 - Redis（会话 / 限流）、MySQL 8
@@ -98,7 +99,7 @@ merchant-copilot/
 │   │   └── test/              # vitest setup（jest-dom + jsdom polyfill）
 │   ├── .env.development       # dev：Vite 代理 /api → :8080，真实鉴权
 │   └── .env.production        # prod：同源 /api
-├── backend/                   # Spring Boot 3 + Java 21
+├── backend/                   # Spring Boot 4.2 + Java 21
 │   ├── src/main/java/com/merchantcopilot/
 │   │   ├── controller/        # AuthController / AnalyticsController / ConversationController
 │   │   ├── service/           # 鉴权 / 看板聚合 / 对话 / 验证码 / 限流
