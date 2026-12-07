@@ -209,7 +209,7 @@
 - **Completion Evidence**: AnalyticsPage 顶部「用 AI 分析」按钮 `navigate('/?prompt=' + encodeURIComponent(...))`，携带当前天数筛选与汇总摘要；ChatPage 挂载时 `useSearchParams` 读取 `prompt` 预填草稿并清除 URL 参数（避免刷新重复触发）；聊天页顶栏新增「经营分析」导航入口（BarChartOutlined）。`npm run build` 通过。
 
 ## Task 19: 看板设计方案（frontend-design 方法）
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: medium
 - **Depends On**: Task 17
 - **Description**:
@@ -218,9 +218,10 @@
 - **Test Requirements**:
   - `rule` TR-19.1: 产出设计方案文档（颜色/字体/布局/签名元素）。证据：文档。
   - `rubric` TR-19.2: 设计独特性；scale 1-5；1=纯换色模板；3=中规中矩；5=有签名元素+信息层级清晰；threshold >=4；证据：设计方案。
+- **Completion Evidence**: 采用 frontend-design 方法论（两步式：先方案、用户确认、再落地）。方案「Ink & Copper｜经营台账」：调色板 6 个 hex（ink `#101828`、canvas `#F6F5F1` 纸感底、panel `#FFFFFF`、copper `#C2410C` 签名色、positive `#0F766E`、negative `#B42318`）；字体角色=标题系统无衬线紧缩字距、**所有数字用等宽 + tabular-nums**；布局 ASCII=顶部标题+工具区 → KPI×4（含迷你趋势）→ 趋势/大区双栏 → 门店/商品双栏；签名元素=**顶部「时间刻度带」**（7/30/90 天做成带进度填充与游标的横轴，替代 Segmented 胶囊），铜色仅出现于时间刻度带、AI 按钮、销售额迷你趋势三处，其余克制。用户经 AskUserQuestion 确认「A｜Ink & Copper + 仅经营看板」。（frontend-design 未在可用 skill 列表中，按其方法论手工执行。）
 
 ## Task 20: 看板设计落地
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: medium
 - **Depends On**: Task 19
 - **Description**:
@@ -228,6 +229,7 @@
 - **Acceptance Criteria Addressed**: AC-19
 - **Test Requirements**:
   - `rule` TR-20.1: 看板视觉与设计方案一致，前端 build 通过。证据：截图 + build。
+- **Completion Evidence**: 新增 [analytics.css](file:///d:/D/personal/react/merchant-copilot/frontend/src/pages/analytics.css)（全部 token 以 `.analytics-page` 作用域隔离，不影响其他页面）并重写 [AnalyticsPage.tsx](file:///d:/D/personal/react/merchant-copilot/frontend/src/pages/AnalyticsPage.tsx)：①时间刻度带（role=tablist + 进度填充 + 游标 + 铜色激活态，替代 Segmented）；②KPI 改为自定义卡片（等宽数字、涨跌 chip、纯 SVG 迷你趋势线，无需新增依赖；客单价迷你趋势由 salesAmount/orderCount 推导）；③ECharts 全量重设色（趋势 ink+teal、大区竖向 ink-soft 圆角柱、门店横向渐变条+数值标签，统一深色 tooltip 与浅色网格）；④商品 TOP10 表格覆盖 antd 样式（去分割线、斑马纹、数字等宽、利润 teal）；⑤页面改为独立滚动容器（`height:100vh; overflow-y:auto`），修复全局 `body{overflow:hidden}` 导致看板内容被裁切的问题；⑥响应式断点 1180/900/560。`npm run lint`、`npm run build`（tsc+vite）exit 0，`npm run test -- --run` 31/31 通过。
 
 ## Task 21: 前端 http 层单测
 - **Status**: `completed`

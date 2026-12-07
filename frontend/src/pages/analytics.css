@@ -1,0 +1,437 @@
+/* 经营分析看板 —— Ink & Copper 设计语言
+   纸感底 + 近黑藏青 + 焦铜签名色；签名元素为顶部「时间刻度带」。 */
+
+.analytics-page {
+  --ink: #101828;
+  --ink-soft: #344054;
+  --canvas: #f6f5f1;
+  --panel: #ffffff;
+  --copper: #c2410c;
+  --copper-soft: rgba(194, 65, 12, 0.09);
+  --positive: #0f766e;
+  --negative: #b42318;
+  --line: #e6e2d9;
+  --line-soft: #f0ede6;
+  --muted: #6b7280;
+  --muted-soft: #9aa1ad;
+  --mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Consolas, 'Liberation Mono',
+    monospace;
+
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  background: var(--canvas);
+  color: var(--ink);
+  scrollbar-width: thin;
+  scrollbar-color: #d9d4c9 transparent;
+}
+
+.analytics-inner {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 28px 32px 40px;
+}
+
+/* ---------- 顶部 ---------- */
+.analytics-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 26px;
+}
+
+.analytics-eyebrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.analytics-eyebrow::before {
+  width: 18px;
+  height: 2px;
+  content: '';
+  background: var(--copper);
+}
+
+.analytics-title {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.analytics-subtitle {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.analytics-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+/* ---------- 签名元素：时间刻度带 ---------- */
+.time-rail {
+  position: relative;
+  display: flex;
+  width: 268px;
+  height: 42px;
+  padding: 0 2px;
+  align-items: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.time-rail-track,
+.time-rail-fill {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  height: 2px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+}
+
+.time-rail-track {
+  right: 18px;
+  background: #e3dfd6;
+}
+
+.time-rail-fill {
+  max-width: calc(100% - 36px);
+  background: var(--copper);
+  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.time-rail-tick {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  transition: color 0.18s ease;
+}
+
+.time-rail-tick:hover {
+  color: var(--ink-soft);
+}
+
+.time-rail-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--panel);
+  border: 2px solid #c9c4b9;
+  border-radius: 50%;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.time-rail-tick.is-active {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.time-rail-tick.is-active .time-rail-dot {
+  background: var(--copper);
+  border-color: var(--copper);
+  box-shadow: 0 0 0 4px var(--copper-soft);
+  transform: scale(1.05);
+}
+
+.time-rail-label {
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* ---------- 按钮 ---------- */
+.analytics-btn.ant-btn {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.analytics-btn-primary.ant-btn {
+  color: #fff;
+  background: var(--copper);
+  border-color: var(--copper);
+}
+
+.analytics-btn-primary.ant-btn:hover {
+  background: #a8370a !important;
+  border-color: #a8370a !important;
+}
+
+.analytics-btn-ghost.ant-btn {
+  color: var(--ink-soft);
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.analytics-btn-ghost.ant-btn:hover {
+  color: var(--ink) !important;
+  border-color: #c9c4b9 !important;
+}
+
+/* ---------- KPI ---------- */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.kpi-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 152px;
+  padding: 17px 18px 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.kpi-card.is-accent {
+  border-color: #efd9cc;
+}
+
+.kpi-label {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kpi-value {
+  margin-top: 10px;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: clamp(23px, 2vw, 29px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.kpi-value.is-positive {
+  color: var(--positive);
+}
+
+.kpi-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 9px;
+  color: var(--muted-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-spark {
+  width: 100%;
+  height: 34px;
+  margin-top: auto;
+  opacity: 0.9;
+}
+
+.delta {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  padding: 1px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+}
+
+.delta.up {
+  color: var(--positive);
+  background: rgba(15, 118, 110, 0.09);
+}
+
+.delta.down {
+  color: var(--negative);
+  background: rgba(180, 35, 24, 0.08);
+}
+
+.delta.flat {
+  color: var(--muted);
+  background: #f1efe9;
+}
+
+/* ---------- 区块卡片 ---------- */
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.panel-head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.panel-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 680;
+  letter-spacing: -0.01em;
+}
+
+.panel-hint {
+  color: var(--muted-soft);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-grid-main {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.chart-grid-sub {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* ---------- 商品表（覆盖 antd） ---------- */
+.analytics-table .ant-table {
+  background: transparent;
+  font-size: 12px;
+}
+
+.analytics-table .ant-table-thead > tr > th {
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+}
+
+.analytics-table .ant-table-thead > tr > th::before {
+  display: none !important;
+}
+
+.analytics-table .ant-table-tbody > tr > td {
+  padding: 8px 10px;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.analytics-table .ant-table-tbody > tr:nth-child(even) > td {
+  background: #fbfaf7;
+}
+
+.analytics-table .ant-table-tbody > tr:hover > td {
+  background: #f5f2ea !important;
+}
+
+.analytics-table .rank-num {
+  color: var(--muted-soft);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.analytics-table .num {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-table .num-profit {
+  color: var(--positive);
+}
+
+/* ---------- 错误态 ---------- */
+.analytics-error {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 1180px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .analytics-inner {
+    padding: 22px 18px 32px;
+  }
+
+  .chart-grid-main,
+  .chart-grid-sub {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-tools {
+    width: 100%;
+  }
+
+  .time-rail {
+    flex: 1;
+    min-width: 220px;
+  }
+}
+
+@media (max-width: 560px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-title {
+    font-size: 22px;
+  }
+}
