@@ -22,12 +22,25 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router-dom'],
-          antd: ['antd', '@ant-design/icons'],
-          query: ['@tanstack/react-query'],
-          markdown: ['react-markdown', 'remark-gfm', 'rehype-highlight'],
-          state: ['zustand'],
+        // 函数式分包：按依赖来源拆分，配合路由懒加载让 echarts 仅在看板页加载
+        // 注意：一律用 node_modules/ 前缀匹配，避免工作区路径（含 /react/）误命中
+        manualChunks(id) {
+          const marker = 'node_modules/';
+          const index = id.indexOf(marker);
+          if (index === -1) return undefined;
+          const pkgPath = id.slice(index + marker.length);
+          if (/^(echarts|zrender)(\/|$)/.test(pkgPath)) return 'echarts';
+          if (/^(@ant-design\/|antd\/|rc-)/.test(pkgPath)) return 'antd';
+          if (/^@tanstack\//.test(pkgPath)) return 'query';
+          if (/^zustand\//.test(pkgPath)) return 'state';
+          if (
+            /^(react-markdown\/|remark-|rehype-|highlight\.js\/|mdast-|hast-|micromark|unified\/|vfile|unist-)/.test(
+              pkgPath,
+            )
+          )
+            return 'markdown';
+          if (/^(react\/|react-dom\/|react-router|scheduler\/)/.test(pkgPath)) return 'react';
+          return undefined;
         },
       },
     },

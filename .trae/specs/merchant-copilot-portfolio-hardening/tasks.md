@@ -265,7 +265,7 @@
 - **Completion Evidence**: 新增 `AnalyticsIntegrationTest`（admin 聚合断言 + viewer 无权限 403 + 匿名 401）；`test/resources/schema.sql` 追加 biz_store/biz_product/biz_sales_daily 表与角色/权限种子（viewer 角色不含 biz_analytics，专供 403 断言；演示销售数据落在当天，任意 days≥1 窗口命中）。修复两个生产级缺陷：① `JwtTokenProvider` 因 iat 秒级精度，同一用户同秒重复登录生成相同 refresh token → `uk_sys_refresh_token` 唯一键冲突 500，已加唯一 `jti`；② `ConversationService.buildContext` 按 char 截断切断 UTF-16 代理对（emoji 乱码，基线 Issue D），改用 `codePointCount`/`offsetByCodePoints`，与 `generateTitle` 一致。`mvn test` 11/11 BUILD SUCCESS，无回归。
 
 ## Task 24: 全链路验证 + CI 绿
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 1-Task 23
 - **Description**:
@@ -273,6 +273,7 @@
 - **Acceptance Criteria Addressed**: AC-18
 - **Test Requirements**:
   - `rule` TR-24.1: npm lint/test/build 与 mvn test 退出码均 0。证据：命令输出。
+- **Completion Evidence**: ①**ECharts 按需注册**：`AnalyticsPage` 由 `import ReactECharts from 'echarts-for-react'` 改为 `echarts/core` + 按需 `use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])` + `ReactEChartsCore`；②**路由懒加载**：`/analytics` 改为 `React.lazy(() => import(...).then(m => ({default: m.AnalyticsPage})))` + `Suspense`，echarts 从首屏剥离；③**修复分包命中错误**：原 `manualChunks` 用 `id.includes('/react/')` 会命中工作区路径 `d:/D/personal/react/...`，导致所有 node_modules 被打进 react chunk（实测 654kB）；改为以 `node_modules/` 之后的包路径做正则前缀匹配（细节见 [vite.config.ts](file:///d:/D/personal/react/merchant-copilot/frontend/vite.config.ts)）。最终产物：entry `index` 93.5kB、`react` 204.6kB、`antd` 917.4kB、`markdown` 346.0kB、`echarts` 552.4kB（懒加载）、`AnalyticsPage` 18.2kB（懒加载），**所有 chunk < 1000kB，构建零警告**（此前 index 1255kB 触发告警）。④全量验证：`npm run lint` exit 0（0 warning）、`npm run test -- --run` 31/31 通过、`npm run build`（tsc+vite）exit 0、`./mvnw -B test` exit 0（11 个用例）。
 
 ## Task 25: 独立最终 review
 - **Status**: `pending`

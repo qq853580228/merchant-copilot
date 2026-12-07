@@ -2,7 +2,11 @@ import { ArrowLeftOutlined, MessageOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Result, Spin, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import ReactECharts from 'echarts-for-react';
+import { BarChart, LineChart } from 'echarts/charts';
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import * as echarts from 'echarts/core';
+import { CanvasRenderer } from 'echarts/renderers';
+import ReactEChartsCore from 'echarts-for-react/lib/core';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -15,6 +19,16 @@ import {
 import { ROUTE_PATH } from '@/constants/route';
 import type { ProductRankingItem } from '@/types/analytics';
 import './analytics.css';
+
+// 按需注册 ECharts 模块，避免整包引入（体积从 ~1MB 降至所需图表集合）
+echarts.use([
+  LineChart,
+  BarChart,
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+  CanvasRenderer,
+]);
 
 const DAYS_OPTIONS = [
   { label: '7 天', value: 7 },
@@ -497,14 +511,14 @@ export function AnalyticsPage() {
                 <span className="panel-title">销售 / 利润趋势</span>
                 <span className="panel-hint">近 {days} 天 · 日粒度</span>
               </div>
-              <ReactECharts option={trendOption} style={{ height: 318 }} notMerge />
+              <ReactEChartsCore echarts={echarts} option={trendOption} style={{ height: 318 }} notMerge />
             </div>
             <div className="panel">
               <div className="panel-head">
                 <span className="panel-title">大区销售对比</span>
                 <span className="panel-hint">销售额</span>
               </div>
-              <ReactECharts option={regionOption} style={{ height: 318 }} notMerge />
+              <ReactEChartsCore echarts={echarts} option={regionOption} style={{ height: 318 }} notMerge />
             </div>
           </section>
 
@@ -514,7 +528,7 @@ export function AnalyticsPage() {
                 <span className="panel-title">门店 TOP 10</span>
                 <span className="panel-hint">按销售额</span>
               </div>
-              <ReactECharts option={storeOption} style={{ height: 356 }} notMerge />
+              <ReactEChartsCore echarts={echarts} option={storeOption} style={{ height: 356 }} notMerge />
             </div>
             <div className="panel">
               <div className="panel-head">
