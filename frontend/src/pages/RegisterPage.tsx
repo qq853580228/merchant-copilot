@@ -6,6 +6,13 @@ import { App as AntApp, Button, Card, Form, Input, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CaptchaResponse } from '@/types/auth';
+import {
+  captchaRules,
+  nicknameRules,
+  registerPasswordRules,
+  trimValue,
+  usernameRules,
+} from '@/utils/validation';
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -45,11 +52,11 @@ export function RegisterPage() {
     setLoading(true);
     try {
       const result = await register({
-        username: values.username,
+        username: values.username.trim(),
         password: values.password,
-        nickname: values.nickname || undefined,
+        nickname: values.nickname?.trim() || undefined,
         captchaId: captcha.captchaId,
-        captchaCode: values.captchaCode,
+        captchaCode: values.captchaCode.trim(),
       });
       setTokens(result.accessToken, result.refreshToken);
       setUser(result.user);
@@ -83,25 +90,26 @@ export function RegisterPage() {
           <Form.Item
             label="账号"
             name="username"
-            rules={[
-              { required: true, message: '请输入账号' },
-              { min: 3, max: 20, message: '账号长度需在 3-20 之间' },
-            ]}
+            rules={usernameRules}
+            normalize={trimValue}
           >
-            <Input prefix={<UserOutlined />} placeholder="3-20 位账号" size="large" />
+            <Input
+              prefix={<UserOutlined />}
+              placeholder="3-20 位账号，不含空格"
+              size="large"
+              maxLength={20}
+            />
           </Form.Item>
-          <Form.Item label="昵称（选填）" name="nickname">
-            <Input placeholder="方便我们称呼你" size="large" />
+          <Form.Item label="昵称（选填）" name="nickname" rules={nicknameRules} normalize={trimValue}>
+            <Input placeholder="方便我们称呼你" size="large" maxLength={20} />
           </Form.Item>
-          <Form.Item
-            label="密码"
-            name="password"
-            rules={[
-              { required: true, message: '请输入密码' },
-              { min: 6, max: 20, message: '密码长度需在 6-20 之间' },
-            ]}
-          >
-            <Input.Password prefix={<LockOutlined />} placeholder="6-20 位密码" size="large" />
+          <Form.Item label="密码" name="password" rules={registerPasswordRules}>
+            <Input.Password
+              prefix={<LockOutlined />}
+              placeholder="6-20 位密码"
+              size="large"
+              maxLength={20}
+            />
           </Form.Item>
           <Form.Item
             label="确认密码"
@@ -117,15 +125,21 @@ export function RegisterPage() {
               }),
             ]}
           >
-            <Input.Password prefix={<LockOutlined />} placeholder="再次输入密码" size="large" />
+            <Input.Password
+              prefix={<LockOutlined />}
+              placeholder="再次输入密码"
+              size="large"
+              maxLength={20}
+            />
           </Form.Item>
           <Form.Item
             label="验证码"
             name="captchaCode"
-            rules={[{ required: true, message: '请输入验证码' }]}
+            rules={captchaRules}
+            normalize={trimValue}
           >
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <Input placeholder="请输入验证码" size="large" style={{ flex: 1 }} />
+              <Input placeholder="请输入验证码" size="large" maxLength={8} style={{ flex: 1 }} />
               {captcha?.image ? (
                 <img
                   src={captcha.image}

@@ -73,6 +73,7 @@ describe('<LoginPage />', () => {
     renderLogin();
     await screen.findByAltText('验证码');
 
+    await userEvent.type(screen.getByPlaceholderText('请输入密码'), '666666');
     await userEvent.type(screen.getByPlaceholderText('请输入验证码'), '666666');
     await userEvent.click(screen.getByRole('button', { name: /登\s*录/ }));
 

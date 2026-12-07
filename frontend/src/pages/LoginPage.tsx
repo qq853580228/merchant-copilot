@@ -3,6 +3,7 @@ import { fetchCaptcha, login } from '@/api/auth';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
 import type { CaptchaResponse, User } from '@/types/auth';
+import { captchaRules, loginPasswordRules, trimValue, usernameRules } from '@/utils/validation';
 import { App as AntApp, Button, Card, Form, Input, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -57,10 +58,10 @@ export function LoginPage() {
         setUser(DEMO_USER);
       } else {
         const result = await login({
-          username: values.username,
+          username: values.username.trim(),
           password: values.password,
           captchaId: captcha!.captchaId,
-          captchaCode: values.captchaCode || '',
+          captchaCode: (values.captchaCode || '').trim(),
         });
         setTokens(result.accessToken, result.refreshToken);
         setUser(result.user);
@@ -101,27 +102,34 @@ export function LoginPage() {
           <Form.Item
             label="账号"
             name="username"
-            rules={[{ required: true, message: '请输入账号' }]}
+            rules={usernameRules}
+            normalize={trimValue}
             initialValue="admin"
           >
-            <Input prefix={<UserOutlined />} placeholder="请输入账号" size="large" />
+            <Input prefix={<UserOutlined />} placeholder="请输入账号" size="large" maxLength={20} />
           </Form.Item>
-          <Form.Item
-            label="密码"
-            name="password"
-            rules={[{ required: true, message: '请输入密码' }]}
-            initialValue="666666"
-          >
-            <Input.Password prefix={<LockOutlined />} placeholder="请输入密码" size="large" />
+          <Form.Item label="密码" name="password" rules={loginPasswordRules}>
+            <Input.Password
+              prefix={<LockOutlined />}
+              placeholder="请输入密码"
+              size="large"
+              maxLength={64}
+            />
           </Form.Item>
           {!isDemoAuth && (
             <Form.Item
               label="验证码"
               name="captchaCode"
-              rules={[{ required: true, message: '请输入验证码' }]}
+              rules={captchaRules}
+              normalize={trimValue}
             >
               <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <Input placeholder="请输入验证码" size="large" style={{ flex: 1 }} />
+                <Input
+                  placeholder="请输入验证码"
+                  size="large"
+                  maxLength={8}
+                  style={{ flex: 1 }}
+                />
                 {captcha?.image ? (
                   <img
                     src={captcha.image}
