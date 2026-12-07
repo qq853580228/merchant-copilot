@@ -9,8 +9,19 @@ import type {
   User,
 } from '@/types/auth';
 
+/** 并发中的验证码请求：StrictMode 下 effect 会执行两次，合并为一次网络请求 */
+let captchaInFlight: Promise<CaptchaResponse> | null = null;
+
 export function fetchCaptcha(): Promise<CaptchaResponse> {
-  return http.get<CaptchaResponse>(API_PATH.captcha).then(unwrap);
+  if (!captchaInFlight) {
+    captchaInFlight = http
+      .get<CaptchaResponse>(API_PATH.captcha)
+      .then(unwrap)
+      .finally(() => {
+        captchaInFlight = null;
+      });
+  }
+  return captchaInFlight;
 }
 
 export function login(payload: LoginRequest): Promise<LoginResponse> {
