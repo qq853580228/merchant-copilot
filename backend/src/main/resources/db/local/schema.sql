@@ -1,0 +1,142 @@
+CREATE TABLE ai_conversation (
+    id VARCHAR(36) NOT NULL PRIMARY KEY,
+    owner_id VARCHAR(64) NOT NULL,
+    title VARCHAR(100) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL
+);
+CREATE INDEX idx_conversation_owner_updated ON ai_conversation (owner_id, updated_at);
+
+CREATE TABLE ai_message (
+    id VARCHAR(36) NOT NULL PRIMARY KEY,
+    conversation_id VARCHAR(36) NOT NULL,
+    message_role VARCHAR(16) NOT NULL,
+    content TEXT NOT NULL,
+    message_status VARCHAR(16) NOT NULL,
+    model VARCHAR(128),
+    created_at DATETIME(6) NOT NULL,
+    duration_ms BIGINT,
+    ttft_ms BIGINT,
+    CONSTRAINT fk_message_conversation FOREIGN KEY (conversation_id)
+        REFERENCES ai_conversation (id) ON DELETE CASCADE
+);
+CREATE INDEX idx_message_conversation_created ON ai_message (conversation_id, created_at);
+
+-- 鉴权相关表（H2 测试用，保持与 init.sql 对齐，去掉 MySQL 专属语法）
+CREATE TABLE sys_user (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    username VARCHAR(64) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    nickname VARCHAR(64),
+    avatar VARCHAR(255),
+    phone VARCHAR(32),
+    email VARCHAR(128),
+    status TINYINT DEFAULT 1,
+    last_login_at DATETIME,
+    created_at DATETIME NOT NULL,
+    updated_at DATETIME NOT NULL,
+    deleted TINYINT DEFAULT 0,
+    CONSTRAINT uk_sys_user_username UNIQUE (username)
+);
+
+CREATE TABLE sys_role (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    role_code VARCHAR(64) NOT NULL,
+    role_name VARCHAR(64),
+    description VARCHAR(255),
+    deleted TINYINT DEFAULT 0,
+    CONSTRAINT uk_sys_role_code UNIQUE (role_code)
+);
+
+CREATE TABLE sys_user_role (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    role_id BIGINT NOT NULL,
+    CONSTRAINT uk_sys_user_role UNIQUE (user_id, role_id)
+);
+
+CREATE TABLE sys_permission (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    parent_id BIGINT DEFAULT 0,
+    permission_code VARCHAR(128) NOT NULL,
+    permission_name VARCHAR(64),
+    type VARCHAR(16),
+    path VARCHAR(255),
+    component VARCHAR(255),
+    icon VARCHAR(64),
+    sort INT DEFAULT 0,
+    status TINYINT DEFAULT 1,
+    deleted TINYINT DEFAULT 0,
+    CONSTRAINT uk_sys_permission_code UNIQUE (permission_code)
+);
+
+CREATE TABLE sys_role_permission (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    role_id BIGINT NOT NULL,
+    permission_id BIGINT NOT NULL,
+    CONSTRAINT uk_sys_role_permission UNIQUE (role_id, permission_id)
+);
+
+CREATE TABLE sys_refresh_token (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    token VARCHAR(512) NOT NULL,
+    expires_at DATETIME,
+    revoked TINYINT DEFAULT 0,
+    created_at DATETIME NOT NULL,
+    CONSTRAINT uk_sys_refresh_token UNIQUE (token)
+);
+
+-- 经营分析看板测试表（精简为查询所需列，H2 兼容）
+CREATE TABLE biz_store (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    store_code VARCHAR(64),
+    store_name VARCHAR(128),
+    region VARCHAR(64),
+    city VARCHAR(64)
+);
+CREATE TABLE biz_product (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    sku_code VARCHAR(64),
+    product_name VARCHAR(128),
+    category VARCHAR(64),
+    brand VARCHAR(64),
+    price DECIMAL(12,2),
+    cost DECIMAL(12,2)
+);
+CREATE TABLE biz_sales_daily (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    store_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    sales_date DATE NOT NULL,
+    sales_quantity INT NOT NULL,
+    sales_amount DECIMAL(14,2) NOT NULL,
+    cost_amount DECIMAL(14,2) NOT NULL,
+    order_count INT NOT NULL
+);
+
+-- 角色 / 权限种子（与 init.sql 编码对齐）：admin 全部、operator 含分析、viewer 不含分析
+INSERT INTO sys_role (id, role_code, role_name) VALUES
+ (1, 'admin', '超级管理员'),
+ (2, 'operator', '运营'),
+ (3, 'viewer', '只读用户');
+INSERT INTO sys_permission (id, permission_code, permission_name) VALUES
+ (1, 'biz_analytics', '经营分析'),
+ (2, 'ai_conversation', 'AI 会话'),
+ (3, 'ai_assistant', 'AI 助手');
+INSERT INTO sys_role_permission (role_id, permission_id) VALUES
+ (1, 1), (1, 2), (1, 3),
+ (2, 1), (2, 2),
+ (3, 2);
+
+-- 看板演示数据：全部落在当天，任意 days≥1 窗口都能命中
+INSERT INTO biz_store (id, store_code, store_name, region) VALUES
+ (1, 'S001', '旗舰店', '华东'),
+ (2, 'S002', '社区店', '华南');
+INSERT INTO biz_product (id, product_name, category, price, cost) VALUES
+ (1, '拿铁', '咖啡', 20, 8),
+ (2, '蛋挞', '烘焙', 6, 2);
+INSERT INTO biz_sales_daily (store_id, product_id, sales_date, sales_quantity, sales_amount, cost_amount, order_count) VALUES
+ (1, 1, CURRENT_DATE, 10, 200, 80, 8),
+ (1, 2, CURRENT_DATE, 20, 120, 40, 15),
+ (2, 1, CURRENT_DATE, 5, 100, 40, 4);

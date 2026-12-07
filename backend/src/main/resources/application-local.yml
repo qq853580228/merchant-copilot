@@ -1,0 +1,43 @@
+# 零依赖本地模式：H2 内存库 + 内存版验证码，无需 Docker / MySQL / Redis
+# 启动：$env:SPRING_PROFILES_ACTIVE='local'; .\mvnw.cmd spring-boot:run
+spring:
+  datasource:
+    url: jdbc:h2:mem:merchant_copilot;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    # H2 下不使用 Flyway，直接用本地 schema 初始化
+    enabled: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/local/schema.sql
+  ai:
+    model:
+      chat: none
+
+app:
+  auth:
+    # 演示验证码固定 666666，登录页输入即可
+    dev-verification-code: "666666"
+    captcha:
+      enabled: true
+      # 不依赖 Redis，验证码答案存进程内存
+      store: memory
+    seed:
+      enabled: true
+      admin-username: admin
+      admin-password: "666666"
+  chat:
+    # 无 Redis 时关闭限流（仅本地演示）
+    rate-limit:
+      enabled: false
+  cors:
+    allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"
+
+# local 模式没有 Redis，关闭其健康检查，避免 /actuator/health 返回 DOWN
+management:
+  health:
+    redis:
+      enabled: false

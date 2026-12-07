@@ -48,6 +48,8 @@ public class AuthProperties {
 
     public static class Captcha {
         private boolean enabled = true;
+        /** 验证码存储：redis（默认，生产）| memory（local 零依赖模式） */
+        private String store = "redis";
 
         public boolean isEnabled() {
             return enabled;
@@ -55,6 +57,14 @@ public class AuthProperties {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
+        }
+
+        public String getStore() {
+            return store;
+        }
+
+        public void setStore(String store) {
+            this.store = store;
         }
     }
 

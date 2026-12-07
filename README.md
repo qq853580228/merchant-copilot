@@ -123,8 +123,30 @@ merchant-copilot/
 ### 前置要求
 - Node ≥ 18.18
 - JDK 21
-- Docker & Docker Compose（全栈一键启动时需要）
-- MySQL 8 / Redis 7（本地开发模式下）
+- Docker & Docker Compose（方式一/二需要；**方式零不需要**）
+- MySQL 8 / Redis 7（仅方式一需要）
+
+### 方式零：零依赖本地体验（无需 Docker / MySQL / Redis）
+
+只想快速看效果、或本机不方便装 Docker 时用这个模式：H2 内存库自动建表播数，验证码存进程内存，关闭 Redis 限流。
+
+```bash
+# 1. 后端（:8080）——local profile
+cd backend
+# Windows PowerShell
+$env:SPRING_PROFILES_ACTIVE='local'; .\mvnw.cmd spring-boot:run
+# macOS / Linux
+SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
+
+# 2. 前端（:5173）
+cd frontend
+npm install
+npm run dev
+```
+
+打开 http://localhost:5173 ，用 `admin / 666666` 登录，验证码图片显示的固定是 `666666`（local profile 的演示码）。
+
+> 数据保存在内存中，重启后端即恢复初始演示数据；不用于生产。
 
 ### 方式一：本地开发（推荐用于二次开发）
 

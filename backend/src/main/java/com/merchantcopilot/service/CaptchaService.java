@@ -16,10 +16,15 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Base64;
-import java.util.concurrent.TimeUnit;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 
-/** 图形验证码：生成 base64 PNG 图片，答案存 Redis（5 分钟，一次性） */
+/**
+ * 图形验证码：生成 base64 PNG 图片，答案存 5 分钟（一次性）。
+ * 默认存 Redis；local 零依赖模式（app.auth.captcha.store=memory）下退化为进程内存储。
+ */
 @Service
 public class CaptchaService {
 
@@ -27,9 +32,17 @@ public class CaptchaService {
     private static final long TTL_SECONDS = 300;
     private static final int RANDOM_CODE_LENGTH = 4;
     private static final String CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int MEMORY_PURGE_THRESHOLD = 200;
 
     private final StringRedisTemplate redisTemplate;
     private final AuthProperties authProperties;
+    private final Map<String, StoredCode> memoryStore = new ConcurrentHashMap<>();
+
+    private record StoredCode(String answer, long expireAtMillis) {
+        boolean expired(long now) {
+            return now >= expireAtMillis;
+        }
+    }
 
     public CaptchaService(StringRedisTemplate redisTemplate, AuthProperties authProperties) {
         this.redisTemplate = redisTemplate;
@@ -40,7 +53,15 @@ public class CaptchaService {
         String captchaId = java.util.UUID.randomUUID().toString().replace("-", "");
         String devCode = authProperties.getDevVerificationCode();
         String answer = StringUtils.hasText(devCode) ? devCode : randomCode();
-        redisTemplate.opsForValue().set(KEY_PREFIX + captchaId, answer, TTL_SECONDS, TimeUnit.SECONDS);
+        if (useMemoryStore()) {
+            if (memoryStore.size() >= MEMORY_PURGE_THRESHOLD) {
+                purgeExpired();
+            }
+            memoryStore.put(captchaId,
+                    new StoredCode(answer, System.currentTimeMillis() + TTL_SECONDS * 1000));
+        } else {
+            redisTemplate.opsForValue().set(KEY_PREFIX + captchaId, answer, TTL_SECONDS, TimeUnit.SECONDS);
+        }
         return new CaptchaResponse(captchaId, drawImage(answer));
     }
 
@@ -52,15 +73,41 @@ public class CaptchaService {
         if (!StringUtils.hasText(captchaId) || !StringUtils.hasText(captchaCode)) {
             throw AuthException.badRequest("CAPTCHA_INVALID", "请输入验证码");
         }
-        String key = KEY_PREFIX + captchaId;
-        String stored = redisTemplate.opsForValue().get(key);
-        if (stored == null) {
+        String answer = useMemoryStore()
+                ? takeFromMemory(captchaId)
+                : takeFromRedis(captchaId);
+        if (answer == null) {
             throw AuthException.badRequest("CAPTCHA_EXPIRED", "验证码已过期，请刷新");
         }
-        redisTemplate.delete(key);
-        if (!stored.equalsIgnoreCase(captchaCode.trim())) {
+        if (!answer.equalsIgnoreCase(captchaCode.trim())) {
             throw AuthException.badRequest("CAPTCHA_INVALID", "验证码错误");
         }
+    }
+
+    private boolean useMemoryStore() {
+        return "memory".equalsIgnoreCase(authProperties.getCaptcha().getStore());
+    }
+
+    private String takeFromMemory(String captchaId) {
+        StoredCode stored = memoryStore.remove(captchaId);
+        if (stored == null || stored.expired(System.currentTimeMillis())) {
+            return null;
+        }
+        return stored.answer();
+    }
+
+    private String takeFromRedis(String captchaId) {
+        String key = KEY_PREFIX + captchaId;
+        String stored = redisTemplate.opsForValue().get(key);
+        if (stored != null) {
+            redisTemplate.delete(key);
+        }
+        return stored;
+    }
+
+    private void purgeExpired() {
+        long now = System.currentTimeMillis();
+        memoryStore.entrySet().removeIf(entry -> entry.getValue().expired(now));
     }
 
     private static String randomCode() {
