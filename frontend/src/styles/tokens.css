@@ -1,0 +1,64 @@
+:root {
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  color: #1c2538;
+  background: #f5f7fb;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --primary: #315efb;
+  --primary-dark: #2448cf;
+  --ink: #1c2538;
+  --muted: #778195;
+  --line: #e7eaf0;
+  --panel: #ffffff;
+  --canvas: #f6f8fc;
+
+  /* 字号体系：正文 14 / 次要 12 / 微型 11，标题逐级递增 */
+  --text-2xs: 11px; /* 微型标签、时间戳、提示 */
+  --text-xs: 12px; /* 次要说明、表格、辅助信息 */
+  --text-sm: 13px; /* 紧凑正文、列表标题 */
+  --text-base: 14px; /* 正文、按钮 */
+  --text-md: 15px; /* 引导文案 */
+  --text-lg: 16px; /* 小标题 */
+  --text-xl: 18px; /* 区块标题 */
+  --text-2xl: 22px; /* 移动端页面标题、数值下限 */
+  --text-3xl: 27px; /* 页面标题 */
+  --text-4xl: 34px; /* 登录页主标题 */
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 320px;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  font-size: var(--text-base);
+}
+
+button,
+textarea,
+input {
+  font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(49, 94, 251, 0.45);
+  outline-offset: 2px;
+}

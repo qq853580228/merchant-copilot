@@ -67,6 +67,25 @@ BEGIN
 END//
 DELIMITER ;
 
+DROP PROCEDURE IF EXISTS _mc_add_unique_index_if_not_exists;
+DELIMITER //
+CREATE PROCEDURE _mc_add_unique_index_if_not_exists(
+    IN p_tbl VARCHAR(64), IN p_idx VARCHAR(64), IN p_cols TEXT)
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = p_tbl AND INDEX_NAME = p_idx
+    ) THEN
+        SET @s = CONCAT('ALTER TABLE `', p_tbl,
+                        '` ADD UNIQUE INDEX `', p_idx, '` (', p_cols, ')');
+        PREPARE stmt FROM @s;
+        EXECUTE stmt;
+        DEALLOCATE PREPARE stmt;
+    END IF;
+END//
+DELIMITER ;
+
 -- =====================================================================
 -- 1. 认证与权限
 -- =====================================================================
@@ -168,11 +187,13 @@ CREATE TABLE IF NOT EXISTS ai_conversation (
     user_id         BIGINT UNSIGNED DEFAULT NULL         COMMENT '关联用户ID (demo 模式可空)',
     model           VARCHAR(128) DEFAULT NULL            COMMENT '会话使用的模型',
     pinned          TINYINT      NOT NULL DEFAULT 0      COMMENT '是否置顶 0=否 1=是',
+    share_token     VARCHAR(64)  DEFAULT NULL            COMMENT '公开分享令牌，非空表示已开启分享',
     archived        TINYINT      NOT NULL DEFAULT 0      COMMENT '是否归档 0=否 1=是',
     last_message_at DATETIME(6)  DEFAULT NULL            COMMENT '最后一条消息时间',
     created_at      DATETIME(6)  NOT NULL                COMMENT '创建时间',
     updated_at      DATETIME(6)  NOT NULL                COMMENT '更新时间',
     PRIMARY KEY (id),
+    UNIQUE KEY uk_conversation_share_token (share_token),
     KEY idx_conversation_owner_updated (owner_id, updated_at),
     KEY idx_conversation_user_updated (user_id, updated_at),
     KEY idx_conversation_pinned (pinned),
@@ -190,9 +211,12 @@ CALL _mc_add_column_if_not_exists('ai_conversation', 'archived',
     'TINYINT NOT NULL DEFAULT 0 COMMENT ''是否归档 0=否 1=是''');
 CALL _mc_add_column_if_not_exists('ai_conversation', 'last_message_at',
     'DATETIME(6) DEFAULT NULL COMMENT ''最后一条消息时间''');
+CALL _mc_add_column_if_not_exists('ai_conversation', 'share_token',
+    'VARCHAR(64) DEFAULT NULL COMMENT ''公开分享令牌，非空表示已开启分享''');
 CALL _mc_add_index_if_not_exists('ai_conversation', 'idx_conversation_user_updated', 'user_id, updated_at');
 CALL _mc_add_index_if_not_exists('ai_conversation', 'idx_conversation_pinned', 'pinned');
 CALL _mc_add_index_if_not_exists('ai_conversation', 'idx_conversation_last_message', 'last_message_at');
+CALL _mc_add_unique_index_if_not_exists('ai_conversation', 'uk_conversation_share_token', 'share_token');
 
 -- 保留 V1 字段: id / conversation_id / message_role / content / message_status /
 --                model / created_at / duration_ms / ttft_ms
@@ -209,6 +233,7 @@ CREATE TABLE IF NOT EXISTS ai_message (
     created_at       DATETIME(6)  NOT NULL                COMMENT '创建时间',
     duration_ms      BIGINT       DEFAULT NULL            COMMENT '总耗时(毫秒)',
     ttft_ms          BIGINT       DEFAULT NULL            COMMENT '首字耗时(毫秒)',
+    reasoning_ms     BIGINT       DEFAULT NULL            COMMENT '思考耗时(毫秒)',
     PRIMARY KEY (id),
     KEY idx_message_conversation_created (conversation_id, created_at),
     CONSTRAINT fk_message_conversation FOREIGN KEY (conversation_id)
@@ -221,6 +246,8 @@ CALL _mc_add_column_if_not_exists('ai_message', 'feedback_rating',
     'TINYINT DEFAULT NULL COMMENT ''反馈评分缓存 1=赞 -1=踩 NULL=未反馈''');
 CALL _mc_add_column_if_not_exists('ai_message', 'feedback_comment',
     'VARCHAR(500) DEFAULT NULL COMMENT ''反馈备注缓存''');
+CALL _mc_add_column_if_not_exists('ai_message', 'reasoning_ms',
+    'BIGINT DEFAULT NULL COMMENT ''思考耗时(毫秒)''');
 
 CREATE TABLE IF NOT EXISTS ai_tool_call (
     id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',

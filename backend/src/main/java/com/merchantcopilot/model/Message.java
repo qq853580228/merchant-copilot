@@ -13,6 +13,12 @@ public class Message {
     private Instant createdAt;
     private Long durationMs;
     private Long ttftMs;
+    /** 思考耗时（毫秒），仅开启深度思考且有推理内容时有值 */
+    private Long reasoningMs;
+    /** 附件元数据 JSON，仅用户消息使用 */
+    private String attachments;
+    /** 是否已被用户删除（软删除，仅用于在对话中展示删除痕迹） */
+    private boolean deleted;
 
     public Message() {
     }
@@ -100,5 +106,29 @@ public class Message {
 
     public void setTtftMs(Long ttftMs) {
         this.ttftMs = ttftMs;
+    }
+
+    public Long getReasoningMs() {
+        return reasoningMs;
+    }
+
+    public void setReasoningMs(Long reasoningMs) {
+        this.reasoningMs = reasoningMs;
+    }
+
+    public String getAttachments() {
+        return attachments;
+    }
+
+    public void setAttachments(String attachments) {
+        this.attachments = attachments;
+    }
+
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
     }
 }

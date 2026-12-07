@@ -2,8 +2,7 @@ import { LockOutlined, ThunderboltFilled, UserOutlined } from '@ant-design/icons
 import { fetchCaptcha, register } from '@/api/auth';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
-import { App as AntApp, Button, Card, Form, Input, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { Button, Card, Form, Input, Typography } from 'antd';import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CaptchaResponse } from '@/types/auth';
 import {
@@ -13,10 +12,10 @@ import {
   trimValue,
   usernameRules,
 } from '@/utils/validation';
+import { toast } from '@/utils/toast';
 
 export function RegisterPage() {
   const navigate = useNavigate();
-  const { message } = AntApp.useApp();
   const setTokens = useAuthStore((state) => state.setTokens);
   const setUser = useAuthStore((state) => state.setUser);
   const [loading, setLoading] = useState(false);
@@ -46,7 +45,7 @@ export function RegisterPage() {
     captchaCode: string;
   }) {
     if (!captcha) {
-      message.warning('验证码尚未加载，请稍候');
+      toast.warning('验证码尚未加载，请稍候');
       return;
     }
     setLoading(true);
@@ -60,7 +59,7 @@ export function RegisterPage() {
       });
       setTokens(result.accessToken, result.refreshToken);
       setUser(result.user);
-      message.success('注册成功，已为你登录');
+      toast.success('注册成功，已为你登录');
       navigate(ROUTE_PATH.root, { replace: true });
     } catch {
       // 注册失败后刷新验证码（一次性）

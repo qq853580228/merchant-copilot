@@ -102,7 +102,8 @@ class ConversationFlowIntegrationTest {
         String persistedStatus = jdbcTemplate.queryForObject("SELECT message_status FROM ai_message WHERE id = ?",
                 String.class, originalAssistant.getId());
         assertThat(persistedStatus).isEqualTo("done");
-        assertThat(conversationService.listConversations().get(0).getTitle()).isEqualTo("分析新品销售表现");
+        assertThat(conversationService.listConversations(0, 20).items().get(0).getTitle())
+                .isEqualTo("分析新品销售表现");
 
         HttpResponse<String> messagesResponse = httpClient.send(HttpRequest.newBuilder()
                         .uri(URI.create(apiUrl("/api/conversations/" + conversation.getId() + "/messages")))
@@ -113,7 +114,7 @@ class ConversationFlowIntegrationTest {
                 .containsPattern("\"createdAt\":\"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}");
 
         List<ServerSentEvent<Object>> regeneratedEvents = chatService.stream(conversation.getId(),
-                new StreamMessageRequest("重新生成", true)).collectList().block(Duration.ofSeconds(15));
+                new StreamMessageRequest("重新生成", true, null)).collectList().block(Duration.ofSeconds(15));
         assertThat(regeneratedEvents).isNotNull();
         ChatEventPayloads.Done regeneratedDone =
                 (ChatEventPayloads.Done) regeneratedEvents.get(regeneratedEvents.size() - 1).data();
@@ -133,7 +134,7 @@ class ConversationFlowIntegrationTest {
                         .header("Authorization", "Bearer " + accessToken)
                         .DELETE().build(), HttpResponse.BodyHandlers.ofString());
         assertThat(deleteResponse.statusCode()).isEqualTo(204);
-        assertThat(conversationService.listConversations()).isEmpty();
+        assertThat(conversationService.listConversations(0, 20).items()).isEmpty();
         assertThatThrownBy(() -> conversationService.listMessages(conversation.getId()))
                 .isInstanceOf(ConversationNotFoundException.class);
 

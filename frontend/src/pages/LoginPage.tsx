@@ -4,7 +4,8 @@ import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
 import type { CaptchaResponse, User } from '@/types/auth';
 import { captchaRules, loginPasswordRules, trimValue, usernameRules } from '@/utils/validation';
-import { App as AntApp, Button, Card, Form, Input, Typography } from 'antd';
+import { toast } from '@/utils/toast';
+import { Button, Card, Form, Input, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -19,9 +20,54 @@ const DEMO_USER: User = {
   permissions: ['*'],
 };
 
+interface CaptchaFieldProps {
+  value?: string;
+  onChange?: (value: string) => void;
+  captcha: CaptchaResponse | null;
+  loading: boolean;
+  onRefresh: () => void;
+}
+
+/**
+ * 验证码输入 + 刷新图片的组合控件。
+ * Form.Item 只会给直接子元素注入 value/onChange，因此这里必须自己转发，
+ * 否则表单状态和输入框内容会不一致（例如清空表单后输入框仍显示旧验证码）。
+ */
+function CaptchaField({ value, onChange, captcha, loading, onRefresh }: CaptchaFieldProps) {
+  return (
+    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+      <Input
+        value={value}
+        onChange={(event) => onChange?.(event.target.value)}
+        placeholder="请输入验证码"
+        size="large"
+        maxLength={4}
+        style={{ flex: 1 }}
+      />
+      {captcha?.image ? (
+        <img
+          src={captcha.image}
+          alt="验证码"
+          title="点击刷新验证码"
+          onClick={onRefresh}
+          style={{
+            height: 40,
+            cursor: 'pointer',
+            borderRadius: 6,
+            border: '1px solid #d9d9d9',
+          }}
+        />
+      ) : (
+        <Button size="large" loading={loading} onClick={onRefresh}>
+          加载
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function LoginPage() {
   const navigate = useNavigate();
-  const { message } = AntApp.useApp();
   const setTokens = useAuthStore((state) => state.setTokens);
   const setUser = useAuthStore((state) => state.setUser);
   const [loading, setLoading] = useState(false);
@@ -46,7 +92,7 @@ export function LoginPage() {
 
   async function handleFinish(values: { username: string; password: string; captchaCode?: string }) {
     if (!isDemoAuth && !captcha) {
-      message.warning('验证码尚未加载，请稍候');
+      toast.warning('验证码尚未加载，请稍候');
       return;
     }
     setLoading(true);
@@ -68,9 +114,9 @@ export function LoginPage() {
       }
       navigate(ROUTE_PATH.root, { replace: true });
     } catch {
-      // 登录失败后刷新一次性验证码
+      // 登录失败后刷新一次性验证码；用 resetFields 同时清空输入和旧的校验状态
       if (!isDemoAuth) {
-        form.setFieldValue('captchaCode', '');
+        form.resetFields(['captchaCode']);
         void loadCaptcha();
       }
     } finally {
@@ -108,7 +154,7 @@ export function LoginPage() {
           >
             <Input prefix={<UserOutlined />} placeholder="请输入账号" size="large" maxLength={20} />
           </Form.Item>
-          <Form.Item label="密码" name="password" rules={loginPasswordRules}>
+          <Form.Item label="密码" name="password" initialValue="666666" rules={loginPasswordRules}>
             <Input.Password
               prefix={<LockOutlined />}
               placeholder="请输入密码"
@@ -123,32 +169,11 @@ export function LoginPage() {
               rules={captchaRules}
               normalize={trimValue}
             >
-              <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <Input
-                  placeholder="请输入验证码"
-                  size="large"
-                  maxLength={4}
-                  style={{ flex: 1 }}
-                />
-                {captcha?.image ? (
-                  <img
-                    src={captcha.image}
-                    alt="验证码"
-                    title="点击刷新验证码"
-                    onClick={() => void loadCaptcha()}
-                    style={{
-                      height: 40,
-                      cursor: 'pointer',
-                      borderRadius: 6,
-                      border: '1px solid #d9d9d9',
-                    }}
-                  />
-                ) : (
-                  <Button size="large" loading={captchaLoading} onClick={() => void loadCaptcha()}>
-                    加载
-                  </Button>
-                )}
-              </div>
+              <CaptchaField
+                captcha={captcha}
+                loading={captchaLoading}
+                onRefresh={() => void loadCaptcha()}
+              />
             </Form.Item>
           )}
           <Form.Item style={{ marginBottom: 8 }}>

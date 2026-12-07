@@ -1,0 +1,155 @@
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.app-topbar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 24px;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--line);
+}
+
+.app-brand-area,
+.app-topbar-right,
+.app-brand-copy > div,
+.app-online-status {
+  display: flex;
+  align-items: center;
+}
+
+.app-brand-area {
+  gap: 11px;
+}
+
+.app-brand-logo {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  color: #fff;
+  font-size: var(--text-xl);
+  background: linear-gradient(145deg, #4977ff, #6246d9);
+  border-radius: 11px;
+  box-shadow: 0 5px 14px rgba(49, 94, 251, 0.22);
+}
+
+.app-brand-copy > div {
+  gap: 9px;
+  line-height: 1.2;
+}
+
+.app-brand-copy strong {
+  color: #182238;
+  font-size: var(--text-xl);
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.app-brand-copy > div > span {
+  padding-left: 9px;
+  color: #5d6678;
+  font-size: var(--text-sm);
+  border-left: 1px solid #dfe3eb;
+}
+
+.app-brand-copy small {
+  display: block;
+  margin-top: 4px;
+  color: #9aa2b1;
+  font-size: var(--text-2xs);
+  font-weight: 650;
+  letter-spacing: 0.18em;
+}
+
+.app-topbar-right {
+  gap: 12px;
+  color: #5e687a;
+  font-size: var(--text-xs);
+}
+
+.app-online-status {
+  gap: 7px;
+}
+
+.app-online-status i {
+  width: 7px;
+  height: 7px;
+  background: #24b47e;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(36, 180, 126, 0.12);
+}
+
+.app-topbar-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background: var(--line);
+}
+
+.app-merchant-avatar {
+  color: #3150b9;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  background: #eaf0ff;
+}
+
+.app-merchant-label {
+  margin-left: -4px;
+  color: #3c4658;
+  font-weight: 500;
+}
+
+.app-mobile-menu-button {
+  display: none;
+}
+
+.app-workspace {
+  display: flex;
+  height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
+  min-height: 0;
+}
+
+.app-desktop-sidebar {
+  z-index: 2;
+  flex: 0 0 260px;
+  width: 260px;
+  min-height: 0;
+  overflow: hidden;
+  background: #fafbfe;
+  border-right: 1px solid var(--line);
+  transition:
+    flex-basis 0.26s ease,
+    width 0.26s ease,
+    opacity 0.2s ease,
+    border-color 0.26s ease,
+    visibility 0s;
+}
+
+/* 内容保持固定宽度，收起过程中只裁剪、不重排 */
+.app-desktop-sidebar > .sidebar-content {
+  width: 260px;
+}
+
+/* 收起态：保留节点做宽度过渡，结束后再隐藏，避免不可见内容仍可聚焦 */
+.app-desktop-sidebar.is-collapsed {
+  flex-basis: 0;
+  width: 0;
+  opacity: 0;
+  border-right-color: transparent;
+  visibility: hidden;
+  transition:
+    flex-basis 0.26s ease,
+    width 0.26s ease,
+    opacity 0.16s ease,
+    border-color 0.26s ease,
+    visibility 0s linear 0.26s;
+}

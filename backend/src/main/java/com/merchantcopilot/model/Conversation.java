@@ -7,6 +7,8 @@ public class Conversation {
     private String id;
     private String ownerId;
     private String title;
+    private boolean pinned;
+    private String shareToken;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -43,6 +45,22 @@ public class Conversation {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public boolean isPinned() {
+        return pinned;
+    }
+
+    public void setPinned(boolean pinned) {
+        this.pinned = pinned;
+    }
+
+    public String getShareToken() {
+        return shareToken;
+    }
+
+    public void setShareToken(String shareToken) {
+        this.shareToken = shareToken;
     }
 
     public Instant getCreatedAt() {

@@ -6,7 +6,8 @@ export const REQUEST = {
   DEFAULT_TIMEOUT: 15_000,
   MAX_CONCURRENCY: 6,
   MAX_RETRY: 2,
-  RETRY_BASE_DELAY: 300,
+  /** 首次重试基准等待时间，后续按 2 倍递增并叠加随机抖动 */
+  RETRY_BASE_DELAY: 1_000,
   RETRY_MAX_DELAY: 5_000,
 } as const;
 
@@ -14,8 +15,13 @@ export const API_PATH = {
   conversations: '/api/conversations',
   conversation: (id: string) => `/api/conversations/${encodeURIComponent(id)}`,
   messages: (id: string) => `/api/conversations/${encodeURIComponent(id)}/messages`,
+  messagePage: (id: string) => `/api/conversations/${encodeURIComponent(id)}/messages/page`,
   streamMessage: (id: string) =>
     `/api/conversations/${encodeURIComponent(id)}/messages/stream`,
+  stopMessage: (id: string, messageId: string) =>
+    `/api/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/stop`,
+  conversationShare: (id: string) => `/api/conversations/${encodeURIComponent(id)}/share`,
+  sharedConversation: (token: string) => `/api/share/${encodeURIComponent(token)}`,
 
   login: '/api/auth/login',
   register: '/api/auth/register',
@@ -23,6 +29,9 @@ export const API_PATH = {
   logout: '/api/auth/logout',
   me: '/api/auth/me',
   captcha: '/api/auth/captcha',
+
+  aiModels: '/api/ai/models',
+  uploadFile: '/api/uploads/files',
 
   analyticsSummary: (days: number) => `/api/analytics/summary?days=${days}`,
   analyticsTrend: (days: number) => `/api/analytics/trend?days=${days}`,
@@ -37,6 +46,7 @@ export const API_PATH = {
 export const REQUEST_KEY = {
   conversations: 'conversations',
   messages: (id: string) => `messages:${id}`,
+  aiModels: 'ai:models',
   analyticsSummary: 'analytics:summary',
   analyticsTrend: 'analytics:trend',
   analyticsStores: 'analytics:stores',

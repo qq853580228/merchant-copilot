@@ -5,9 +5,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { ToastBridge } from '@/components/ToastBridge';
 import { router } from '@/router';
 import { themeConfig } from '@/theme';
-import './styles.css';
+import './styles/index.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -25,6 +26,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <ConfigProvider locale={zhCN} theme={themeConfig}>
           <AntApp>
+            <ToastBridge />
             <RouterProvider router={router} />
           </AntApp>
         </ConfigProvider>

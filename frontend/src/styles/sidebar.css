@@ -1,0 +1,244 @@
+.sidebar-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.new-chat-wrap {
+  padding: 18px 16px 14px;
+}
+
+.new-chat-wrap .ant-btn {
+  height: 42px;
+  font-size: var(--text-sm);
+  background: linear-gradient(135deg, #3a66fa, #3155df);
+  border: 0;
+  box-shadow: 0 5px 13px rgba(49, 94, 251, 0.16);
+}
+
+.new-chat-wrap .ant-btn:hover {
+  background: linear-gradient(135deg, #4a72fb, #3c5de2) !important;
+}
+
+.conversation-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 19px 9px;
+  color: #8a93a4;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.conversation-count {
+  display: grid;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  place-items: center;
+  color: #8992a3;
+  font-size: var(--text-2xs);
+  background: #eef0f5;
+  border-radius: 9px;
+}
+
+.conversation-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 9px 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #dfe3eb transparent;
+}
+
+.conversation-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  margin-bottom: 3px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.conversation-item:hover {
+  background: #f0f3f9;
+}
+
+.conversation-item.is-active {
+  background: #eaf0ff;
+  border-color: #dbe4ff;
+}
+
+.conversation-item.is-active::before {
+  position: absolute;
+  top: 17px;
+  bottom: 17px;
+  left: -1px;
+  width: 3px;
+  content: '';
+  background: var(--primary);
+  border-radius: 0 3px 3px 0;
+}
+
+.conversation-select {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 11px 32px 10px 12px;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.conversation-icon {
+  flex: none;
+  margin-top: 2px;
+  color: #9099aa;
+  font-size: var(--text-base);
+}
+
+.is-active .conversation-icon {
+  color: var(--primary);
+}
+
+.conversation-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.conversation-title {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: #3c4657;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.conversation-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation-pin {
+  flex: none;
+  color: var(--primary);
+  font-size: 10px;
+}
+
+.conversation-load-more {
+  padding: 12px 0 4px;
+  color: #9aa2b1;
+  font-size: var(--text-2xs);
+  text-align: center;
+}
+
+.is-active .conversation-title {
+  color: #2449c9;
+  font-weight: 600;
+}
+
+.conversation-time {
+  color: #9aa2b1;
+  font-size: var(--text-2xs);
+}
+
+.conversation-delete.ant-btn {
+  position: absolute;
+  top: 17px;
+  right: 5px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  color: #9099aa;
+  font-size: var(--text-2xs);
+  opacity: 0;
+}
+
+.conversation-item:hover .conversation-delete,
+.conversation-item:focus-within .conversation-delete,
+.conversation-item.is-active .conversation-delete {
+  opacity: 1;
+}
+
+.conversation-delete:hover {
+  color: #d4380d !important;
+  background: rgba(255, 77, 79, 0.08) !important;
+}
+
+.conversation-skeleton {
+  padding: 8px 10px;
+}
+
+.conversation-skeleton .ant-skeleton {
+  margin-bottom: 18px;
+}
+
+.conversation-skeleton .ant-skeleton-paragraph {
+  margin-bottom: 0;
+}
+
+.sidebar-load-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 8px;
+  color: #8a93a4;
+  font-size: var(--text-xs);
+}
+
+.conversation-list .ant-empty {
+  margin: 52px 4px 0;
+}
+
+.conversation-list .ant-empty-description {
+  color: #9aa2b1;
+  font-size: var(--text-2xs);
+  line-height: 1.8;
+}
+
+.sidebar-footnote {
+  display: flex;
+  gap: 7px;
+  align-items: flex-start;
+  margin: 0 16px 16px;
+  padding: 11px 10px;
+  color: #929aaa;
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  background: #f2f4f8;
+  border-radius: 8px;
+}
+
+.footnote-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-top: 5px;
+  background: #a2acbd;
+  border-radius: 50%;
+}
+
+.app-mobile-sidebar-drawer .sidebar-content {
+  background: #fafbfe;
+}

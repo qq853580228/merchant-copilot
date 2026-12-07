@@ -5,8 +5,7 @@ import axios, {
   type GenericAbortSignal,
   type InternalAxiosRequestConfig,
 } from 'axios';
-import { message } from 'antd';
-import { useAuthStore } from '@/store/auth';
+import { toast } from '@/utils/toast';import { useAuthStore } from '@/store/auth';
 import { API_BASE_URL, API_PATH, REQUEST } from '@/constants/api';
 import {
   BUSINESS_CODE,
@@ -92,7 +91,12 @@ function shouldRetry(error: AxiosError, config: Config): boolean {
 }
 
 function backoffDelay(retryCount: number): number {
-  return Math.min(REQUEST.RETRY_BASE_DELAY * 2 ** (retryCount - 1), REQUEST.RETRY_MAX_DELAY);
+  const exponential = Math.min(
+    REQUEST.RETRY_BASE_DELAY * 2 ** (retryCount - 1),
+    REQUEST.RETRY_MAX_DELAY,
+  );
+  // Equal Jitter：一半固定、一半随机，既保证最小等待，又避免多个客户端同一时刻集中重试
+  return Math.round(exponential * 0.5 + Math.random() * exponential * 0.5);
 }
 
 function extractErrorMessage(error: AxiosError): string {
@@ -221,7 +225,7 @@ http.interceptors.response.use(
       if (config._retry) {
         useAuthStore.getState().clearAuth();
         if (window.location.pathname !== ROUTE_PATH.login) {
-          message.error('登录已过期，请重新登录');
+          toast.error('登录已过期，请重新登录');
           window.location.assign(ROUTE_PATH.login);
         }
         return Promise.reject(error);
@@ -235,7 +239,7 @@ http.interceptors.response.use(
       // 刷新失败 → 清理登录态并跳转登录页
       useAuthStore.getState().clearAuth();
       if (window.location.pathname !== ROUTE_PATH.login) {
-        message.error('登录已过期，请重新登录');
+        toast.error('登录已过期，请重新登录');
         window.location.assign(ROUTE_PATH.login);
       }
       return Promise.reject(error);
@@ -249,7 +253,7 @@ http.interceptors.response.use(
       return http.request(config);
     }
 
-    message.error(extractErrorMessage(error));
+    toast.error(extractErrorMessage(error));
     return Promise.reject(error);
   },
 );

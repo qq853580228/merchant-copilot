@@ -39,6 +39,98 @@ describe('<MessageBubble />', () => {
     expect(screen.getByText(/利润环比下降 8%/)).toBeInTheDocument();
   });
 
+  it('渲染中文标点紧邻的加粗标记', () => {
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '**下一步：**先确定一个经营目标',
+          status: 'done',
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('下一步：').tagName).toBe('STRONG');
+  });
+
+  it('将 ui 代码块渲染为结构化卡片', () => {
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content:
+            '```ui\n{"type":"metric","title":"本周概览","items":[{"label":"成交额","value":"¥12,480"}]}\n```',
+          status: 'done',
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('本周概览')).toBeInTheDocument();
+    expect(screen.getByText('¥12,480')).toBeInTheDocument();
+    expect(screen.getByText('指标')).toBeInTheDocument();
+  });
+
+  it('ui 代码块 JSON 非法时回退展示原文', () => {
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '```ui\n{"type":"metric",\n```',
+          status: 'done',
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('结构化卡片暂时无法解析，以下为原始内容')).toBeInTheDocument();
+  });
+
+  it('展示推理过程与用户图片附件', () => {
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '结论',
+          status: 'done',
+          reasoning: '先核对数据口径，再给出建议。',
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('思考过程')).toBeInTheDocument();
+    expect(screen.getByText('先核对数据口径，再给出建议。')).toBeInTheDocument();
+
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'user',
+          content: '看下这张截图',
+          status: 'done',
+          attachments: [
+            {
+              id: 'a1',
+              url: '/api/uploads/a1',
+              name: 'sales.png',
+              contentType: 'image/png',
+              size: 1024,
+            },
+          ],
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByAltText('sales.png')).toBeInTheDocument();
+  });
+
   it('流式生成中且无内容时展示思考态', () => {
     render(
       <MessageBubble

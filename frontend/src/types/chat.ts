@@ -1,11 +1,33 @@
 export interface Conversation {
   id: string;
   title: string;
+  pinned: boolean;
+  shared?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface ConversationPage {
+  items: Conversation[];
+  page: number;
+  size: number;
+  total: number;
+  hasMore: boolean;
+}
+
 export type MessageRole = 'user' | 'assistant';
+
+export type AttachmentKind = 'image' | 'document';
+
+export interface MessageAttachment {
+  id: string;
+  url: string;
+  name: string;
+  contentType: string;
+  size: number;
+  /** 旧数据没有 kind，按图片处理 */
+  kind?: AttachmentKind | null;
+}
 
 export interface Message {
   id: string;
@@ -17,10 +39,17 @@ export interface Message {
   createdAt: string;
   durationMs?: number | null;
   ttftMs?: number | null;
+  reasoningMs?: number | null;
+  attachments?: MessageAttachment[] | null;
+  reasoning?: string | null;
+  /** 已被用户删除（软删除），仅用于在对话内展示删除痕迹 */
+  deleted?: boolean;
 }
 
 export interface StreamMeta {
   messageId: string;
+  /** 本轮用户消息在服务端持久化后的真实 id，用于替换前端的临时 id */
+  userMessageId?: string;
   model: string;
 }
 
@@ -29,6 +58,7 @@ export interface StreamDone {
   status: string;
   durationMs: number | null;
   ttftMs: number | null;
+  reasoningMs: number | null;
   promptTokens: number | null;
   completionTokens: number | null;
 }
@@ -37,4 +67,33 @@ export interface StreamErrorPayload {
   message: string;
   messageId?: string;
   retryable: boolean;
+}
+
+export interface AiModel {
+  id: string;
+  label: string;
+  description?: string | null;
+}
+
+export interface AiModelsResponse {
+  provider: string;
+  defaultModel: string;
+  models: AiModel[];
+}
+
+export interface ShareLink {
+  token: string;
+}
+
+export interface SharedConversation {
+  title: string;
+  createdAt: string;
+  messages: Message[];
+}
+
+/** 消息游标分页：items 为旧→新，nextCursor 用于继续向上加载 */
+export interface MessagePage {
+  items: Message[];
+  hasMore: boolean;
+  nextCursor: string | null;
 }

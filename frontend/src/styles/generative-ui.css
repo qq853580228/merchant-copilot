@@ -1,0 +1,237 @@
+/* 生成式 UI：模型结构化输出渲染成的卡片 */
+.ui-card {
+  margin: 12px 0;
+  padding: 13px 14px 12px;
+  background: #fbfcff;
+  border: 1px solid #e3e8f5;
+  border-radius: 10px;
+}
+
+.ui-card-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.ui-card-badge {
+  padding: 2px 7px;
+  color: #3d5bd8;
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  background: #eef2ff;
+  border-radius: 5px;
+  letter-spacing: 0.02em;
+}
+
+.ui-card-head h4 {
+  margin: 0;
+  color: #24324b;
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+.ui-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.ui-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 11px;
+  background: #fff;
+  border: 1px solid #e8ecf6;
+  border-radius: 8px;
+}
+
+.ui-metric-label {
+  color: #7a8499;
+  font-size: var(--text-2xs);
+}
+
+.ui-metric-value {
+  color: #1f2b45;
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.ui-metric-delta {
+  color: #6d7890;
+  font-size: var(--text-2xs);
+}
+
+.ui-metric-delta.is-up {
+  color: #c9443d;
+}
+
+.ui-metric-delta.is-down {
+  color: #1f9b63;
+}
+
+.ui-metric-hint {
+  color: #9aa3b4;
+  font-size: var(--text-2xs);
+}
+
+.ui-table-wrap {
+  margin: 0;
+  border-color: #e8ecf6;
+}
+
+.ui-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ui-bar-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 78px;
+  gap: 9px;
+  align-items: center;
+}
+
+.ui-bar-label {
+  overflow: hidden;
+  color: #5c677d;
+  font-size: var(--text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-bar-track {
+  height: 9px;
+  overflow: hidden;
+  background: #eef1f8;
+  border-radius: 99px;
+}
+
+.ui-bar-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7c9cff, #315efb);
+  border-radius: 99px;
+  transition: width 0.35s ease;
+}
+
+.ui-bar-value {
+  color: #3b465c;
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ui-bar-value em {
+  margin-left: 2px;
+  color: #8b95a8;
+  font-style: normal;
+}
+
+.ui-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-checklist li {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 7px 9px;
+  background: #fff;
+  border: 1px solid #e8ecf6;
+  border-radius: 7px;
+}
+
+.ui-check {
+  display: grid;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  place-items: center;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  border: 1px solid #cfd7e8;
+  border-radius: 4px;
+}
+
+.ui-checklist li.is-checked .ui-check {
+  background: #315efb;
+  border-color: #315efb;
+}
+
+.ui-checklist-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ui-checklist-text {
+  color: #354056;
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.ui-checklist li.is-checked .ui-checklist-text {
+  color: #98a1b2;
+  text-decoration: line-through;
+}
+
+.ui-checklist-hint {
+  color: #9aa3b4;
+  font-size: var(--text-2xs);
+  font-style: normal;
+  line-height: 1.5;
+}
+
+.ui-block {
+  margin: 12px 0;
+}
+
+.ui-block-fallback {
+  padding: 11px 12px;
+  background: #f8f9fc;
+  border: 1px dashed #d8deea;
+  border-radius: 9px;
+}
+
+.ui-block-note {
+  display: block;
+  margin-bottom: 7px;
+  color: #8b94a7;
+  font-size: var(--text-2xs);
+}
+
+.ui-block-fallback pre {
+  margin: 0;
+}
+
+.ui-block-loading {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 14px;
+  color: #7c879c;
+  font-size: var(--text-xs);
+  background: #f7f9ff;
+  border: 1px dashed #dbe2f2;
+  border-radius: 9px;
+}
+
+.ui-block-dot {
+  width: 7px;
+  height: 7px;
+  background: #6d8bff;
+  border-radius: 50%;
+  animation: pulse 1.4s infinite ease-in-out;
+}

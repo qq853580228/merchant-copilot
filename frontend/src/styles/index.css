@@ -1,0 +1,14 @@
+/* 全局样式入口：按模块拆分，避免单文件持续膨胀 */
+@import './tokens.css';
+@import './layout.css';
+@import './sidebar.css';
+@import './welcome.css';
+@import './chat.css';
+@import './markdown.css';
+@import './composer.css';
+@import './attachments.css';
+@import './generative-ui.css';
+@import './animations.css';
+@import './responsive.css';
+@import './login.css';
+@import './share.css';

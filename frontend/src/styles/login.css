@@ -1,0 +1,73 @@
+.login-page {
+  display: flex;
+  gap: 64px;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 32px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(74, 108, 232, 0.12), transparent 45%),
+    radial-gradient(circle at 82% 78%, rgba(121, 88, 207, 0.1), transparent 45%),
+    linear-gradient(135deg, #f2f5fd 0%, #f8faff 60%, #eef2fb 100%);
+}
+
+.login-brand {
+  max-width: 360px;
+  color: #2b3650;
+}
+
+.login-brand-logo {
+  display: grid;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 22px;
+  place-items: center;
+  font-size: 30px;
+  color: #fff;
+  background: linear-gradient(135deg, #4a6ce8, #7958cf);
+  border-radius: 16px;
+  box-shadow: 0 12px 30px rgba(74, 108, 232, 0.32);
+}
+
+.login-brand h1 {
+  margin: 0 0 12px;
+  font-size: var(--text-4xl);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.login-brand p {
+  margin: 0;
+  color: #6b7488;
+  font-size: var(--text-md);
+  line-height: 1.8;
+}
+
+.login-card.ant-card {
+  width: 380px;
+  padding: 12px 8px;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(38, 51, 84, 0.12);
+}
+
+@media (max-width: 800px) {
+  .login-page {
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .login-brand {
+    text-align: center;
+  }
+
+  .login-brand-logo {
+    margin-right: auto;
+    margin-left: auto;
+  }
+
+  .login-card.ant-card {
+    width: 100%;
+    max-width: 380px;
+  }
+}

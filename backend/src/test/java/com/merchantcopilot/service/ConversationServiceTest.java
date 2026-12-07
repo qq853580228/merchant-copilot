@@ -64,7 +64,7 @@ class ConversationServiceTest {
                 .thenAnswer(invocation -> List.of(insertedMessages.get(0)));
 
         PreparedChat prepared = conversationService.prepareChat(CONVERSATION_ID,
-                new StreamMessageRequest("  分析本店利润  ", false), "demo-merchant-copilot", OWNER);
+                new StreamMessageRequest("  分析本店利润  ", false, null), "demo-merchant-copilot", OWNER);
 
         assertThat(insertedMessages).hasSize(2);
         Message user = insertedMessages.get(0);
@@ -92,7 +92,7 @@ class ConversationServiceTest {
         when(messageMapper.findRecent(CONVERSATION_ID, 20)).thenReturn(List.of(latestUser));
 
         PreparedChat prepared = conversationService.prepareChat(CONVERSATION_ID,
-                new StreamMessageRequest("重新生成", true), "demo-merchant-copilot", OWNER);
+                new StreamMessageRequest("重新生成", true, null), "demo-merchant-copilot", OWNER);
 
         ArgumentCaptor<Message> messageCaptor = ArgumentCaptor.forClass(Message.class);
         verify(messageMapper).insert(messageCaptor.capture());
@@ -111,7 +111,7 @@ class ConversationServiceTest {
         when(conversationMapper.findByIdAndOwner(CONVERSATION_ID, OWNER)).thenReturn(null);
 
         assertThatThrownBy(() -> conversationService.prepareChat(CONVERSATION_ID,
-                new StreamMessageRequest("问题", false), "demo-merchant-copilot", OWNER))
+                new StreamMessageRequest("问题", false, null), "demo-merchant-copilot", OWNER))
                 .isInstanceOf(ConversationNotFoundException.class);
 
         verifyNoInteractions(messageMapper);

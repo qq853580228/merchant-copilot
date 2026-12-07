@@ -19,6 +19,7 @@ export const MESSAGE_ROLE = {
 
 export const STREAM_EVENT = {
   META: 'meta',
+  REASONING: 'reasoning',
   DELTA: 'delta',
   DONE: 'done',
   ERROR: 'error',

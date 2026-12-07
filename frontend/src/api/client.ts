@@ -1,12 +1,18 @@
-import { http, refreshAccessToken, unwrap } from './http';
+import { http, plainHttp, refreshAccessToken, unwrap } from './http';
 import { parseSseData, SseParser, type SseEvent } from './sse';
 import { API_BASE_URL, API_PATH, REQUEST_KEY } from '@/constants/api';
 import { STREAM_EVENT } from '@/constants/chat';
 import { useAuthStore } from '@/store/auth';
 import type { ApiResponse } from '@/types/api';
 import type {
+  AiModelsResponse,
   Conversation,
+  ConversationPage,
   Message,
+  MessageAttachment,
+  MessagePage,
+  ShareLink,
+  SharedConversation,
   StreamDone,
   StreamErrorPayload,
   StreamMeta,
@@ -50,10 +56,18 @@ async function getResponseError(response: Response): Promise<string> {
 
 /* ----------------------------- 普通 REST 请求 ----------------------------- */
 
-export function listConversations(signal?: AbortSignal): Promise<Conversation[]> {
+interface ConversationQuery {
+  page: number;
+  size: number;
+}
+
+export function listConversations(
+  query: ConversationQuery,
+  signal?: AbortSignal,
+): Promise<ConversationPage> {
   return http
-    .get<Conversation[]>(API_PATH.conversations, {
-      requestKey: REQUEST_KEY.conversations,
+    .get<ConversationPage>(API_PATH.conversations, {
+      params: query,
       signal,
     })
     .then(unwrap);
@@ -65,8 +79,35 @@ export function createConversation(title?: string): Promise<Conversation> {
     .then(unwrap);
 }
 
+export function updateConversation(
+  id: string,
+  payload: { title?: string; pinned?: boolean },
+): Promise<Conversation> {
+  return http.patch<Conversation>(API_PATH.conversation(id), payload).then(unwrap);
+}
+
 export function deleteConversation(id: string): Promise<void> {
   return http.delete(API_PATH.conversation(id)).then(() => undefined);
+}
+
+/** 生成或复用会话分享令牌 */
+export function createConversationShare(id: string): Promise<ShareLink> {
+  return http.post<ShareLink>(API_PATH.conversationShare(id)).then(unwrap);
+}
+
+/** 关闭会话分享，原链接立即失效 */
+export function disableConversationShare(id: string): Promise<void> {
+  return http.delete(API_PATH.conversationShare(id)).then(() => undefined);
+}
+
+/** 公开只读分享内容：不注入登录态，也不走 401 跳转 */
+export function getSharedConversation(
+  token: string,
+  signal?: AbortSignal,
+): Promise<SharedConversation> {
+  return plainHttp
+    .get<SharedConversation>(API_PATH.sharedConversation(token), { signal })
+    .then(unwrap);
 }
 
 export function listMessages(conversationId: string, signal?: AbortSignal): Promise<Message[]> {
@@ -78,14 +119,77 @@ export function listMessages(conversationId: string, signal?: AbortSignal): Prom
     .then(unwrap);
 }
 
+/** 批量删除会话内指定消息 */
+export function deleteConversationMessages(
+  conversationId: string,
+  messageIds: string[],
+): Promise<void> {
+  return http
+    .delete(API_PATH.messages(conversationId), { data: { messageIds } })
+    .then(() => undefined);
+}
+
+/**
+ * 标记用户主动停止生成：服务端会取消后台生成并把已生成内容保存为 stopped。
+ * 页面刷新/关闭只中断 SSE 连接，不会调用该接口，后台会继续生成完整回答。
+ */
+export function requestStopMessage(conversationId: string, messageId: string): Promise<void> {
+  return http.post(API_PATH.stopMessage(conversationId, messageId)).then(() => undefined);
+}
+
+/** 游标分页读取消息；before 为上一页的 nextCursor */
+export function listMessagePage(
+  conversationId: string,
+  query: { before?: string | null; limit: number },
+  signal?: AbortSignal,
+): Promise<MessagePage> {
+  return http
+    .get<MessagePage>(API_PATH.messagePage(conversationId), {
+      params: { before: query.before ?? undefined, limit: query.limit },
+      signal,
+    })
+    .then(unwrap);
+}
+
+export function uploadFile(file: File): Promise<MessageAttachment> {
+  const form = new FormData();
+  form.append('file', file);
+  // 交给浏览器自动生成 multipart boundary
+  return http
+    .post<MessageAttachment>(API_PATH.uploadFile, form, {
+      headers: { 'Content-Type': undefined },
+    })
+    .then(unwrap);
+}
+
+/** 把后端返回的相对附件地址补上 API 域名，供 <img> 直接加载 */
+export function assetUrl(url: string): string {
+  return /^https?:\/\//i.test(url) ? url : `${API_BASE_URL}${url}`;
+}
+
+export function listAiModels(signal?: AbortSignal): Promise<AiModelsResponse> {
+  return http
+    .get<AiModelsResponse>(API_PATH.aiModels, {
+      requestKey: REQUEST_KEY.aiModels,
+      signal,
+    })
+    .then(unwrap);
+}
+
 /* ------------------------------- 流式请求 ------------------------------- */
 
 interface StreamMessageOptions {
   conversationId: string;
   content: string;
   regenerate?: boolean;
+  model?: string;
+  attachmentIds?: string[];
+  thinking?: boolean;
+  /** 重新生成时指定目标助手消息，后端据此定位对应轮次 */
+  messageId?: string;
   signal: AbortSignal;
   onMeta: (meta: StreamMeta) => void;
+  onReasoning: (content: string) => void;
   onDelta: (content: string) => void;
 }
 
@@ -132,8 +236,13 @@ export async function streamConversationMessage({
   conversationId,
   content,
   regenerate = false,
+  model,
+  attachmentIds,
+  thinking,
+  messageId,
   signal,
   onMeta,
+  onReasoning,
   onDelta,
 }: StreamMessageOptions): Promise<StreamDone> {
   const response = await fetchWithAuth(apiUrl(API_PATH.streamMessage(conversationId)), {
@@ -142,7 +251,14 @@ export async function streamConversationMessage({
       Accept: 'text/event-stream',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(regenerate ? { content, regenerate: true } : { content }),
+    body: JSON.stringify({
+      content,
+      ...(model ? { model } : {}),
+      ...(regenerate ? { regenerate: true } : {}),
+      ...(regenerate && messageId ? { messageId } : {}),
+      ...(attachmentIds?.length ? { attachmentIds } : {}),
+      ...(thinking ? { thinking: true } : {}),
+    }),
     signal,
   });
 
@@ -163,6 +279,10 @@ export async function streamConversationMessage({
   const handleEvent = (event: SseEvent): StreamDone | null => {
     if (event.event === STREAM_EVENT.META) {
       onMeta(decodeEvent<StreamMeta>(event));
+      return null;
+    }
+    if (event.event === STREAM_EVENT.REASONING) {
+      onReasoning(decodeEvent<{ content: string }>(event).content);
       return null;
     }
     if (event.event === STREAM_EVENT.DELTA) {

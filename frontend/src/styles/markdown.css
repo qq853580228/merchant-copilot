@@ -1,0 +1,166 @@
+.markdown-body {
+  font-size: var(--text-base);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0 !important;
+}
+
+.markdown-body > :last-child {
+  margin-bottom: 0 !important;
+}
+
+.markdown-body p {
+  margin: 0 0 10px;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  margin: 19px 0 8px;
+  color: #24324b;
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.markdown-body h1 {
+  font-size: var(--text-xl);
+}
+
+.markdown-body h2 {
+  font-size: var(--text-lg);
+}
+
+.markdown-body h3,
+.markdown-body h4 {
+  font-size: var(--text-base);
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 7px 0 12px;
+  padding-left: 21px;
+}
+
+.markdown-body li {
+  margin: 4px 0;
+  padding-left: 2px;
+}
+
+.markdown-body li::marker {
+  color: #6b7fc0;
+}
+
+.markdown-body strong {
+  color: #243554;
+  font-weight: 650;
+}
+
+.markdown-body blockquote {
+  margin: 12px 0;
+  padding: 7px 13px;
+  color: #64718a;
+  background: #f6f8fc;
+  border-left: 3px solid #9eb0e8;
+  border-radius: 0 6px 6px 0;
+}
+
+.markdown-body blockquote p {
+  margin: 0;
+}
+
+.markdown-body a {
+  color: #315efb;
+  text-decoration: none;
+}
+
+.markdown-body a:hover {
+  text-decoration: underline;
+}
+
+.markdown-body code {
+  padding: 2px 5px;
+  color: #4255a0;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  font-size: 0.9em;
+  background: #f0f3f9;
+  border-radius: 4px;
+}
+
+.markdown-body pre {
+  margin: 12px 0;
+  padding: 14px;
+  overflow-x: auto;
+  background: #182237;
+  border-radius: 9px;
+}
+
+.markdown-body pre code {
+  padding: 0;
+  color: #dce5f8;
+  font-size: var(--text-xs);
+  line-height: 1.7;
+  background: transparent;
+}
+
+.markdown-body .hljs-keyword,
+.markdown-body .hljs-selector-tag,
+.markdown-body .hljs-literal {
+  color: #c7a3ff;
+}
+
+.markdown-body .hljs-string,
+.markdown-body .hljs-attr,
+.markdown-body .hljs-attribute {
+  color: #a8d9ae;
+}
+
+.markdown-body .hljs-number,
+.markdown-body .hljs-title,
+.markdown-body .hljs-name {
+  color: #9cc9ff;
+}
+
+.markdown-body .hljs-comment {
+  color: #7e8ca7;
+}
+
+.markdown-table-wrap {
+  width: 100%;
+  margin: 12px 0;
+  overflow-x: auto;
+  border: 1px solid #e3e7ef;
+  border-radius: 8px;
+}
+
+.markdown-body table {
+  width: 100%;
+  min-width: 420px;
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  text-align: left;
+  border-collapse: collapse;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #e8ebf1;
+}
+
+.markdown-body th {
+  color: #45516a;
+  font-weight: 600;
+  background: #f5f7fb;
+}
+
+.markdown-body tr:last-child td {
+  border-bottom: 0;
+}
+
+.markdown-body tbody tr:nth-child(even) {
+  background: #fafbfc;
+}

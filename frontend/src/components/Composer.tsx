@@ -1,14 +1,29 @@
-import { SendOutlined, StopOutlined } from '@ant-design/icons';
-import { Button, Input } from 'antd';
+import { CloseOutlined, PaperClipOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
+import { Button, Image, Input, Select, Switch, Upload } from 'antd';
 import type { KeyboardEvent } from 'react';
+import { AttachmentIcon } from '@/components/AttachmentIcon';
+import type { AiModel, MessageAttachment } from '@/types/chat';
+import { isImageAttachment } from '@/utils/attachments';
 
 const MAX_LENGTH = 4000;
+const ACCEPT_TYPES =
+  'image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.xls,.csv';
 
 interface ComposerProps {
   value: string;
   disabled: boolean;
   isStreaming: boolean;
+  uploading: boolean;
+  attachments: MessageAttachment[];
+  models: AiModel[];
+  model: string;
+  showModelSelect: boolean;
+  thinking: boolean;
   onChange: (value: string) => void;
+  onModelChange: (model: string) => void;
+  onThinkingChange: (thinking: boolean) => void;
+  onUpload: (file: File) => void;
+  onRemoveAttachment: (id: string) => void;
   onSend: () => void;
   onStop: () => void;
 }
@@ -17,12 +32,25 @@ export function Composer({
   value,
   disabled,
   isStreaming,
+  uploading,
+  attachments,
+  models,
+  model,
+  showModelSelect,
+  thinking,
   onChange,
+  onModelChange,
+  onThinkingChange,
+  onUpload,
+  onRemoveAttachment,
   onSend,
   onStop,
 }: ComposerProps) {
   const canSend =
-    !disabled && !isStreaming && value.trim().length > 0 && value.length <= MAX_LENGTH;
+    !disabled &&
+    !isStreaming &&
+    (value.trim().length > 0 || attachments.length > 0) &&
+    value.length <= MAX_LENGTH;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
@@ -50,6 +78,55 @@ export function Composer({
             </Button>
           </div>
         )}
+        {attachments.length > 0 && (
+          <div className="composer-attachments">
+            <Image.PreviewGroup>
+              {attachments.map((attachment) =>
+                isImageAttachment(attachment) ? (
+                  <div className="composer-attachment" key={attachment.id}>
+                    <Image
+                      className="composer-attachment-image"
+                      src={attachment.url}
+                      alt={attachment.name}
+                      preview={{ mask: '预览' }}
+                    />
+                    <button
+                      type="button"
+                      className="composer-attachment-remove"
+                      aria-label={`移除 ${attachment.name}`}
+                      onClick={() => onRemoveAttachment(attachment.id)}
+                    >
+                      <CloseOutlined />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="composer-attachment is-document" key={attachment.id}>
+                    <a
+                      className="composer-attachment-doc-link"
+                      href={attachment.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={`预览 ${attachment.name}`}
+                    >
+                      <span className="attachment-file-icon">
+                        <AttachmentIcon name={attachment.name} />
+                      </span>
+                      <span className="attachment-file-name">{attachment.name}</span>
+                    </a>
+                    <button
+                      type="button"
+                      className="composer-attachment-remove"
+                      aria-label={`移除 ${attachment.name}`}
+                      onClick={() => onRemoveAttachment(attachment.id)}
+                    >
+                      <CloseOutlined />
+                    </button>
+                  </div>
+                ),
+              )}
+            </Image.PreviewGroup>
+          </div>
+        )}
         <Input.TextArea
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -62,10 +139,59 @@ export function Composer({
           aria-label="输入经营问题"
         />
         <div className="composer-toolbar">
-          <span className="keyboard-hint">
-            <kbd>Enter</kbd> 发送 <span className="hint-divider">·</span> <kbd>Shift</kbd> +{' '}
-            <kbd>Enter</kbd> 换行
-          </span>
+          <div className="composer-toolbar-left">
+            <Upload
+              accept={ACCEPT_TYPES}
+              multiple={false}
+              showUploadList={false}
+              disabled={disabled || isStreaming || uploading || attachments.length >= 4}
+              beforeUpload={(file) => {
+                onUpload(file);
+                return false;
+              }}
+            >
+              <Button
+                size="small"
+                type="text"
+                className="composer-upload-button"
+                icon={<PaperClipOutlined />}
+                loading={uploading}
+                disabled={disabled || isStreaming || attachments.length >= 4}
+                aria-label="上传图片或文档"
+                title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
+              >
+                图片/文件
+              </Button>
+            </Upload>
+            {showModelSelect && (
+              <Select
+                size="small"
+                className="composer-model-select"
+                value={model || undefined}
+                onChange={onModelChange}
+                options={models.map((item) => ({ value: item.id, label: item.label }))}
+                disabled={isStreaming}
+                popupMatchSelectWidth={false}
+                aria-label="选择模型"
+              />
+            )}
+            {showModelSelect && (
+              <label className="thinking-toggle">
+                <Switch
+                  size="small"
+                  checked={thinking}
+                  onChange={onThinkingChange}
+                  disabled={isStreaming}
+                  aria-label="深度思考"
+                />
+                <span>深度思考</span>
+              </label>
+            )}
+            <span className="keyboard-hint">
+              <kbd>Enter</kbd> 发送 <span className="hint-divider">·</span> <kbd>Shift</kbd> +{' '}
+              <kbd>Enter</kbd> 换行
+            </span>
+          </div>
           <div className="composer-actions">
             <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>
               {value.length} / {MAX_LENGTH}

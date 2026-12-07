@@ -5,13 +5,16 @@ public final class ChatEventPayloads {
     private ChatEventPayloads() {
     }
 
-    public record Meta(String messageId, String model) {
+    public record Meta(String messageId, String userMessageId, String model) {
     }
 
     public record Delta(String content) {
     }
 
-    public record Done(String messageId, String status, long durationMs, Long ttftMs,
+    public record Reasoning(String content) {
+    }
+
+    public record Done(String messageId, String status, long durationMs, Long ttftMs, Long reasoningMs,
             Integer promptTokens, Integer completionTokens) {
     }
 

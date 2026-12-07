@@ -63,6 +63,24 @@ describe('<LoginPage />', () => {
     expect(mocks.fetchCaptcha).toHaveBeenCalledTimes(2);
   });
 
+  it('验证码过期登录失败后清空输入并移除校验提示', async () => {
+    mocks.fetchCaptcha.mockResolvedValue({ captchaId: 'c1', image: 'data:image/png;base64,AAAA' });
+    mocks.login.mockRejectedValue(new Error('验证码已过期'));
+    renderLogin();
+    await screen.findByAltText('验证码');
+
+    await userEvent.type(screen.getByPlaceholderText('请输入验证码'), '6666');
+    await userEvent.click(screen.getByRole('button', { name: /登\s*录/ }));
+
+    await waitFor(() => expect(mocks.login).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText('请输入验证码')).toHaveValue('');
+    });
+    // 输入框已清空且不应残留「请输入验证码」的错误提示
+    expect(screen.queryByText('请输入验证码')).not.toBeInTheDocument();
+    expect(mocks.fetchCaptcha).toHaveBeenCalledTimes(2);
+  });
+
   it('提交登录成功后写入 token', async () => {
     mocks.fetchCaptcha.mockResolvedValue({ captchaId: 'c1', image: 'data:image/png;base64,AAAA' });
     mocks.login.mockResolvedValue({

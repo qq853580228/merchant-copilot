@@ -22,20 +22,53 @@ spring:
   mvc:
     async:
       request-timeout: 0
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 60MB
   ai:
     model:
       chat: ${AI_PROVIDER:none}
     openai:
       api-key: ${AI_API_KEY:}
-      base-url: ${AI_BASE_URL:https://api.openai.com}
+      # OpenAI 兼容服务根地址需包含版本段，例如百炼：https://.../compatible-mode/v1
+      base-url: ${AI_BASE_URL:https://api.openai.com/v1}
       chat:
-        model: ${AI_MODEL:gpt-4o-mini}
+        model: ${AI_MODEL:qwen-plus}
 
 mybatis:
   configuration:
     map-underscore-to-camel-case: true
 
 app:
+  ai:
+    # 前端可切换的模型清单；默认模型由 spring.ai.openai.chat.model 决定
+    models:
+      - id: qwen-plus
+        label: 通义千问 Plus
+        description: 均衡质量与速度，百炼免费额度可用
+      - id: qwen-turbo
+        label: 通义千问 Turbo
+        description: 响应更快，适合日常问答
+      - id: qwen-flash
+        label: 通义千问 Flash
+        description: 轻量快速，成本更低
+      - id: qwen-max
+        label: 通义千问 Max
+        description: 复杂推理，额度有限
+      - id: qwen-vl-plus
+        label: 通义千问 VL Plus
+        description: 支持图片理解，适合分析经营截图
+  upload:
+    # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）
+    dir: ${UPLOAD_DIR:./data/uploads}
+    cleanup:
+      # 定时清理未被任何消息引用的上传文件（如消息/会话删除后的残留）
+      enabled: ${UPLOAD_CLEANUP_ENABLED:true}
+      # 每天 03:30 执行一次，可用 UPLOAD_CLEANUP_CRON 覆盖
+      cron: "${UPLOAD_CLEANUP_CRON:0 30 3 * * *}"
+      # 只清理超过该时长的文件，避免误删刚上传、尚未随消息入库的附件
+      min-age-minutes: ${UPLOAD_CLEANUP_MIN_AGE_MINUTES:60}
   chat:
     max-context-messages: 20
     max-context-characters: 12000

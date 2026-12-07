@@ -85,6 +85,10 @@ public class SecurityConfig {
                                 "/api/auth/captcha")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // 图片由 <img> 直接加载，无法携带 Authorization；仅开放只读下载，上传仍需登录
+                        .requestMatchers(HttpMethod.GET, "/api/uploads/**").permitAll()
+                        // 会话分享是公开只读页面，链接本身即凭证
+                        .requestMatchers(HttpMethod.GET, "/api/share/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

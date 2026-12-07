@@ -5,7 +5,11 @@ export const ROUTE_PATH = {
   login: '/login',
   register: '/register',
   chat: '/chat',
+  chatDetail: '/chat/:conversationId',
+  conversation: (id: string) => `/chat/${encodeURIComponent(id)}`,
   analytics: '/analytics',
   settings: '/settings',
+  shareDetail: '/share/:token',
+  share: (token: string) => `/share/${encodeURIComponent(token)}`,
   notFound: '/404',
 } as const;

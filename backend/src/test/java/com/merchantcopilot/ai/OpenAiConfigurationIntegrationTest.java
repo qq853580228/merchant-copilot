@@ -12,7 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.datasource.url=jdbc:h2:mem:openai_context;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "spring.ai.model.chat=openai",
         "spring.ai.openai.api-key=test-key",
-        "spring.ai.openai.base-url=http://localhost:1"
+        "spring.ai.openai.base-url=http://localhost:1",
+        "spring.ai.openai.chat.model=test-model"
 })
 @ActiveProfiles("test")
 class OpenAiConfigurationIntegrationTest {
@@ -22,7 +23,7 @@ class OpenAiConfigurationIntegrationTest {
 
     @Test
     void openAiModeCreatesRealClientWithoutCallingExternalModel() {
-        assertThat(applicationContext.getBean(OpenAiChatModelClient.class).modelName()).isEqualTo("gpt-4o-mini");
+        assertThat(applicationContext.getBean(OpenAiChatModelClient.class).modelName()).isEqualTo("test-model");
         assertThat(applicationContext.getBeansOfType(DemoChatModelClient.class)).isEmpty();
     }
 }

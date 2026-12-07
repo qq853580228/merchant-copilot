@@ -36,7 +36,7 @@ interface WelcomeProps {
 
 export function Welcome({ disabled, onSelect }: WelcomeProps) {
   return (
-    <section className="welcome" aria-labelledby="welcome-title">
+    <section className="welcome-page" aria-labelledby="welcome-title">
       <div className="welcome-mark" aria-hidden="true">
         <span />
         <span />
@@ -54,7 +54,7 @@ export function Welcome({ disabled, onSelect }: WelcomeProps) {
             disabled={disabled}
             onClick={() => onSelect(suggestion.question)}
           >
-            <span className={`suggestion-icon ${suggestion.tone}`}>{suggestion.icon}</span>
+            <span className={`suggestion-icon is-${suggestion.tone}`}>{suggestion.icon}</span>
             <span className="suggestion-category">{suggestion.category}</span>
             <span className="suggestion-title">{suggestion.title}</span>
             <span className="suggestion-question">{suggestion.question}</span>

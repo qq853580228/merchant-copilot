@@ -1,0 +1,303 @@
+@media (max-width: 960px) {
+  .app-desktop-sidebar {
+    flex-basis: 232px;
+    width: 232px;
+  }
+
+  .app-desktop-sidebar > .sidebar-content {
+    width: 232px;
+  }
+
+  .messages-container {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+
+  .suggestion-card {
+    min-height: 196px;
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .assistant-message {
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 800px) {
+  .app-desktop-sidebar {
+    display: none;
+  }
+
+  /* 小屏使用顶栏的菜单按钮唤起抽屉，隐藏详情页的侧边栏开关 */
+  .context-sidebar-toggle.ant-btn {
+    display: none;
+  }
+
+  .app-mobile-menu-button.ant-btn {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    margin-left: -7px;
+    place-items: center;
+    color: #5e687a;
+  }
+
+  .context-title h2 {
+    max-width: 55vw;
+  }
+
+  .welcome-page {
+    margin-top: 18px;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-topbar {
+    height: 58px;
+    padding: 0 14px;
+  }
+
+  .app-workspace {
+    height: calc(100vh - 58px);
+    height: calc(100dvh - 58px);
+  }
+
+  .app-brand-area {
+    gap: 8px;
+  }
+
+  .app-brand-logo {
+    width: 32px;
+    height: 32px;
+    font-size: var(--text-lg);
+    border-radius: 9px;
+  }
+
+  .app-brand-copy strong {
+    font-size: var(--text-lg);
+  }
+
+  .app-brand-copy > div > span,
+  .app-brand-copy small,
+  .app-merchant-label,
+  .app-topbar-divider {
+    display: none;
+  }
+
+  .app-topbar-right {
+    gap: 9px;
+  }
+
+  .app-online-status {
+    font-size: var(--text-2xs);
+  }
+
+  .app-merchant-avatar {
+    width: 30px !important;
+    height: 30px !important;
+    line-height: 30px !important;
+  }
+
+  .chat-context-bar {
+    min-height: 62px;
+    padding: 10px 16px;
+  }
+
+  .context-copy p,
+  .specialist-tag {
+    display: none;
+  }
+
+  .context-title h2 {
+    max-width: 74vw;
+    font-size: var(--text-sm);
+  }
+
+  .messages-container {
+    padding: 20px 14px 18px;
+  }
+
+  .welcome-page {
+    margin-top: 6px;
+  }
+
+  .welcome-mark {
+    width: 42px;
+    height: 42px;
+    padding-bottom: 11px;
+  }
+
+  .welcome-page h1 {
+    margin-top: 8px;
+    font-size: var(--text-2xl);
+  }
+
+  .welcome-description {
+    max-width: 310px;
+    margin: 9px 0 18px;
+    font-size: var(--text-2xs);
+  }
+
+  .suggestion-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .suggestion-card {
+    display: grid;
+    grid-template-columns: 34px 1fr auto;
+    column-gap: 10px;
+    min-height: 0;
+    padding: 12px;
+  }
+
+  .suggestion-icon {
+    grid-row: 1 / span 3;
+    margin: 0;
+  }
+
+  .suggestion-category {
+    display: none;
+  }
+
+  .suggestion-title {
+    grid-column: 2;
+    margin: 0;
+    font-size: var(--text-xs);
+  }
+
+  .suggestion-question {
+    grid-column: 2 / 4;
+    margin-top: 4px;
+    font-size: var(--text-2xs);
+  }
+
+  .suggestion-action {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .suggestion-action .anticon {
+    font-size: var(--text-2xs);
+  }
+
+  .welcome-tip {
+    margin-top: 13px;
+    font-size: var(--text-2xs);
+  }
+
+  .message-row {
+    margin-bottom: 21px;
+  }
+
+  .user-message {
+    padding-left: 12%;
+  }
+
+  .user-bubble {
+    padding: 10px 13px 7px;
+  }
+
+  .user-message-content,
+  .markdown-body {
+    font-size: var(--text-sm);
+  }
+
+  .assistant-message {
+    gap: 8px;
+  }
+
+  .assistant-avatar {
+    flex-basis: 28px;
+    width: 28px;
+    height: 28px;
+    font-size: var(--text-xs);
+    border-radius: 8px;
+  }
+
+  .assistant-heading {
+    min-height: 26px;
+    margin-bottom: 4px;
+  }
+
+  .model-tag.ant-tag {
+    max-width: 130px;
+  }
+
+  .assistant-content {
+    padding: 11px 12px;
+  }
+
+  .message-metrics {
+    gap: 8px;
+    font-size: var(--text-2xs);
+  }
+
+  .composer-area {
+    padding: 8px 10px 9px;
+  }
+
+  .composer-shell {
+    border-radius: 11px;
+  }
+
+  .composer-input.ant-input {
+    padding: 12px 12px 4px;
+    font-size: var(--text-sm);
+  }
+
+  .composer-toolbar {
+    padding: 3px 7px 7px 11px;
+  }
+
+  .composer-toolbar-left {
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .composer-model-select.ant-select {
+    max-width: 118px;
+  }
+
+  .keyboard-hint {
+    font-size: 0;
+  }
+
+  .keyboard-hint kbd {
+    font-size: var(--text-2xs);
+  }
+
+  .keyboard-hint kbd:first-child::after {
+    content: ' 发送';
+    font-size: var(--text-2xs);
+  }
+
+  .keyboard-hint kbd:nth-of-type(2),
+  .keyboard-hint kbd:nth-of-type(3),
+  .hint-divider {
+    display: none;
+  }
+
+  .composer-actions {
+    gap: 8px;
+  }
+
+  .composer-disclaimer {
+    font-size: var(--text-2xs);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

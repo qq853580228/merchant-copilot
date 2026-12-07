@@ -2,10 +2,13 @@ CREATE TABLE ai_conversation (
     id VARCHAR(36) NOT NULL PRIMARY KEY,
     owner_id VARCHAR(64) NOT NULL,
     title VARCHAR(100) NOT NULL,
+    pinned TINYINT NOT NULL DEFAULT 0,
+    share_token VARCHAR(64),
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL
 );
-CREATE INDEX idx_conversation_owner_updated ON ai_conversation (owner_id, updated_at);
+CREATE INDEX idx_conversation_owner_pinned_updated ON ai_conversation (owner_id, pinned, updated_at);
+CREATE UNIQUE INDEX uk_conversation_share_token ON ai_conversation (share_token);
 
 CREATE TABLE ai_message (
     id VARCHAR(36) NOT NULL PRIMARY KEY,
@@ -17,6 +20,9 @@ CREATE TABLE ai_message (
     created_at DATETIME(6) NOT NULL,
     duration_ms BIGINT,
     ttft_ms BIGINT,
+    reasoning_ms BIGINT,
+    attachments TEXT,
+    deleted TINYINT NOT NULL DEFAULT 0,
     CONSTRAINT fk_message_conversation FOREIGN KEY (conversation_id)
         REFERENCES ai_conversation (id) ON DELETE CASCADE
 );

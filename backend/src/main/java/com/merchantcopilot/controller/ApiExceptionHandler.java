@@ -16,6 +16,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.time.Instant;
 
@@ -56,6 +57,12 @@ public class ApiExceptionHandler {
                 .map(error -> error.getDefaultMessage() == null ? "请求参数不合法" : error.getDefaultMessage())
                 .orElse("请求参数不合法");
         return response(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", message, request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException exception,
+            HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "UPLOAD_TOO_LARGE", "文件大小超出限制（图片 5MB，文档 15MB）", request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
