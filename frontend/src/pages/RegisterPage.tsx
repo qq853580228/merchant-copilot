@@ -139,7 +139,7 @@ export function RegisterPage() {
             normalize={trimValue}
           >
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <Input placeholder="请输入验证码" size="large" maxLength={8} style={{ flex: 1 }} />
+              <Input placeholder="请输入验证码" size="large" maxLength={4} style={{ flex: 1 }} />
               {captcha?.image ? (
                 <img
                   src={captcha.image}

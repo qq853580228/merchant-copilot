@@ -49,7 +49,7 @@ app:
       secret: ${JWT_SECRET:dev-only-insecure-secret-change-me-please-use-64-chars-min}
       access-token-ttl: ${JWT_ACCESS_TTL:30m}
       refresh-token-ttl: ${JWT_REFRESH_TTL:7d}
-    # dev 固定验证码（profile 覆盖为 666666），prod 置空走真实通道
+    # dev 固定图形验证码（profile 覆盖为 4 位 6666），prod 置空走真实随机验证码
     dev-verification-code: ${DEV_VERIFICATION_CODE:}
     seed:
       enabled: ${SEED_ADMIN_ENABLED:true}

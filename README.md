@@ -145,7 +145,7 @@ npm install
 npm run dev
 ```
 
-打开 http://localhost:5173 ，用 `admin / 666666` 登录，验证码图片显示的固定是 `666666`（local profile 的演示码）。
+打开 http://localhost:5173 ，用 `admin / 666666` 登录，验证码图片显示固定是 `6666`（local profile 的演示码）。
 
 > 数据保存在内存中，重启后端即恢复初始演示数据；不用于生产。
 
@@ -155,7 +155,7 @@ npm run dev
 # 1. 只起依赖（MySQL + Redis）—— compose 会在首次启动自动导入 init.sql
 docker compose up -d mysql redis
 
-# 2. 后端（:8080，默认 dev profile：验证码固定 666666、自动播种 admin/666666）
+# 2. 后端（:8080，默认 dev profile：验证码固定 6666、自动播种 admin/666666）
 cd backend
 ./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
 
@@ -194,7 +194,7 @@ docker compose up -d --build
 | --- | --- | --- |
 | 用户名 | `admin` | 内置超级管理员，拥有全部权限 |
 | 密码 | `666666` | 仅开发环境，生产请通过 `SEED_ADMIN_PASSWORD` 覆盖 |
-| 开发验证码 | `666666` | `dev` profile 下 `app.auth.dev-verification-code=666666`，登录页任意输入 `666666` 即可通过 |
+| 开发验证码 | `6666` | `dev`/`local` profile 下 `app.auth.dev-verification-code=6666`，图形验证码固定显示 4 位 `6666` |
 | 生产验证码 | 真实图片验证码 | `prod` 下 `dev-verification-code` 置空，走 `/api/auth/captcha` 返回的图片 |
 
 > 全栈 Docker 演示（`docker compose up`）走 `prod` profile：账号统一为 `admin / 666666`，验证码为**真实图片**（看图填写，展示验证码特性）。
@@ -232,7 +232,7 @@ cd backend
 | `AI_PROVIDER` | `none` | `none`=内置演示模型（零配置）；`openai`=走 OpenAI 兼容接口 |
 | `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | — | 仅 `AI_PROVIDER=openai` 时需要 |
 | `JWT_SECRET` | dev 弱密钥 | **全栈 compose / 生产必填**：≥64 字符随机串，缺失则启动失败 |
-| `DEV_VERIFICATION_CODE` | dev=666666 | 开发固定验证码，prod 留空走真实验证码 |
+| `DEV_VERIFICATION_CODE` | dev=6666 | 开发固定图形验证码（4 位），prod 留空走真实随机验证码 |
 | `VITE_API_BASE_URL` | dev 空 / prod `/api` | 前端 API 基址，浏览器只读 `VITE_` 前缀 |
 | `VITE_DEMO_AUTH` | `false` | 是否跳过真实鉴权 |
 

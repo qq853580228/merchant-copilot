@@ -19,8 +19,8 @@ spring:
 
 app:
   auth:
-    # 演示验证码固定 666666，登录页输入即可
-    dev-verification-code: "666666"
+    # 演示图形验证码固定 4 位 6666，登录页输入即可
+    dev-verification-code: "6666"
     captcha:
       enabled: true
       # 不依赖 Redis，验证码答案存进程内存

@@ -9,7 +9,7 @@ import java.time.Duration;
 public class AuthProperties {
 
     private Jwt jwt = new Jwt();
-    /** dev 环境固定验证码（666666），prod 置空走真实通道 */
+    /** dev 环境固定图形验证码（4 位，默认 6666），prod 置空走真实随机验证码 */
     private String devVerificationCode = "";
     private Captcha captcha = new Captcha();
     private Seed seed = new Seed();

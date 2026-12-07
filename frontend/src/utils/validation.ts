@@ -29,5 +29,5 @@ export const nicknameRules = [{ max: 20, message: '昵称最多 20 个字符' }]
 
 export const captchaRules = [
   { required: true, whitespace: true, message: '请输入验证码' },
-  { pattern: /^[A-Za-z0-9]{4,8}$/, message: '验证码为 4-8 位字母或数字' },
+  { pattern: /^[A-Za-z0-9]{4}$/, message: '验证码为 4 位字母或数字' },
 ];

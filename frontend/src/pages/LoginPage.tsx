@@ -127,7 +127,7 @@ export function LoginPage() {
                 <Input
                   placeholder="请输入验证码"
                   size="large"
-                  maxLength={8}
+                  maxLength={4}
                   style={{ flex: 1 }}
                 />
                 {captcha?.image ? (

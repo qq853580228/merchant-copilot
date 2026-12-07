@@ -7,8 +7,8 @@ spring:
 
 app:
   auth:
-    # dev 环境手机/邮箱验证码固定返回 666666，prod 置空走真实通道
-    dev-verification-code: "666666"
+    # dev 环境图形验证码固定 4 位 6666，prod 置空走真实随机验证码
+    dev-verification-code: "6666"
     seed:
       # dev 启动时保证存在测试账号 admin / 666666
       enabled: true
