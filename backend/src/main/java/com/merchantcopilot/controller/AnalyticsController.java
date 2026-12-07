@@ -31,28 +31,38 @@ public class AnalyticsController {
 
     @GetMapping("/summary")
     public SalesSummary summary(@RequestParam(defaultValue = "30") int days) {
-        return analyticsService.getSummary(days);
+        return analyticsService.getSummary(clampDays(days));
     }
 
     @GetMapping("/trend")
     public List<TrendPoint> trend(@RequestParam(defaultValue = "30") int days) {
-        return analyticsService.getTrend(days);
+        return analyticsService.getTrend(clampDays(days));
     }
 
     @GetMapping("/stores")
     public List<StoreRankingItem> stores(@RequestParam(defaultValue = "30") int days,
                                          @RequestParam(defaultValue = "10") int limit) {
-        return analyticsService.getStores(days, limit);
+        return analyticsService.getStores(clampDays(days), clampLimit(limit));
     }
 
     @GetMapping("/products")
     public List<ProductRankingItem> products(@RequestParam(defaultValue = "30") int days,
                                              @RequestParam(defaultValue = "10") int limit) {
-        return analyticsService.getProducts(days, limit);
+        return analyticsService.getProducts(clampDays(days), clampLimit(limit));
     }
 
     @GetMapping("/regions")
     public List<RegionItem> regions(@RequestParam(defaultValue = "30") int days) {
-        return analyticsService.getRegions(days);
+        return analyticsService.getRegions(clampDays(days));
+    }
+
+    /** 约束统计区间 1~365 天，避免负数/超大值导致空区间或慢查询 */
+    private static int clampDays(int days) {
+        return Math.min(Math.max(days, 1), 365);
+    }
+
+    /** 约束排行条数 1~100，避免 LIMIT 负数导致 SQL 语法错误 */
+    private static int clampLimit(int limit) {
+        return Math.min(Math.max(limit, 1), 100);
     }
 }

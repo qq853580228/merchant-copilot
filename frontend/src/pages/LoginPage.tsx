@@ -7,7 +7,8 @@ import { App as AntApp, Button, Card, Form, Input, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const isDemoAuth = import.meta.env.VITE_DEMO_AUTH !== 'false';
+// 仅显式 true 时启用演示登录，缺省走真实鉴权（避免生产构建漏配 env 时静默降级）
+const isDemoAuth = import.meta.env.VITE_DEMO_AUTH === 'true';
 
 const DEMO_USER: User = {
   id: 'demo-user',

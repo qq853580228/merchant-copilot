@@ -57,8 +57,8 @@ services:
       # 演示用：启动时播种 / 覆盖 admin 密码为 666666（与本地 dev 一致）
       SEED_ADMIN_ENABLED: "true"
       SEED_ADMIN_PASSWORD: "666666"
-      # 生产环境务必通过 .env 注入 ≥64 字符强随机密钥
-      JWT_SECRET: ${JWT_SECRET:-please-change-this-jwt-secret-to-a-random-64-char-string-before-production-use}
+      # 必填：生产/容器环境不提供默认密钥，缺失则 compose 直接报错
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 中设置 JWT_SECRET（≥64 字符随机串）}
       # none = 内置演示模型（零配置开箱）；openai = 走 OpenAI 兼容接口
       AI_PROVIDER: ${AI_PROVIDER:-none}
       AI_API_KEY: ${AI_API_KEY:-}

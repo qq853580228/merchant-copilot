@@ -276,7 +276,7 @@
 - **Completion Evidence**: ①**ECharts 按需注册**：`AnalyticsPage` 由 `import ReactECharts from 'echarts-for-react'` 改为 `echarts/core` + 按需 `use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])` + `ReactEChartsCore`；②**路由懒加载**：`/analytics` 改为 `React.lazy(() => import(...).then(m => ({default: m.AnalyticsPage})))` + `Suspense`，echarts 从首屏剥离；③**修复分包命中错误**：原 `manualChunks` 用 `id.includes('/react/')` 会命中工作区路径 `d:/D/personal/react/...`，导致所有 node_modules 被打进 react chunk（实测 654kB）；改为以 `node_modules/` 之后的包路径做正则前缀匹配（细节见 [vite.config.ts](file:///d:/D/personal/react/merchant-copilot/frontend/vite.config.ts)）。最终产物：entry `index` 93.5kB、`react` 204.6kB、`antd` 917.4kB、`markdown` 346.0kB、`echarts` 552.4kB（懒加载）、`AnalyticsPage` 18.2kB（懒加载），**所有 chunk < 1000kB，构建零警告**（此前 index 1255kB 触发告警）。④全量验证：`npm run lint` exit 0（0 warning）、`npm run test -- --run` 31/31 通过、`npm run build`（tsc+vite）exit 0、`./mvnw -B test` exit 0（11 个用例）。
 
 ## Task 25: 独立最终 review
-- **Status**: `pending`
+- **Status**: `completed`
 - **Priority**: high
 - **Depends On**: Task 24
 - **Description**:
@@ -285,6 +285,7 @@
 - **Test Requirements**:
   - `rule` TR-25.1: 独立 review 报告结果 pass，无未解决可执行问题。证据：review.md。
   - `rubric` TR-25.2: 代码可维护性；scale 1-5；threshold >=4；证据：review 报告。
+- **Completion Evidence**: 由新上下文的只读独立审查代理完成 `a004092..HEAD` 全量审查，产出 [review.md](file:///d:/D/personal/react/merchant-copilot/.trae/specs/merchant-copilot-portfolio-hardening/review.md)。**P0×2 已修复**：①Flyway 非空 schema 启动失败（`baseline-on-migrate` + `baseline-version:0` + V1 改 `IF NOT EXISTS`）；②JWT 弱默认密钥（prod 无默认值、compose `${JWT_SECRET:?}` 必填）。**P1×5 已修复**：认证入口收窄（`/me`、`/logout` 匿名不再 500）、演示登录默认值改为 `=== 'true'`、`.env.production` 纳入版本控制并修正 `baseURL`/`API_PATH` 重复 `/api`、登录失败 401 不再触发刷新、看板 `days/limit` 参数 clamp。P2 四项记录为已知限制（pendingControllers 竞态精度、refresh token 明文与非原子、权限查询未缓存、演示种子重置密码），其中最后一项为演示有意设计并已在 README 标注。复核驳回一条误报（package.json 依赖齐全）。独立代理确认日期区间、SQL 参数化、ECharts 按需注册、集成测试真实性等良好实践。修复后复验：lint 0、前端 31/31、build 0（全部 chunk <1000kB）、后端 11/11 BUILD SUCCESS。审查结论 **pass**。
 
 ---
 

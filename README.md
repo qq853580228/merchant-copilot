@@ -149,13 +149,15 @@ npm run dev
 一条命令拉起 MySQL + Redis + 后端 + 前端（nginx 托管静态资源并反代 `/api`，含 SSE 流式对话）。
 
 ```bash
-cp .env.example .env            # 生产请务必修改 JWT_SECRET；可配置 AI_PROVIDER=openai 接真实模型
+cp .env.example .env
+# 必填：写入 JWT_SECRET（≥64 字符）。PowerShell 快速生成：
+#   [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))
 docker compose up -d --build
 # 打开 http://localhost:8080 （FRONTEND_PORT 可改）
 ```
 
 - 首次启动 MySQL 会自动执行 `backend/sql/init.sql`（schema + 演示数据）。
-- 后端启动时播种并统一账号为 `admin / 666666`。
+- 后端启动时播种并统一账号为 `admin / 666666`（仅演示；生产请设 `SEED_ADMIN_ENABLED=false` 并自行创建管理员）。
 - 演示使用**真实图片验证码**（登录页看图填写），AI 默认为内置演示模型（`AI_PROVIDER=none`），零配置即可体验全流程。
 - 切换真实模型：在 `.env` 设置 `AI_PROVIDER=openai` + `AI_API_KEY` + `AI_BASE_URL` + `AI_MODEL` 后重启后端。
 
@@ -206,7 +208,7 @@ cd backend
 | `REDIS_HOST` / `REDIS_PORT` | localhost / 6379 | 后端 Redis |
 | `AI_PROVIDER` | `none` | `none`=内置演示模型（零配置）；`openai`=走 OpenAI 兼容接口 |
 | `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | — | 仅 `AI_PROVIDER=openai` 时需要 |
-| `JWT_SECRET` | dev 弱密钥 | **生产必须注入 ≥64 字符强随机密钥** |
+| `JWT_SECRET` | dev 弱密钥 | **全栈 compose / 生产必填**：≥64 字符随机串，缺失则启动失败 |
 | `DEV_VERIFICATION_CODE` | dev=666666 | 开发固定验证码，prod 留空走真实验证码 |
 | `VITE_API_BASE_URL` | dev 空 / prod `/api` | 前端 API 基址，浏览器只读 `VITE_` 前缀 |
 | `VITE_DEMO_AUTH` | `false` | 是否跳过真实鉴权 |

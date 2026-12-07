@@ -1,4 +1,4 @@
-CREATE TABLE ai_conversation (
+CREATE TABLE IF NOT EXISTS ai_conversation (
     id VARCHAR(36) NOT NULL,
     owner_id VARCHAR(64) NOT NULL,
     title VARCHAR(100) NOT NULL,
@@ -8,7 +8,7 @@ CREATE TABLE ai_conversation (
     INDEX idx_conversation_owner_updated (owner_id, updated_at)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
-CREATE TABLE ai_message (
+CREATE TABLE IF NOT EXISTS ai_message (
     id VARCHAR(36) NOT NULL,
     conversation_id VARCHAR(36) NOT NULL,
     message_role VARCHAR(16) NOT NULL,

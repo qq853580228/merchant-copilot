@@ -209,11 +209,14 @@ http.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // 401 且非刷新接口 → 无感刷新后重放
-    if (
-      error.response?.status === HTTP_STATUS.UNAUTHORIZED &&
-      config.url !== API_PATH.refresh
-    ) {
+    // 401 且非认证入口（登录/注册/验证码/刷新）→ 无感刷新后重放
+    // 认证入口本身返回 401 属于凭证错误，不能走刷新，否则会吞掉“用户名或密码错误”
+    const isAuthEndpoint =
+      config.url === API_PATH.login ||
+      config.url === API_PATH.register ||
+      config.url === API_PATH.captcha ||
+      config.url === API_PATH.refresh;
+    if (error.response?.status === HTTP_STATUS.UNAUTHORIZED && !isAuthEndpoint) {
       // 已重放过一次仍 401：刷新无效，不再循环，直接清理登录态并跳登录
       if (config._retry) {
         useAuthStore.getState().clearAuth();
