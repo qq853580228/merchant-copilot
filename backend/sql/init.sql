@@ -429,6 +429,20 @@ CREATE TABLE IF NOT EXISTS biz_order_item (
     KEY idx_order_item_product (product_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '订单明细表';
 
+-- Excel 导入批次（T0.4，PRODUCT_PLAN 1.2；与 V10 迁移/db local schema 同构）
+CREATE TABLE IF NOT EXISTS biz_import_batch (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    merchant_id BIGINT UNSIGNED NOT NULL                COMMENT '商户ID',
+    filename    VARCHAR(255)    NOT NULL                COMMENT '上传文件名',
+    inserted    INT             NOT NULL DEFAULT 0      COMMENT '成功入库行数',
+    error_count INT             NOT NULL DEFAULT 0      COMMENT '错误行数',
+    errors_json TEXT            DEFAULT NULL            COMMENT '错误明细 JSON [{row,reason}]',
+    created_by  BIGINT UNSIGNED DEFAULT NULL            COMMENT '操作用户ID',
+    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_import_merchant_created (merchant_id, created_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'Excel 导入批次表';
+
 -- 存量库（旧版 init.sql 建表）幂等补列：加列带 DEFAULT 1 即回填存量行 = 演示商户（见 1.1）。
 -- 全新库建表时不含 DEFAULT，与冻结结构对齐；由 V9 迁移在补列路径上去掉临时 DEFAULT。
 CALL _mc_add_column_if_not_exists('biz_store', 'merchant_id',

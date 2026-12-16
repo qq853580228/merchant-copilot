@@ -17,6 +17,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.time.Instant;
 
@@ -63,6 +65,20 @@ public class ApiExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException exception,
             HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, "UPLOAD_TOO_LARGE", "文件大小超出限制（图片 5MB，文档 15MB）", request);
+    }
+
+    /** multipart 解析失败（非 xlsx 内容、边界异常等）；比 MaxUploadSizeExceededException 父类更泛，具体类优先命中 */
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ApiErrorResponse> handleMultipart(MultipartException exception,
+            HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "MULTIPART_ERROR", "文件解析失败，请上传有效的 Excel 文件", request);
+    }
+
+    /** 请求缺少 @RequestParam("file") 部分，否则会落入兜底 handler 变成 500 */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiErrorResponse> handleMissingPart(MissingServletRequestPartException exception,
+            HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "MISSING_FILE", "缺少文件参数 file", request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

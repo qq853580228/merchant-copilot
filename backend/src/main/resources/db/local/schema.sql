@@ -159,6 +159,18 @@ CREATE TABLE biz_sales_daily (
     order_count INT NOT NULL
 );
 
+-- Excel 导入批次（T0.4，PRODUCT_PLAN 1.2；与 V10/init.sql 同构，H2 兼容）
+CREATE TABLE biz_import_batch (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    merchant_id BIGINT NOT NULL,
+    filename VARCHAR(255) NOT NULL,
+    inserted INT NOT NULL DEFAULT 0,
+    error_count INT NOT NULL DEFAULT 0,
+    errors_json TEXT,
+    created_by BIGINT,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 角色 / 权限种子（与 init.sql 编码对齐）：admin 全部、operator 含分析、viewer 不含分析
 INSERT INTO sys_role (id, role_code, role_name) VALUES
  (1, 'admin', '超级管理员'),
@@ -167,10 +179,11 @@ INSERT INTO sys_role (id, role_code, role_name) VALUES
 INSERT INTO sys_permission (id, permission_code, permission_name) VALUES
  (1, 'biz_analytics', '经营分析'),
  (2, 'ai_conversation', 'AI 会话'),
- (3, 'ai_assistant', 'AI 助手');
+ (3, 'ai_assistant', 'AI 助手'),
+ (4, 'biz_sales', '门店销售');
 INSERT INTO sys_role_permission (role_id, permission_id) VALUES
- (1, 1), (1, 2), (1, 3),
- (2, 1), (2, 2),
+ (1, 1), (1, 2), (1, 3), (1, 4),
+ (2, 1), (2, 2), (2, 4),
  (3, 2);
 
 -- 看板演示数据：全部落在当天，任意 days≥1 窗口都能命中；归属演示商户 1（见 1.3）
