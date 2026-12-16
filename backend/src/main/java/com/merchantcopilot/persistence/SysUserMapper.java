@@ -14,7 +14,7 @@ import java.time.Instant;
 public interface SysUserMapper {
 
     @Select("""
-            SELECT id, username, password_hash, nickname, avatar, phone, email, status,
+            SELECT id, merchant_id, username, password_hash, nickname, avatar, phone, email, status,
                    last_login_at, created_at, updated_at, deleted
             FROM sys_user
             WHERE username = #{username} AND deleted = 0
@@ -22,7 +22,7 @@ public interface SysUserMapper {
     SysUser findByUsername(String username);
 
     @Select("""
-            SELECT id, username, password_hash, nickname, avatar, phone, email, status,
+            SELECT id, merchant_id, username, password_hash, nickname, avatar, phone, email, status,
                    last_login_at, created_at, updated_at, deleted
             FROM sys_user
             WHERE id = #{id} AND deleted = 0
@@ -30,9 +30,9 @@ public interface SysUserMapper {
     SysUser findById(Long id);
 
     @Insert("""
-            INSERT INTO sys_user (username, password_hash, nickname, avatar, phone, email,
+            INSERT INTO sys_user (merchant_id, username, password_hash, nickname, avatar, phone, email,
                                   status, created_at, updated_at, deleted)
-            VALUES (#{username}, #{passwordHash}, #{nickname}, #{avatar}, #{phone}, #{email},
+            VALUES (#{merchantId}, #{username}, #{passwordHash}, #{nickname}, #{avatar}, #{phone}, #{email},
                     #{status}, #{createdAt}, #{updatedAt}, #{deleted})
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id")

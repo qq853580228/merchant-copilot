@@ -5,6 +5,8 @@ import java.time.Instant;
 public class SysUser {
 
     private Long id;
+    /** 商户ID；NULL = 平台管理员（PRODUCT_PLAN 1.1） */
+    private Long merchantId;
     private String username;
     private String passwordHash;
     private String nickname;
@@ -23,6 +25,14 @@ public class SysUser {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getMerchantId() {
+        return merchantId;
+    }
+
+    public void setMerchantId(Long merchantId) {
+        this.merchantId = merchantId;
     }
 
     public String getUsername() {

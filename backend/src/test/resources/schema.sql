@@ -53,6 +53,15 @@ CREATE TABLE ai_report (
 CREATE INDEX idx_report_target ON ai_report (target_type, target_id);
 CREATE INDEX idx_report_user ON ai_report (user_id);
 
+-- 商户表（多租户根表，与 init.sql / V9 对齐，见 PRODUCT_PLAN 1.1；演示商户见 1.3）
+CREATE TABLE sys_merchant (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(128) NOT NULL,
+    status TINYINT DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+INSERT INTO sys_merchant (id, name, status) VALUES (1, '演示商户', 1);
+
 -- 鉴权相关表（H2 测试用，保持与 init.sql 对齐，去掉 MySQL 专属语法）
 CREATE TABLE sys_user (
     id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
@@ -67,6 +76,7 @@ CREATE TABLE sys_user (
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
     deleted TINYINT DEFAULT 0,
+    merchant_id BIGINT,
     CONSTRAINT uk_sys_user_username UNIQUE (username)
 );
 
@@ -118,9 +128,10 @@ CREATE TABLE sys_refresh_token (
     CONSTRAINT uk_sys_refresh_token UNIQUE (token)
 );
 
--- 经营分析看板测试表（精简为查询所需列，H2 兼容）
+-- 经营分析看板测试表（精简为查询所需列，H2 兼容；merchant_id 见 PRODUCT_PLAN 1.1）
 CREATE TABLE biz_store (
     id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    merchant_id BIGINT NOT NULL,
     store_code VARCHAR(64),
     store_name VARCHAR(128),
     region VARCHAR(64),
@@ -128,6 +139,7 @@ CREATE TABLE biz_store (
 );
 CREATE TABLE biz_product (
     id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    merchant_id BIGINT NOT NULL,
     sku_code VARCHAR(64),
     product_name VARCHAR(128),
     category VARCHAR(64),
@@ -137,6 +149,7 @@ CREATE TABLE biz_product (
 );
 CREATE TABLE biz_sales_daily (
     id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    merchant_id BIGINT NOT NULL,
     store_id BIGINT NOT NULL,
     product_id BIGINT NOT NULL,
     sales_date DATE NOT NULL,
@@ -160,17 +173,17 @@ INSERT INTO sys_role_permission (role_id, permission_id) VALUES
  (2, 1), (2, 2),
  (3, 2);
 
--- 看板演示数据：全部落在当天，任意 days≥1 窗口都能命中
-INSERT INTO biz_store (id, store_code, store_name, region) VALUES
- (1, 'S001', '旗舰店', '华东'),
- (2, 'S002', '社区店', '华南');
-INSERT INTO biz_product (id, product_name, category, price, cost) VALUES
- (1, '拿铁', '咖啡', 20, 8),
- (2, '蛋挞', '烘焙', 6, 2);
-INSERT INTO biz_sales_daily (store_id, product_id, sales_date, sales_quantity, sales_amount, cost_amount, order_count) VALUES
- (1, 1, CURRENT_DATE, 10, 200, 80, 8),
- (1, 2, CURRENT_DATE, 20, 120, 40, 15),
- (2, 1, CURRENT_DATE, 5, 100, 40, 4);
+-- 看板演示数据：全部落在当天，任意 days≥1 窗口都能命中；归属演示商户 1（见 1.3）
+INSERT INTO biz_store (id, merchant_id, store_code, store_name, region) VALUES
+ (1, 1, 'S001', '旗舰店', '华东'),
+ (2, 1, 'S002', '社区店', '华南');
+INSERT INTO biz_product (id, merchant_id, product_name, category, price, cost) VALUES
+ (1, 1, '拿铁', '咖啡', 20, 8),
+ (2, 1, '蛋挞', '烘焙', 6, 2);
+INSERT INTO biz_sales_daily (merchant_id, store_id, product_id, sales_date, sales_quantity, sales_amount, cost_amount, order_count) VALUES
+ (1, 1, 1, CURRENT_DATE, 10, 200, 80, 8),
+ (1, 1, 2, CURRENT_DATE, 20, 120, 40, 15),
+ (1, 2, 1, CURRENT_DATE, 5, 100, 40, 4);
 
 -- SSE 断流续传任务（与 backend/sql/init_rag_sse.sql 对齐，去掉 MySQL 专属语法）
 CREATE TABLE sse_stream_task (

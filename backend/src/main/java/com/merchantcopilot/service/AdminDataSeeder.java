@@ -53,6 +53,8 @@ public class AdminDataSeeder implements ApplicationRunner {
             admin.setNickname("系统管理员");
             admin.setStatus(1);
             admin.setDeleted(0);
+            // 归属演示商户 1（PRODUCT_PLAN 1.3；存量行由 V9/回填补为 1）
+            admin.setMerchantId(1L);
             admin.setCreatedAt(now);
             admin.setUpdatedAt(now);
             userMapper.insert(admin);
