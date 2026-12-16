@@ -520,7 +520,6 @@ export function ChatPage() {
     // 流终止时的收尾冲刷也会排队一次本钩子（活动流此时已置空）：
     // 按规则回答完成保持当前位置，不贴底、不回弹
     if (!activeStreamRef.current) return;
-    if (initialPinningRef.current) return;
     const container = messageScrollRef.current;
     if (!container || !shouldPinToBottom(container, lastKnownScrollTopRef, shouldAutoScrollRef)) {
       return;
@@ -584,18 +583,32 @@ export function ChatPage() {
 
   function handleMessagesScroll(event: UIEvent<HTMLDivElement>) {
     const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+    const previousScrollTop = lastKnownScrollTopRef.current;
     lastKnownScrollTopRef.current = scrollTop;
 
     // 加载更早消息期间的位置补偿会触发滚动事件，不在此更新跟随状态
     if (loadingOlderRef.current) return;
 
-    // 判定完全基于几何：滚动偏移 + 总高度 + 视口高度（不依赖最后一条是否可见）。
-    // 距离末尾 > 1px（亚像素容差，非容错区间）→ 阅读模式；贴合末尾 → 跟随模式。
-    // 80px 底部容错区已移除：轻微上移、或在末尾附近的微调，都不会再被重新
-    // 判回跟随而拽回底部。程序性滚动（贴底、翻页补偿）只会落在「贴合末尾」
-    // 一侧，不产生状态跃迁；状态变化都来自用户滚动造成的几何变化。
+    // 非对称状态机（滚动偏移 + 总高度 + 视口高度判定，不依赖最后一条是否可见）：
+    // - 跟随 → 阅读：必须是滚动偏移变小（用户上移）且此刻不贴合末尾。
+    //   跟随中「距离末尾变大」是新增内容尚未贴底的正常中间态（贴底在渲染后的
+    //   微任务里执行，滚动事件可能落在长高与贴底之间）——只看距离会把这种
+    //   事件误判成离开，导致跟随逐帧掉落、无法钉住底部。
+    // - 阅读 → 跟随：贴合末尾（≤1px 亚像素容差）才恢复，无 80px 容错区。
+    // 程序性滚动（贴底、翻页补偿）要么位移变大、要么位移后仍贴合末尾，
+    // 两个方向都不会产生状态跃迁；状态变化都来自用户滚动。
     const distanceToBottom = scrollHeight - scrollTop - clientHeight;
-    shouldAutoScrollRef.current = distanceToBottom <= FOLLOW_END_EPS_PX;
+    if (shouldAutoScrollRef.current) {
+      if (
+        previousScrollTop !== null &&
+        scrollTop < previousScrollTop &&
+        distanceToBottom > FOLLOW_END_EPS_PX
+      ) {
+        shouldAutoScrollRef.current = false;
+      }
+    } else if (distanceToBottom <= FOLLOW_END_EPS_PX) {
+      shouldAutoScrollRef.current = true;
+    }
     // 首屏贴底阶段忽略滚动事件，避免误触发向上翻页
     if (initialPinningRef.current) return;
     if (scrollTop <= 80) void loadOlderMessages();

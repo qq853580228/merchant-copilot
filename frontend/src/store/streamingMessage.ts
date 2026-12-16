@@ -37,7 +37,7 @@ function notify(messageId: string): void {
   for (const listener of set) listener();
 }
 
-/** 追加流式增量；带正文时排队一次「刷新行高 → 贴底滚动」 */
+/** 追加流式增量；排队一次「刷新行高 → 贴底滚动」（思考过程长高同样要跟底） */
 export function appendStreamingContent(
   messageId: string,
   patch: { content?: string; reasoning?: string },
@@ -48,12 +48,10 @@ export function appendStreamingContent(
     reasoning: patch.reasoning ? previous.reasoning + patch.reasoning : previous.reasoning,
   });
   notify(messageId);
-  if (patch.content) {
-    queueMicrotask(() => {
-      streamMeasureHook.current?.();
-      streamScrollHook.current?.();
-    });
-  }
+  queueMicrotask(() => {
+    streamMeasureHook.current?.();
+    streamScrollHook.current?.();
+  });
 }
 
 /** 读取快照：引用只在写入时替换，满足 useSyncExternalStore 的稳定性要求 */
