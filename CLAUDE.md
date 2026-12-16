@@ -54,7 +54,7 @@ frontend/src/
 - **聊天链路**：SSE 流式 `POST /api/conversations/{id}/messages/stream`，事件在 `dto/ChatEventPayloads`，前端消费在 `pages/chat/useChatStream.ts`，断点续传 `/api/sse/resume`。
 - **测试**：后端集成测试在 `backend/src/test/`（H2 + 测试 schema）；前端 `*.test.ts(x)` 与源码同目录。新功能要求测试与代码同 commit。
 - **文件行数**（目标 / 硬上限，测试不限）：组件页面 `.tsx` **300 / 500**、Hook 工具 `.ts` **250 / 400**、API 封装 `.ts` **350 / 500**、样式 `.css` **350 / 500**。组件函数体超 200 行先抽自定义 hook 再拆子组件；ESLint `max-lines` 卡硬上限（存量超标文件在 `frontend/.eslintrc.cjs` 豁免，拆分另开任务）。
-- **文件行数·后端**：Java 类目标 ≤**300**、硬上限 **500**（测试与 `dto/`、`model/` 豁免）。Service 超 300 先拆职责（如抽取独立组件/子服务），逼近 500 必须拆；机器卡点（Checkstyle）暂未接入，先靠本约定约束 AI 产出。
+- **文件行数·后端**：Java 类目标 ≤**300**、硬上限 **500**（测试与 `dto/`、`model/` 豁免）。Service 超 300 先拆职责（如抽取独立组件/子服务），逼近 500 必须拆。机器卡点：Checkstyle 在 `./mvnw test` 的 validate 阶段执行（`FileLength` 500 + `MethodLength` 100，配置在 `backend/config/checkstyle/`，违规即构建失败；`ChatService.stream` 按 T1.1 重写计划定向豁免，见 suppressions.xml）。
 
 ## 实施期间
 

@@ -1,11 +1,8 @@
 package com.merchantcopilot.dto;
 
 import com.merchantcopilot.rag.dto.RagSearchResult;
-import com.merchantcopilot.service.ConversationService;
 
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 public class ChatEventPayloads {
     /** 始流：返回 assistant 与 user 消息 ID + 模型，为前端预留引用位置 */
