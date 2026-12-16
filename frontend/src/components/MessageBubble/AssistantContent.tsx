@@ -1,0 +1,60 @@
+import ReactMarkdown from 'react-markdown';
+import rehypeHighlight from 'rehype-highlight';
+import remarkCjkFriendly from 'remark-cjk-friendly';
+import remarkGfm from 'remark-gfm';
+import { GenerativeUi } from '@/components/GenerativeUi';
+import { readUiBlock } from '@/components/MessageBubble/helpers';
+import { rehypeStreamFade } from '@/utils/streamFade';
+
+interface AssistantContentProps {
+  content: string;
+  isStreaming: boolean;
+}
+
+/** 助手正文：Markdown 渲染（ui 代码块 → 生成式 UI）与流式思考态 */
+export function AssistantContent({ content, isStreaming }: AssistantContentProps) {
+  return (
+    <div className="assistant-content">
+      {content ? (
+        <div className="markdown-body">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm, remarkCjkFriendly]}
+            rehypePlugins={
+              isStreaming ? [rehypeHighlight, rehypeStreamFade] : [rehypeHighlight]
+            }
+            components={{
+              a: ({ href, children }) => (
+                <a href={href} target="_blank" rel="noreferrer">
+                  {children}
+                </a>
+              ),
+              table: ({ children }) => (
+                <div className="markdown-table-wrap">
+                  <table>{children}</table>
+                </div>
+              ),
+              pre: ({ children }) => {
+                const uiSource = readUiBlock(children);
+                if (uiSource !== null) {
+                  return <GenerativeUi source={uiSource} streaming={isStreaming} />;
+                }
+                return <pre>{children}</pre>;
+              },
+            }}
+          >
+            {content}
+          </ReactMarkdown>
+        </div>
+      ) : (
+        isStreaming && (
+          <div className="thinking-state" aria-label="助手正在思考">
+            <span />
+            <span />
+            <span />
+            <em>正在梳理经营思路</em>
+          </div>
+        )
+      )}
+    </div>
+  );
+}

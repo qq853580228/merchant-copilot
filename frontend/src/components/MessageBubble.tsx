@@ -1,83 +1,16 @@
-import {
-  BulbOutlined,
-  CheckOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  FlagOutlined,
-  EllipsisOutlined ,
-  MutedOutlined,
-  ReloadOutlined,
-  RightOutlined,
-  ShareAltOutlined,
-  SoundOutlined,
-} from '@ant-design/icons';
-import { Alert, Button, Dropdown, Image, Tag, Tooltip, type MenuProps } from 'antd';
-import { isValidElement, memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import ReactMarkdown from 'react-markdown';
-import rehypeHighlight from 'rehype-highlight';
-import remarkCjkFriendly from 'remark-cjk-friendly';
-import remarkGfm from 'remark-gfm';
-import { assetUrl } from '@/api/client';
-import { AttachmentIcon } from '@/components/AttachmentIcon';
-import { AttachmentPreviewGroup } from '@/components/AttachmentPreviewGroup';
-import { FeedbackButtons } from '@/components/feedback/FeedbackButtons';
-import { GenerativeUi } from '@/components/GenerativeUi';
+import { BulbOutlined, RightOutlined } from '@ant-design/icons';
+import { Tag } from 'antd';
+import { memo, useEffect, useRef, useState } from 'react';
+import { AssistantContent } from '@/components/MessageBubble/AssistantContent';
+import { FooterActions, ReportOnlyFooter } from '@/components/MessageBubble/FooterActions';
+import { MessageErrorAlert, type MessageError } from '@/components/MessageBubble/MessageErrorAlert';
+import { copyText, toSpeechText } from '@/components/MessageBubble/helpers';
+import { UserBubble } from '@/components/MessageBubble/UserBubble';
 import { ReferenceCitation } from '@/components/rag/ReferenceCitation';
 import { ReportModal } from '@/components/report/ReportModal';
-import { isImageAttachment } from '@/utils/attachments';
-import { rehypeStreamFade } from '@/utils/streamFade';
 import type { Message, MessageAttachment, MessageSegment } from '@/types';
 import { formatDuration } from '@/utils/chat';
 import { BrandLogo } from '@/components/BrandLogo';
-
-interface MessageError {
-  message: string;
-  retryable: boolean;
-}
-
-function collectText(node: ReactNode): string {
-  if (typeof node === 'string' || typeof node === 'number') return String(node);
-  if (Array.isArray(node)) return node.map(collectText).join('');
-  if (isValidElement<{ children?: ReactNode }>(node)) return collectText(node.props.children);
-  return '';
-}
-
-/** 复制到剪贴板：优先 Clipboard API，非安全上下文降级到 textarea */
-async function copyText(text: string): Promise<void> {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textarea);
-}
-
-/** 朗读前去掉 Markdown 标记与代码块，避免念出符号 */
-function toSpeechText(markdown: string): string {
-  return markdown
-    .replace(/```[\s\S]*?```/g, ' 代码块 ')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[#>*_~|]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/** 读取语言标记为 ui 的 fenced code 内容，用于生成式 UI 渲染 */
-function readUiBlock(children: ReactNode): string | null {
-  const child = Array.isArray(children) ? children[0] : children;
-  if (!isValidElement<{ className?: string; children?: ReactNode }>(child)) return null;
-  const className = child.props.className ?? '';
-  if (!/(^|\s)language-ui(\s|$)/.test(className)) return null;
-  return collectText(child.props.children);
-}
 
 interface MessageBubbleProps {
   message: Message;
@@ -152,47 +85,8 @@ export const MessageBubble = memo(function MessageBubble({
       categories={reportCategories}
     />
   );
+  const handleReport = () => setReportOpen(true);
 
-  /** 「更多」下拉：删除移入其中，举报对消息级开放 */
-  const moreItems: MenuProps['items'] = [
-    ...(onDelete && message.content && footerMode === 'full'
-      ? [
-          {
-            key: 'delete',
-            icon: <DeleteOutlined />,
-            label: '删除',
-            danger: true,
-          },
-        ]
-      : []),
-    {
-      key: 'report',
-      icon: <FlagOutlined />,
-      label: '反馈与举报',
-    },
-  ];
-  const handleMoreClick: MenuProps['onClick'] = ({ key }) => {
-    if (key === 'delete') onDelete?.(message);
-    if (key === 'report') setReportOpen(true);
-  };
-
-  /** 分享页等只读场景：footer 只保留一个举报入口 */
-  const reportOnlyFooter = (
-    <div className="message-footer report-only-footer">
-      <div className="message-actions">
-        <Button
-          type="text"
-          size="small"
-          className="message-action"
-          aria-label="举报这条消息"
-          icon={<FlagOutlined />}
-          onClick={() => setReportOpen(true)}
-        >
-          举报
-        </Button>
-      </div>
-    </div>
-  );
   const [reasoningOpen, setReasoningOpen] = useState(() => assistantStreaming && !message.content);
   const reasoningUserToggledRef = useRef(false);
   const reasoningDetailsRef = useRef<HTMLDetailsElement | null>(null);
@@ -250,123 +144,20 @@ export const MessageBubble = memo(function MessageBubble({
   }
 
   if (message.role === 'user') {
-    const renderAttachments = segment === 'full' || segment === 'attachments';
-    const renderContent = segment === 'full' || segment === 'content';
-    const attachments = renderAttachments ? message.attachments : null;
-    const showAttachments = Boolean(attachments && attachments.length > 0);
-    const showContent = renderContent && Boolean(message.content);
-    if (!showAttachments && !showContent) return null;
     return (
-      <article className="user-message">
-        <div className="user-message-main">
-          <div className="user-bubble">
-            {attachments && attachments.length > 0 && (
-              <div className="user-attachments" style={{ marginBottom: showContent ? '12px' : 0 }}>
-                <AttachmentPreviewGroup>
-                  {attachments.map((attachment) =>
-                    isImageAttachment(attachment) ? (
-                      <div key={attachment.id} className="user-attachment">
-                        <Image
-                          key={attachment.id}
-                          src={attachment.url}
-                          alt={attachment.name}
-                          preview={{ mask: "预览" }}
-                        />
-                      </div>
-                    ) : onPreviewAttachment ? (
-                      <button
-                        key={attachment.id}
-                        type="button"
-                        className="user-attachment-doc"
-                        title={`预览 ${attachment.name}`}
-                        onClick={() => onPreviewAttachment(attachment)}
-                      >
-                        <span className="user-attachment-doc-icon">
-                          <AttachmentIcon name={attachment.name} />
-                        </span>
-                        <span className="user-attachment-doc-name">{attachment.name}</span>
-                      </button>
-                    ) : (
-                      <a
-                        key={attachment.id}
-                        className="user-attachment-doc"
-                        href={assetUrl(attachment.url)}
-                        target="_blank"
-                        rel="noreferrer"
-                        download={attachment.name}
-                        title={attachment.name}
-                      >
-                        <span className="user-attachment-doc-icon">
-                          <AttachmentIcon name={attachment.name} />
-                        </span>
-                        <span className="user-attachment-doc-name">{attachment.name}</span>
-                      </a>
-                    ),
-                  )}
-                </AttachmentPreviewGroup>
-              </div>
-            )}
-            {showContent && <div className="user-message-content">
-              <div className="user-message-content-wrap">
-                <div className="user-message-content-wrap-text">{message.content}</div>
-              </div>
-            </div>}
-          </div>
-          {showFooter && footerMode === 'report-only' && reportOnlyFooter}
-          {showFooter && footerMode === 'full' && (
-            <div className="message-footer user-message-footer">
-              <div className="message-metrics">
-                <time>
-                  {new Date(message.createdAt).toLocaleTimeString('zh-CN', {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hour12: false,
-                  })}
-                </time>
-              </div>
-              <div className="message-actions">
-                {message.content && (
-                  <Tooltip title={copied ? '已复制' : '复制'}>
-                    <Button
-                      type="text"
-                      size="small"
-                      className="message-action"
-                      aria-label={copied ? '已复制' : '复制'}
-                      icon={copied ? <CheckOutlined /> : <CopyOutlined />}
-                      onClick={() => void handleCopy()}
-                    />
-                  </Tooltip>
-                )}
-                {onShare && (
-                  <Tooltip title="分享">
-                    <Button
-                      type="text"
-                      size="small"
-                      className="message-action"
-                      aria-label="分享"
-                      icon={<ShareAltOutlined />}
-                      onClick={() => onShare(message)}
-                    />
-                  </Tooltip>
-                )}
-                {onDelete && (
-                  <Tooltip title="删除">
-                    <Button
-                      type="text"
-                      size="small"
-                      className="message-action"
-                      aria-label="删除"
-                      icon={<DeleteOutlined />}
-                      onClick={() => onDelete(message)}
-                    />
-                  </Tooltip>
-                )}
-              </div>
-            </div>
-          )}
-          {reportModal}
-        </div>
-      </article>
+      <UserBubble
+        message={message}
+        segment={segment}
+        showFooter={showFooter}
+        footerMode={footerMode}
+        copied={copied}
+        onCopy={() => void handleCopy()}
+        onShare={onShare}
+        onDelete={onDelete}
+        onPreviewAttachment={onPreviewAttachment}
+        reportOnlyFooter={<ReportOnlyFooter onReport={handleReport} />}
+        reportModal={reportModal}
+      />
     );
   }
 
@@ -385,24 +176,7 @@ export const MessageBubble = memo(function MessageBubble({
     return (
       <article className="message-row assistant-message has-error is-error-only">
         <div className="assistant-body">
-          <Alert
-            className="message-error"
-            type="error"
-            showIcon
-            message={error?.message || '这次回答没有完成，请重试。'}
-            action={
-              error?.retryable !== false && (
-                <Button
-                  size="small"
-                  danger
-                  icon={<ReloadOutlined />}
-                  onClick={() => onRetry(message)}
-                >
-                  重试
-                </Button>
-              )
-            }
-          />
+          <MessageErrorAlert message={message} error={error} onRetry={onRetry} />
         </div>
       </article>
     );
@@ -458,167 +232,34 @@ export const MessageBubble = memo(function MessageBubble({
           </div>
         )}
 
-        <div className="assistant-content">
-          {message.content ? (
-            <div className="markdown-body">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm, remarkCjkFriendly]}
-                rehypePlugins={
-                  isStreaming ? [rehypeHighlight, rehypeStreamFade] : [rehypeHighlight]
-                }
-                components={{
-                  a: ({ href, children }) => (
-                    <a href={href} target="_blank" rel="noreferrer">
-                      {children}
-                    </a>
-                  ),
-                  table: ({ children }) => (
-                    <div className="markdown-table-wrap">
-                      <table>{children}</table>
-                    </div>
-                  ),
-                  pre: ({ children }) => {
-                    const uiSource = readUiBlock(children);
-                    if (uiSource !== null) {
-                      return <GenerativeUi source={uiSource} streaming={isStreaming} />;
-                    }
-                    return <pre>{children}</pre>;
-                  },
-                }}
-              >
-                {message.content}
-              </ReactMarkdown>
-            </div>
-          ) : (
-            isStreaming && (
-              <div className="thinking-state" aria-label="助手正在思考">
-                <span />
-                <span />
-                <span />
-                <em>正在梳理经营思路</em>
-              </div>
-            )
-          )}
-        </div>
+        <AssistantContent content={message.content} isStreaming={isStreaming} />
 
-        {isFailed && (
-          <Alert
-            className="message-error"
-            type="error"
-            showIcon
-            message={error?.message || '这次回答没有完成，请重试。'}
-            action={
-              error?.retryable !== false && (
-                <Button
-                  size="small"
-                  danger
-                  icon={<ReloadOutlined />}
-                  onClick={() => onRetry(message)}
-                >
-                  重试
-                </Button>
-              )
-            }
-          />
+        {isFailed && <MessageErrorAlert message={message} error={error} onRetry={onRetry} />}
+
+        {showFooter && footerMode === 'report-only' && (
+          <ReportOnlyFooter onReport={handleReport} />
         )}
-
-        {showFooter && footerMode === 'report-only' && reportOnlyFooter}
 
         {showFooter &&
           footerMode === 'full' &&
           (showMetrics || Boolean(message.content)) &&
           !isStreaming &&
           !isFailed && (
-          <div className="message-footer">
-            {/* <div className="message-metrics">
-              {message.reasoningMs !== undefined &&
-                message.reasoningMs !== null &&
-                !message.reasoning && (
-                  <span title="思考耗时">
-                    <BulbOutlined /> 思考 {formatDuration(message.reasoningMs)}
-                  </span>
-                )}
-              {message.ttftMs !== undefined && message.ttftMs !== null && (
-                <span title="首个 token 返回时间">TTFT {formatDuration(message.ttftMs)}</span>
-              )}
-              {message.durationMs !== undefined && message.durationMs !== null && (
-                <span>
-                  <ClockCircleOutlined /> 耗时 {formatDuration(message.durationMs)}
-                </span>
-              )}
-            </div> */}
-            <div className="message-actions">
-              {message.content && (
-                <Tooltip title={copied ? '已复制' : '复制'}>
-                  <Button
-                    type="text"
-                    size="small"
-                    className="message-action"
-                    aria-label={copied ? '已复制' : '复制'}
-                    icon={copied ? <CheckOutlined /> : <CopyOutlined />}
-                    onClick={() => void handleCopy()}
-                  />
-                </Tooltip>
-              )}
-              {message.content && speechSupported && (
-                <Tooltip title={speaking ? '停止朗读' : '朗读'}>
-                  <Button
-                    type="text"
-                    size="small"
-                    className="message-action"
-                    aria-label={speaking ? '停止朗读' : '朗读'}
-                    icon={speaking ? <MutedOutlined /> : <SoundOutlined />}
-                    onClick={handleSpeak}
-                  />
-                </Tooltip>
-              )}
-              {Boolean(message.content) && <FeedbackButtons messageId={message.id} />}
-              {onShare && message.content && (
-                <Tooltip title="分享">
-                  <Button
-                    type="text"
-                    size="small"
-                    className="message-action"
-                    aria-label="分享"
-                    icon={<ShareAltOutlined />}
-                    onClick={() => onShare(message)}
-                  />
-                </Tooltip>
-              )}
-              {canRegenerate && (
-                <Tooltip title="重新生成">
-                  <Button
-                    type="text"
-                    size="small"
-                    className="message-action"
-                    aria-label="重新生成"
-                    icon={<ReloadOutlined />}
-                    onClick={() => onRegenerate(message)}
-                  />
-                </Tooltip>
-              )}
-              <Dropdown menu={{ items: moreItems, onClick: handleMoreClick }} trigger={['click']}>
-                <Button
-                  type="text"
-                  size="small"
-                  className="message-action"
-                  aria-label="更多操作"
-                  title="更多"
-                  icon={<EllipsisOutlined  />}
-                />
-              </Dropdown>
-            </div>
-            <div className="message-metrics" style={{paddingLeft: "4px"}}>
-              <time>
-                {new Date(message.createdAt).toLocaleTimeString('zh-CN', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  hour12: false,
-                })}
-              </time>
-            </div>
-          </div>
-        )}
+            <FooterActions
+              variant="assistant"
+              message={message}
+              copied={copied}
+              onCopy={() => void handleCopy()}
+              speaking={speaking}
+              speechSupported={speechSupported}
+              onSpeak={handleSpeak}
+              onShare={onShare}
+              onDelete={onDelete}
+              canRegenerate={canRegenerate}
+              onRegenerate={onRegenerate}
+              onReport={handleReport}
+            />
+          )}
         {reportModal}
       </div>
     </article>

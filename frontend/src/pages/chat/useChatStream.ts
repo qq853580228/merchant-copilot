@@ -1,11 +1,11 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { requestStopMessage } from '@/api/client';
 import {
   resumeConversationStream,
   streamConversationMessage,
   StreamRequestError,
-  requestStopMessage,
-} from '@/api/client';
+} from '@/api/stream';
 import { createClientMessageId } from '@/utils/chat';
 import { useConversationStatusStore } from '@/store/conversationStatus';
 import {
@@ -13,7 +13,7 @@ import {
   deleteStreamingContent,
   getStreamingContent,
 } from '@/store/streamingMessage';
-import type { Message, MessagePage } from '@/types';
+import type { Message, MessagePage, StreamDone, StreamMeta } from '@/types';
 import {
   conversationsKey,
   isAbortError,
@@ -32,12 +32,9 @@ interface UseChatStreamOptions {
 }
 
 /**
- * 流式增量的合并刷新间隔（rAF 驱动，约 30fps 上限）。
- * chunk 先缓冲、按此间隔批量回写：突发到达的多个 chunk 合并为一次渲染，
- * 渲染频率封顶。流式内容已隔离到独立 store（每次只重渲染流式那一行），
- * 成本允许更细的粒度——文字渐显的逐字观感依赖它，调大会让一批字
- * 同时挂载、同时渐显，打字机级联感被掩盖。
- * 用 rAF 而非 setTimeout：不产生定时器任务，且刷新与绘制同帧对齐。
+ * 流式增量的合并刷新间隔（rAF 驱动，约 30fps 上限）：chunk 先缓冲、按此间隔
+ * 批量回写，突发到达的多个 chunk 合并为一次渲染，渲染频率封顶；调大会让一批字
+ * 同时挂载、同时渐显，打字机级联感被掩盖。用 rAF 而非 setTimeout：与绘制同帧对齐。
  */
 const STREAM_FLUSH_INTERVAL_MS = 32;
 
@@ -46,6 +43,14 @@ interface PendingStreamDelta {
   messageId: string;
   content: string;
   reasoning: string;
+}
+
+/** completeStream 的可调项：默认写会话列表终态并摘转圈 */
+interface CompleteStreamOptions {
+  /** 终态后失效的查询；null 表示不主动失效（由调用方按需 refetch 兜底） */
+  queryKey?: QueryKey | null;
+  /** 是否摘除转圈标记（被动中断/失败回源路径不摘） */
+  clearGenerating?: boolean;
 }
 
 export function useChatStream({
@@ -81,24 +86,19 @@ export function useChatStream({
   ) {
     queryClient.setQueryData<MessagePage>(messagesKey(conversationId), (current) =>
       current
-        ? {
-            ...current,
-            items: current.items.map((item) => (item.id === messageId ? updater(item) : item)),
-          }
+        ? { ...current, items: current.items.map((i) => (i.id === messageId ? updater(i) : i)) }
         : current,
     );
   }
 
   /**
-   * 立即把缓冲的增量写入流式内容 store（取消待执行的刷新帧）。
-   * 流式期间正文不进 React Query：写 store 只有订阅中的那条消息行重渲染，
-   * 避免每个 delta 把 ChatPage 整页重渲染一遍（流式卡顿的最大来源）。
+   * 立即把缓冲的增量写入流式内容 store（取消待执行的刷新帧）。流式期间正文不进
+   * React Query：写 store 只有订阅中的那条消息行重渲染，避免每个 delta 把 ChatPage
+   * 整页重渲染一遍（流式卡顿的最大来源）。
    */
   function flushPendingDeltas() {
-    if (flushFrameRef.current !== null) {
-      window.cancelAnimationFrame(flushFrameRef.current);
-      flushFrameRef.current = null;
-    }
+    if (flushFrameRef.current !== null) window.cancelAnimationFrame(flushFrameRef.current);
+    flushFrameRef.current = null;
     const pending = pendingDeltaRef.current;
     if (!pending) return;
     pendingDeltaRef.current = null;
@@ -135,10 +135,7 @@ export function useChatStream({
     if (residual) finalizeStreamContent(residual.conversationId, residual.messageId);
   }
 
-  /**
-   * 缓冲流式增量并按间隔节流回写：同一批到达的 chunk 合并成一次渲染，
-   * 渲染频率封顶为 1/STREAM_FLUSH_INTERVAL_MS，避免每个 SSE 消息都全量重渲染。
-   */
+  /** 缓冲流式增量并按间隔节流回写：同批到达的 chunk 合并成一次渲染，避免全量重渲染 */
   function enqueueStreamDelta(
     conversationId: string,
     messageId: string,
@@ -170,11 +167,108 @@ export function useChatStream({
     flushFrameRef.current = window.requestAnimationFrame(tick);
   }
 
-  function clearActiveStream(stream: ActiveStream) {
-    if (activeStreamRef.current?.assistantId !== stream.assistantId) return;
+  /** 活动流仍属于该消息时返回 true；否则流已被停止/切换/新流接管 */
+  const isActive = (assistantId: string) => activeStreamRef.current?.assistantId === assistantId;
+
+  /** 回调守卫：活动流被接管后，旧流的迟到事件一律忽略 */
+  function guardFor<A extends unknown[]>(assistantId: string, fn: (...args: A) => void) {
+    return (...args: A) => {
+      if (!isActive(assistantId)) return;
+      fn(...args);
+    };
+  }
+
+  /** 首发/续接共用的 chunk 回调：逐块进节流缓冲（含首个 chunk 的性能打点） */
+  function chunkHandlers(conversationId: string, assistantId: string) {
+    return {
+      onReasoning: guardFor(assistantId, (reasoning: string) => {
+        enqueueStreamDelta(conversationId, assistantId, { reasoning });
+      }),
+      onDelta: guardFor(assistantId, (delta: string) => {
+        if (delta.length > 0) performance.mark('sse-first-chunk');
+        enqueueStreamDelta(conversationId, assistantId, { content: delta });
+      }),
+    };
+  }
+
+  function resetActiveStream() {
     activeStreamRef.current = null;
     abortControllerRef.current = null;
     setActiveStream(null);
+  }
+
+  function clearActiveStream(stream: ActiveStream) {
+    if (!isActive(stream.assistantId)) return;
+    resetActiveStream();
+  }
+
+  function clearFailure(assistantId: string) {
+    setFailures((current) => {
+      const next = { ...current };
+      delete next[assistantId];
+      return next;
+    });
+  }
+
+  /** 用户消息先以临时 id 入列，拿到服务端 id 后替换，避免删除/分享时引用不存在的 id */
+  function replaceTempUserMessageId(conversationId: string, assistantId: string, userId: string) {
+    queryClient.setQueryData<MessagePage>(messagesKey(conversationId), (current) => {
+      if (!current) return current;
+      const index = current.items.findIndex((item) => item.id === assistantId);
+      if (index <= 0) return current;
+      const previous = current.items[index - 1];
+      if (!previous || previous.role !== 'user' || previous.id === userId) return current;
+      const items = [...current.items];
+      items[index - 1] = { ...previous, id: userId };
+      return { ...current, items };
+    });
+  }
+
+  /**
+   * 登记新活动流并返回其 AbortController：占位 ref、标记生成中（持久化，
+   * 切走/刷新后侧边栏仍展示转圈，直到轮询或流回调确认终态）。
+   */
+  function openStream(stream: ActiveStream): AbortController {
+    const controller = new AbortController();
+    activeStreamRef.current = stream;
+    abortControllerRef.current = controller;
+    setActiveStream(stream);
+    useConversationStatusStore.getState().markGenerating(stream.conversationId);
+    return controller;
+  }
+
+  /** 开新流/续流共同开场：已有活动流则放弃；落库残留缓冲并重置节流时钟 */
+  function prepareStream(): boolean {
+    if (activeStreamRef.current) return false;
+    finalizeResidualStream();
+    lastFlushAtRef.current = 0;
+    return true;
+  }
+
+  /**
+   * 终结序列（成功与回源路径共用）：冲刷并回写正文 → 写终态（result 为 null
+   * 表示只回源不失效状态）→ 清活动流 → 摘转圈 → 失效查询。
+   */
+  function completeStream(
+    stream: ActiveStream,
+    result: StreamDone | null,
+    { queryKey = conversationsKey, clearGenerating = true }: CompleteStreamOptions = {},
+  ) {
+    const { conversationId, assistantId } = stream;
+    finalizeStreamContent(conversationId, assistantId);
+    if (result) {
+      updateMessage(conversationId, assistantId, (item) => ({
+        ...item,
+        id: result.messageId || item.id,
+        status: result.status || 'done',
+        durationMs: result.durationMs,
+        ttftMs: result.ttftMs,
+        reasoningMs: result.reasoningMs,
+      }));
+    }
+    clearActiveStream(stream);
+    if (clearGenerating) useConversationStatusStore.getState().clearGenerating(conversationId);
+    if (queryKey) void queryClient.invalidateQueries({ queryKey });
   }
 
   function stopStreaming() {
@@ -191,9 +285,7 @@ export function useChatStream({
     }));
 
     const controller = abortControllerRef.current;
-    activeStreamRef.current = null;
-    abortControllerRef.current = null;
-    setActiveStream(null);
+    resetActiveStream();
     // 用户主动停止：生成结束且用户正在查看，摘除转圈、不亮红点
     useConversationStatusStore.getState().clearGenerating(stream.conversationId);
 
@@ -205,19 +297,17 @@ export function useChatStream({
   }
 
   /**
-   * 软断开：切换会话/离开页面时只断开本地 SSE，不调用停止接口。
-   * 服务端继续后台生成完整回答，消息保持 streaming 状态以便回到会话时自动续接；
-   * 生成中会话保持转圈（generatingIds 持久化），由轮询确认生成完成后才亮未读红点。
+   * 软断开：切换会话/离开页面时只断开本地 SSE，不调用停止接口。服务端继续
+   * 后台生成完整回答，消息保持 streaming 状态以便回到会话时自动续接；生成中
+   * 会话保持转圈（generatingIds 持久化），由轮询确认生成完成后才亮未读红点。
    */
   function detachStream(stream: ActiveStream) {
-    if (activeStreamRef.current?.assistantId !== stream.assistantId) return;
+    if (!isActive(stream.assistantId)) return;
     stream.detached = true;
     // 断开即落库：离开期间查询缓存持有完整正文，回到会话再由续接逻辑从头重放
     finalizeStreamContent(stream.conversationId, stream.assistantId);
     const controller = abortControllerRef.current;
-    activeStreamRef.current = null;
-    abortControllerRef.current = null;
-    setActiveStream(null);
+    resetActiveStream();
     controller?.abort();
   }
 
@@ -231,11 +321,7 @@ export function useChatStream({
     attachments: pendingAttachments = [],
     thinking: deepThinking = false,
   }: StartStreamOptions): Promise<void> {
-    if (activeStreamRef.current) return;
-    // 兜底落库上一条流可能残留的缓冲（正常终止时已落库）；新流首个增量立即上屏
-    finalizeResidualStream();
-    lastFlushAtRef.current = 0;
-
+    if (!prepareStream()) return;
     const now = new Date().toISOString();
     const assistantId = replaceAssistantId || createClientMessageId();
     // 重新生成复用消息 id：清掉上一世可能残留的流式条目，避免正文拼接错乱
@@ -278,23 +364,10 @@ export function useChatStream({
       return { ...page, items: [...page.items, userMessage, placeholder] };
     });
 
-    setFailures((current) => {
-      const next = { ...current };
-      delete next[assistantId];
-      return next;
-    });
+    clearFailure(assistantId);
 
-    const controller = new AbortController();
-    const stream: ActiveStream = {
-      conversationId,
-      assistantId,
-      startedAt: Date.now(),
-    };
-    activeStreamRef.current = stream;
-    abortControllerRef.current = controller;
-    setActiveStream(stream);
-    // 标记生成中（持久化）：切走/刷新后侧边栏仍展示转圈，直到轮询或流回调确认终态
-    useConversationStatusStore.getState().markGenerating(conversationId);
+    const stream: ActiveStream = { conversationId, assistantId, startedAt: Date.now() };
+    const controller = openStream(stream);
 
     try {
       const result = await streamConversationMessage({
@@ -306,25 +379,11 @@ export function useChatStream({
         attachmentIds: regenerate ? undefined : pendingAttachments.map((item) => item.id),
         thinking: deepThinking,
         signal: controller.signal,
-        onMeta: (meta) => {
-          if (activeStreamRef.current?.assistantId !== assistantId) return;
+        onMeta: guardFor(assistantId, (meta: StreamMeta) => {
           // 记录服务端消息 id，供「停止」时先标记停止意图
           stream.serverMessageId = meta.messageId;
-          const persistedUserId = meta.userMessageId;
-          if (persistedUserId) {
-            // 用户消息先以临时 id 入列，拿到服务端 id 后替换，避免删除/分享时引用不存在的 id
-            queryClient.setQueryData<MessagePage>(messagesKey(conversationId), (current) => {
-              if (!current) return current;
-              const assistantIndex = current.items.findIndex((item) => item.id === assistantId);
-              if (assistantIndex <= 0) return current;
-              const previous = current.items[assistantIndex - 1];
-              if (!previous || previous.role !== 'user' || previous.id === persistedUserId) {
-                return current;
-              }
-              const items = [...current.items];
-              items[assistantIndex - 1] = { ...previous, id: persistedUserId };
-              return { ...current, items };
-            });
+          if (meta.userMessageId) {
+            replaceTempUserMessageId(conversationId, assistantId, meta.userMessageId);
           }
           updateMessage(conversationId, assistantId, (item) => ({
             ...item,
@@ -333,41 +392,15 @@ export function useChatStream({
             // RAG 引用随 meta 一次性到达；空数组（未开启 RAG / 未命中）不覆盖已有值
             ...(meta.references?.length ? { references: meta.references } : {}),
           }));
-        },
-        onReasoning: (reasoning) => {
-          if (activeStreamRef.current?.assistantId !== assistantId) return;
-          enqueueStreamDelta(conversationId, assistantId, { reasoning });
-        },
-        onDelta: (delta) => {
-          if (activeStreamRef.current?.assistantId !== assistantId) return;
-          if (delta.length > 0) {
-            performance.mark('sse-first-chunk');
-          }
-          enqueueStreamDelta(conversationId, assistantId, { content: delta });
-        },
+        }),
+        ...chunkHandlers(conversationId, assistantId),
       });
 
-      if (activeStreamRef.current?.assistantId !== assistantId) return;
-      // 流结束：先把 store 正文回写查询缓存再写终态，保证尾部内容完整
-      finalizeStreamContent(conversationId, assistantId);
-      updateMessage(conversationId, assistantId, (item) => ({
-        ...item,
-        id: result.messageId || item.id,
-        status: result.status || 'done',
-        durationMs: result.durationMs,
-        ttftMs: result.ttftMs,
-        reasoningMs: result.reasoningMs,
-      }));
-      setFailures((current) => {
-        const next = { ...current };
-        delete next[assistantId];
-        return next;
-      });
+      if (!isActive(assistantId)) return;
+      // 流结束：completeStream 内先回写正文再写终态，保证尾部内容完整
+      completeStream(stream, result);
+      clearFailure(assistantId);
       onRequestSucceeded(content, regenerate);
-      clearActiveStream(stream);
-      // 本地挂载期间正常完成：摘除转圈（用户正在查看，不亮红点）
-      useConversationStatusStore.getState().clearGenerating(conversationId);
-      void queryClient.invalidateQueries({ queryKey: conversationsKey });
     } catch (error) {
       if (controller.signal.aborted || isAbortError(error)) {
         if (stream.detached) {
@@ -388,7 +421,7 @@ export function useChatStream({
       }
 
       // 流已被停止/软断开接管：不再回写失败状态，也避免把旧会话草稿回显到新会话
-      if (activeStreamRef.current?.assistantId !== assistantId) return;
+      if (!isActive(assistantId)) return;
 
       // store 正文回写查询缓存后再写失败态，保留失败前已生成的正文
       finalizeStreamContent(conversationId, assistantId);
@@ -417,24 +450,17 @@ export function useChatStream({
    * 服务端重放事件缓冲区并续推实时 chunk，前端表现与首次发送一致。
    */
   async function resumeStream(conversationId: string, serverMessageId: string): Promise<void> {
-    if (activeStreamRef.current) return;
-    // 兜底落库残留缓冲；清掉本条消息的流式条目（随后下方从头重放）；续接首个增量立即上屏
-    finalizeResidualStream();
+    if (!prepareStream()) return;
+    // 清掉本条消息的流式条目（随后从头重放），续接首个增量立即上屏
     deleteStreamingContent(serverMessageId);
-    lastFlushAtRef.current = 0;
 
-    const controller = new AbortController();
     const stream: ActiveStream = {
       conversationId,
       assistantId: serverMessageId,
       startedAt: Date.now(),
       serverMessageId,
     };
-    activeStreamRef.current = stream;
-    abortControllerRef.current = controller;
-    setActiveStream(stream);
-    // 刷新恢复/回到生成中会话：确保存在转圈标记（持久化集合可能已含此 id，幂等）
-    useConversationStatusStore.getState().markGenerating(conversationId);
+    const controller = openStream(stream);
 
     // 服务端流式期间不落库正文，缓冲区从头重放；清掉可能残留的旧内容避免拼接重复
     updateMessage(conversationId, serverMessageId, (item) => ({
@@ -448,64 +474,25 @@ export function useChatStream({
       const result = await resumeConversationStream({
         conversationId,
         signal: controller.signal,
-        onMeta: (meta) => {
-          if (activeStreamRef.current?.assistantId !== serverMessageId) return;
+        onMeta: guardFor(serverMessageId, (meta: StreamMeta) => {
           updateMessage(conversationId, serverMessageId, (item) => ({
             ...item,
             status: 'streaming',
             model: meta.model || item.model,
             ...(meta.references?.length ? { references: meta.references } : {}),
           }));
-        },
-        onReasoning: (reasoning) => {
-          if (activeStreamRef.current?.assistantId !== serverMessageId) return;
-          enqueueStreamDelta(conversationId, serverMessageId, { reasoning });
-        },
-        onDelta: (delta) => {
-          if (activeStreamRef.current?.assistantId !== serverMessageId) return;
-          if (delta.length > 0) {
-            performance.mark('sse-first-chunk');
-          }
-          enqueueStreamDelta(conversationId, serverMessageId, { content: delta });
-        },
+        }),
+        ...chunkHandlers(conversationId, serverMessageId),
       });
 
-      if (activeStreamRef.current?.assistantId !== serverMessageId) return;
-      // 续接结束：先把 store 正文回写查询缓存再写终态/回源，保证尾部内容完整
-      finalizeStreamContent(conversationId, serverMessageId);
-
-      if (result) {
-        updateMessage(conversationId, serverMessageId, (item) => ({
-          ...item,
-          id: result.messageId || item.id,
-          status: result.status || 'done',
-          durationMs: result.durationMs,
-          ttftMs: result.ttftMs,
-          reasoningMs: result.reasoningMs,
-        }));
-        clearActiveStream(stream);
-        useConversationStatusStore.getState().clearGenerating(conversationId);
-        void queryClient.invalidateQueries({ queryKey: conversationsKey });
-      } else {
-        // 服务端已无进行中任务（生成恰好结束/缓冲过期）：拉落库终态兜底
-        clearActiveStream(stream);
-        useConversationStatusStore.getState().clearGenerating(conversationId);
-        void queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
-      }
+      if (!isActive(serverMessageId)) return;
+      // 有终态：回写正文与终态并刷新会话列表；无进行中任务（缓冲过期）：拉落库终态兜底
+      completeStream(stream, result, result ? {} : { queryKey: messagesKey(conversationId) });
     } catch (error) {
-      if (controller.signal.aborted || isAbortError(error)) {
-        // 用户停止时 stopStreaming 已标记 stopped；卸载等被动中断保持原状态由 refetch 纠正
-        finalizeStreamContent(conversationId, serverMessageId);
-        clearActiveStream(stream);
-        if (!stream.stoppedByUser) {
-          void queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
-        }
-        return;
-      }
-      // 续流失败不给用户制造「发送失败」错觉：直接回源拉服务端状态
-      finalizeStreamContent(conversationId, serverMessageId);
-      clearActiveStream(stream);
-      void queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
+      const aborted = controller.signal.aborted || isAbortError(error);
+      // 停止/被动中断/失败都回源拉落库状态，不写失败态（停止时转圈已由 stopStreaming 摘除）
+      const queryKey = aborted && stream.stoppedByUser ? null : messagesKey(conversationId);
+      completeStream(stream, null, { clearGenerating: false, queryKey });
     }
   }
 

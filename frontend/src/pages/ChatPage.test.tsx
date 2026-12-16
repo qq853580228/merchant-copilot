@@ -31,9 +31,17 @@ vi.mock('@/api/client', async (importOriginal) => {
     listMessagePage: mocks.listMessagePage,
     listAiModels: mocks.listAiModels,
     createConversation: mocks.createConversation,
-    streamConversationMessage: mocks.streamConversationMessage,
     uploadFile: mocks.uploadFile,
     fetchLatestMessageStatus: mocks.fetchLatestMessageStatus,
+  };
+});
+
+// 流式请求已从 client.ts 拆到 stream.ts（C 档重构），mock 需跟随新路径
+vi.mock('@/api/stream', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/stream')>();
+  return {
+    ...actual,
+    streamConversationMessage: mocks.streamConversationMessage,
   };
 });
 

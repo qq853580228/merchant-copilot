@@ -8,12 +8,12 @@ import {
   MAX_SHARE_MESSAGES,
   buildMessageGroups,
   conversationsKey,
-  isSameMessageGroupMap,
   isShareable,
   messagesKey,
-  type MessageGroup,
   type MessageSelectMode,
 } from './messages';
+import { useGroupMap } from './useGroupMap';
+import { useShareImageExport } from './useShareImageExport';
 
 interface UseMessageSelectionParams {
   activeId: string | null;
@@ -28,21 +28,6 @@ interface UseMessageSelectionParams {
   onShareEnabled: () => void;
 }
 
-/** messageId -> 所属分组全部 id；分组内容未变时复用上一份 Map，避免流式输出期间下游列表重渲染 */
-function useGroupMap(groups: MessageGroup[]): Map<string, string[]> {
-  const groupMapRef = useRef<Map<string, string[]> | null>(null);
-  return useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const group of groups) {
-      for (const id of group.messageIds) map.set(id, group.messageIds);
-    }
-    const previous = groupMapRef.current;
-    if (previous && isSameMessageGroupMap(previous, map)) return previous;
-    groupMapRef.current = map;
-    return map;
-  }, [groups]);
-}
-
 export function useMessageSelection({
   activeId,
   messages,
@@ -55,7 +40,6 @@ export function useMessageSelection({
   const queryClient = useQueryClient();
   const [selectMode, setSelectMode] = useState<MessageSelectMode | null>(null);
   const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(new Set());
-  const [generating, setGenerating] = useState(false);
   const [previewingShare, setPreviewingShare] = useState(false);
 
   // 切换会话时退出分享勾选模式并清空选择
@@ -75,19 +59,14 @@ export function useMessageSelection({
   const shareMessageGroups = useMemo(() => buildMessageGroups(shareableMessages), [shareableMessages]);
   const shareGroupMap = useGroupMap(shareMessageGroups);
 
-  /**
-   * 已生成的分享图片缓存：预览是普通 HTML，只有点击复制/下载才转换成图片；
-   * 同一批内容重复操作时复用缓存，勾选或消息变化后失效。
-   */
-  const shareImageBlobRef = useRef<Blob | null>(null);
-  useEffect(() => {
-    shareImageBlobRef.current = null;
-  }, [selectedMessageIds, shareableMessages]);
+  // 图片导出态与离屏卡片缓存由 useShareImageExport 内部管理
+  const { handleCopyShareImage, handleDownloadShareImage } = useShareImageExport({
+    exportRef,
+    selectedMessageIds,
+    shareableMessages,
+  });
 
-  const allShareMessageIds = useMemo(
-    () => shareableMessages.map((item) => item.id),
-    [shareableMessages],
-  );
+  const allShareMessageIds = useMemo(() => shareableMessages.map((m) => m.id), [shareableMessages]);
   const allShareSelected =
     allShareMessageIds.length > 0 && allShareMessageIds.every((id) => selectedMessageIds.has(id));
 
@@ -111,33 +90,29 @@ export function useMessageSelection({
   // Esc 退出分享/删除勾选模式；预览弹窗打开时交给弹窗自身的 Esc 关闭处理
   useEffect(() => {
     if (!selectMode) return;
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      if (previewingShare) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || previewingShare) return;
       exitSelectMode();
-    }
+    };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectMode, previewingShare, exitSelectMode]);
 
-  /** 供稳定回调读取最新的分享上下文，避免回调身份随流式输出抖动 */
-  const copyShareLatestRef = useRef({ activeId, selectedMessageIds, shareableMessages, sharing });
-  copyShareLatestRef.current = { activeId, selectedMessageIds, shareableMessages, sharing };
+  /** 供稳定回调读取最新的分享上下文（含已选可分享消息），避免回调身份随流式输出抖动 */
+  const shareLatestRef = useRef({ activeId, selectedMessageIds, selectedShareMessages, sharing });
+  shareLatestRef.current = { activeId, selectedMessageIds, selectedShareMessages, sharing };
 
   /**
-   * 复制已勾选消息的分享链接。
-   * 通过 ref 读取易变数据并保持回调引用稳定：它是消息气泡 onShare 的依赖，
-   * 若身份随每次流式 delta 变化，会让所有已渲染气泡的 memo 失效。
+   * 复制已勾选消息的分享链接；经 ref 读取易变数据并保持回调引用稳定
+   * （它是消息气泡 onShare 的依赖，身份随流式 delta 变化会让气泡 memo 失效）。
    */
   const handleCopySelectedShare = useCallback(async () => {
-    const { activeId, selectedMessageIds, shareableMessages, sharing } = copyShareLatestRef.current;
+    const { activeId, selectedMessageIds, selectedShareMessages, sharing } = shareLatestRef.current;
     if (!activeId || selectedMessageIds.size === 0 || sharing) return;
+    const orderedIds = selectedShareMessages.map((item) => item.id);
     setSharing(true);
     try {
       const { token } = await createConversationShare(activeId);
-      const orderedIds = shareableMessages
-        .filter((item) => selectedMessageIds.has(item.id))
-        .map((item) => item.id);
       const query = new URLSearchParams({ messages: orderedIds.join(',') }).toString();
       const url = `${window.location.origin}${ROUTE_PATH.share(token)}?${query}`;
       try {
@@ -181,21 +156,16 @@ export function useMessageSelection({
   );
 
   /**
-   * 勾选/取消单条消息。
-   * 分享模式：整组原子切换，取消任一项则整组取消；
-   * 删除模式：勾选时默认带上整组问答，但允许单独取消问题或答案。
-   * 引用保持稳定：作为消息行的 props 传入，身份抖动会让 memo 失效。
+   * 勾选/取消单条消息：分享模式整组原子切换（取消任一项则整组取消）；
+   * 删除模式允许单独取消问题或答案。引用保持稳定作为消息行 props，身份抖动会让 memo 失效。
    */
   const toggleMessageSelection = useCallback(
     (messageId: string, groupIds: string[]) => {
       if (selectMode === 'delete') {
-        if (selectedMessageIds.has(messageId)) {
-          const next = new Set(selectedMessageIds);
-          next.delete(messageId);
-          setSelectedMessageIds(next);
-          return;
-        }
-        setSelectedMessageIds(new Set([...selectedMessageIds, ...groupIds]));
+        const next = new Set(selectedMessageIds);
+        if (selectedMessageIds.has(messageId)) next.delete(messageId);
+        else groupIds.forEach((id) => next.add(id));
+        setSelectedMessageIds(next);
         return;
       }
       const allSelected = groupIds.every((id) => selectedMessageIds.has(id));
@@ -221,11 +191,7 @@ export function useMessageSelection({
       setSelectedMessageIds(new Set());
       return;
     }
-    const next = new Set<string>();
-    for (const id of allShareMessageIds) {
-      if (next.size >= MAX_SHARE_MESSAGES) break;
-      next.add(id);
-    }
+    const next = new Set(allShareMessageIds.slice(0, MAX_SHARE_MESSAGES));
     setSelectedMessageIds(next);
     if (allShareMessageIds.length > MAX_SHARE_MESSAGES) {
       toast.warning(`单次最多勾选 ${MAX_SHARE_MESSAGES} 条，已选满`);
@@ -239,16 +205,13 @@ export function useMessageSelection({
     try {
       await deleteConversationMessages(activeId, ids);
       // 与后端一致：保留行并标记为已删除，由折叠逻辑渲染删除痕迹
-      queryClient.setQueryData<MessagePage>(messagesKey(activeId), (current) =>
-        current
-          ? {
-              ...current,
-              items: current.items.map((item) =>
-                ids.includes(item.id) ? { ...item, deleted: true, content: '' } : item,
-              ),
-            }
-          : current,
-      );
+      queryClient.setQueryData<MessagePage>(messagesKey(activeId), (current) => {
+        if (!current) return current;
+        const items = current.items.map((item) =>
+          ids.includes(item.id) ? { ...item, deleted: true, content: '' } : item,
+        );
+        return { ...current, items };
+      });
       toast.success(`已删除 ${ids.length} 条消息`);
       exitSelectMode();
     } catch {
@@ -256,82 +219,10 @@ export function useMessageSelection({
     }
   }
 
-  /**
-   * 把离屏分享卡片渲染为 PNG Blob。
-   * 预览弹窗始终展示普通 HTML，只有点击「复制图片 / 下载图片」才走到这里做转换。
-   */
-  async function generateShareImageBlob(): Promise<Blob> {
-    const cached = shareImageBlobRef.current;
-    if (cached) return cached;
-
-    const node = exportRef.current;
-    if (!node) throw new Error('export node missing');
-
-    // 按需加载，避免图片导出依赖进入首屏包
-    const { default: html2canvas } = await import('html2canvas');
-    await document.fonts.ready;
-    // 等待离屏节点完成布局、图片与图表渲染
-    await new Promise((resolve) =>
-      window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)),
-    );
-    await new Promise((resolve) => window.setTimeout(resolve, 400));
-
-    const canvas = await html2canvas(node, {
-      backgroundColor: '#ffffff',
-      scale: 2,
-      useCORS: true,
-      logging: false,
-    });
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('toBlob failed');
-
-    shareImageBlobRef.current = blob;
-    return blob;
-  }
-
-  /** 复制分享图片：转换成功后写入剪贴板，不支持图片剪贴板时降级为下载 */
-  async function handleCopyShareImage() {
-    if (generating) return;
-    setGenerating(true);
-    try {
-      const blob = await generateShareImageBlob();
-      try {
-        if (typeof ClipboardItem === 'undefined' || !navigator.clipboard?.write) {
-          throw new Error('clipboard unsupported');
-        }
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        toast.success('图片已复制');
-      } catch {
-        downloadShareImage(blob);
-        toast.success('图片已保存');
-      }
-    } catch {
-      toast.error('图片导出失败，请稍后重试');
-    } finally {
-      setGenerating(false);
-    }
-  }
-
-  /** 下载分享图片：转换成功后直接保存 PNG */
-  async function handleDownloadShareImage() {
-    if (generating) return;
-    setGenerating(true);
-    try {
-      const blob = await generateShareImageBlob();
-      downloadShareImage(blob);
-      toast.success('图片已保存');
-    } catch {
-      toast.error('图片导出失败，请稍后重试');
-    } finally {
-      setGenerating(false);
-    }
-  }
-
   return {
     selectMode,
     selectedMessageIds,
     messageGroupMap,
-    /** 分享用：可分享消息及其分组（失败回答已剔除） */
     shareableMessages,
     shareGroupMap,
     allShareSelected,
@@ -348,15 +239,4 @@ export function useMessageSelection({
     previewingShare,
     setPreviewingShare,
   };
-}
-
-function downloadShareImage(blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `掌柜-分享-${Date.now()}.png`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
