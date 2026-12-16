@@ -17,6 +17,8 @@ import java.util.List;
 /**
  * 经营分析看板聚合：所有日期区间在 Java 侧计算后作为参数传入，
  * 避免 MySQL/H2 日期函数方言差异，保证测试与生产行为一致。
+ * 租户：merchantId 由调用方从 MerchantContext 显式传入（PRODUCT_PLAN 1.1），
+ * null = 平台管理员不过滤。
  */
 @Service
 public class AnalyticsService {
@@ -43,11 +45,11 @@ public class AnalyticsService {
         return new Range(prevEnd.minusDays(current.days() - 1), prevEnd);
     }
 
-    public SalesSummary getSummary(int days) {
+    public SalesSummary getSummary(int days, Long merchantId) {
         Range current = currentRange(days);
         Range previous = previousRange(current);
-        SalesAggregate cur = nonNull(mapper.summary(current.start(), current.end()));
-        SalesAggregate prev = nonNull(mapper.summary(previous.start(), previous.end()));
+        SalesAggregate cur = nonNull(mapper.summary(merchantId, current.start(), current.end()));
+        SalesAggregate prev = nonNull(mapper.summary(merchantId, previous.start(), previous.end()));
 
         BigDecimal avgOrderValue = cur.orderCount() != null && cur.orderCount() > 0
                 ? cur.salesAmount().divide(BigDecimal.valueOf(cur.orderCount()), 2, RoundingMode.HALF_UP)
@@ -68,24 +70,24 @@ public class AnalyticsService {
                 growth(BigDecimal.valueOf(cur.orderCount()), BigDecimal.valueOf(prev.orderCount())));
     }
 
-    public List<TrendPoint> getTrend(int days) {
+    public List<TrendPoint> getTrend(int days, Long merchantId) {
         Range range = currentRange(days);
-        return mapper.trend(range.start(), range.end());
+        return mapper.trend(merchantId, range.start(), range.end());
     }
 
-    public List<StoreRankingItem> getStores(int days, int limit) {
+    public List<StoreRankingItem> getStores(int days, int limit, Long merchantId) {
         Range range = currentRange(days);
-        return mapper.stores(range.start(), range.end(), limit);
+        return mapper.stores(merchantId, range.start(), range.end(), limit);
     }
 
-    public List<ProductRankingItem> getProducts(int days, int limit) {
+    public List<ProductRankingItem> getProducts(int days, int limit, Long merchantId) {
         Range range = currentRange(days);
-        return mapper.products(range.start(), range.end(), limit);
+        return mapper.products(merchantId, range.start(), range.end(), limit);
     }
 
-    public List<RegionItem> getRegions(int days) {
+    public List<RegionItem> getRegions(int days, Long merchantId) {
         Range range = currentRange(days);
-        return mapper.regions(range.start(), range.end());
+        return mapper.regions(merchantId, range.start(), range.end());
     }
 
     private SalesAggregate nonNull(SalesAggregate aggregate) {
