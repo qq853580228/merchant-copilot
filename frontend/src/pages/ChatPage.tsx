@@ -425,6 +425,10 @@ export function ChatPage() {
         setDrawerOpen(false);
         navigate(ROUTE_PATH.analytics);
       }}
+      onDataImport={() => {
+        setDrawerOpen(false);
+        navigate(ROUTE_PATH.dataImport);
+      }}
       onLogout={confirmLogout}
     />
   );

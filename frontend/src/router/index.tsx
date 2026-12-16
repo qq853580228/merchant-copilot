@@ -3,6 +3,7 @@ import { Suspense, lazy } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { ROUTE_PATH } from '@/constants/route';
 import { ChatPage } from '@/pages/ChatPage';
+import { DataImportPage } from '@/pages/DataImportPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RegisterPage } from '@/pages/RegisterPage';
@@ -55,6 +56,14 @@ export const router = createBrowserRouter([
         <Suspense fallback={pageLoadingFallback}>
           <AnalyticsPage />
         </Suspense>
+      </RequireAuth>
+    ),
+  },
+  {
+    path: ROUTE_PATH.dataImport,
+    element: (
+      <RequireAuth>
+        <DataImportPage />
       </RequireAuth>
     ),
   },

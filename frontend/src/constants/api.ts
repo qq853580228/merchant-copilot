@@ -40,6 +40,10 @@ export const API_PATH = {
   analyticsProducts: (days: number, limit: number) =>
     `/api/analytics/products?days=${days}&limit=${limit}`,
   analyticsRegions: (days: number) => `/api/analytics/regions?days=${days}`,
+
+  importTemplate: '/api/merchant/import/template',
+  importFile: '/api/merchant/import',
+  imports: '/api/merchant/imports',
 } as const;
 
 /** 竞态取消用的请求 key：同 key 的新请求会取消未完成的旧请求 */

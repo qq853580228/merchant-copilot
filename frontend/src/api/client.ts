@@ -176,3 +176,55 @@ export function submitReport(input: {
 
 // 保留类型导出，避免外部 import 断裂
 export type { ApiResponse };
+
+/* ----------------------------- Excel 数据导入 ----------------------------- */
+
+/** 导入结果：合法行入库数 + 错误行（row 为 Excel 表头行=1 的行号） */
+export interface ImportResult {
+  inserted: number;
+  errors: Array<{ row: number; reason: string }>;
+}
+
+export interface ImportBatch {
+  id: number;
+  filename: string;
+  inserted: number;
+  errorCount: number;
+  createdAt: string;
+}
+
+export interface ImportBatchPage {
+  items: ImportBatch[];
+  page: number;
+  size: number;
+  total: number;
+  hasMore: boolean;
+}
+
+/** 下载 .xlsx 导入模板（二进制流，拦截器自动带上登录态） */
+export function downloadImportTemplate(signal?: AbortSignal): Promise<Blob> {
+  return http
+    .get<Blob>(API_PATH.importTemplate, { responseType: 'blob', signal })
+    .then((response) => response.data);
+}
+
+/** 上传 .xlsx 导入：合法行入库、错误行跳过，返回 {inserted, errors} */
+export function uploadImportFile(file: File): Promise<ImportResult> {
+  const form = new FormData();
+  form.append('file', file);
+  return http
+    .post<ImportResult>(API_PATH.importFile, form, {
+      headers: { 'Content-Type': undefined },
+    })
+    .then(unwrap);
+}
+
+/** 导入历史（分页，page 从 0 起） */
+export function listImportBatches(
+  query: { page: number; size: number },
+  signal?: AbortSignal,
+): Promise<ImportBatchPage> {
+  return http
+    .get<ImportBatchPage>(API_PATH.imports, { params: query, signal })
+    .then(unwrap);
+}

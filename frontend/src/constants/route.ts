@@ -8,6 +8,7 @@ export const ROUTE_PATH = {
   chatDetail: '/chat/:conversationId',
   conversation: (id: string) => `/chat/${encodeURIComponent(id)}`,
   analytics: '/analytics',
+  dataImport: '/import',
   settings: '/settings',
   shareDetail: '/share/:token',
   share: (token: string) => `/share/${encodeURIComponent(token)}`,

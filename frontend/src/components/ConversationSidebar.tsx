@@ -5,6 +5,7 @@ import {
   LoadingOutlined,
   LogoutOutlined,
   MessageOutlined,
+  UploadOutlined,
   EllipsisOutlined,
   PlusOutlined,
   PushpinFilled,
@@ -47,6 +48,8 @@ interface ConversationSidebarProps {
   onCreate: () => void;
   /** 打开经营分析看板 */
   onAnalytics: () => void;
+  /** 打开数据导入页 */
+  onDataImport: () => void;
   /** 退出登录（由页面负责二次确认与本地清理） */
   onLogout: () => void;
   onSelect: (id: string) => void;
@@ -73,6 +76,7 @@ export function ConversationSidebar({
   user,
   onCreate,
   onAnalytics,
+  onDataImport,
   onLogout,
   onSelect,
   onDelete,
@@ -203,6 +207,15 @@ export function ConversationSidebar({
           onClick={onAnalytics}
         >
           经营分析
+        </Button>
+        <Button
+          type="text"
+          block
+          className="sidebar-nav-item"
+          icon={<UploadOutlined />}
+          onClick={onDataImport}
+        >
+          数据导入
         </Button>
       </nav>
 
