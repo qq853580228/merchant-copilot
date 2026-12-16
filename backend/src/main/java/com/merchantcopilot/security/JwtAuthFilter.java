@@ -50,7 +50,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             if (claims != null && tokenProvider.isAccessToken(claims)) {
                 Long userId = tokenProvider.getUserId(claims);
                 String username = tokenProvider.getUsername(claims);
-                UserPrincipal principal = new UserPrincipal(userId, username, loadAuthorities(userId));
+                Long merchantId = tokenProvider.getMerchantId(claims);
+                UserPrincipal principal = new UserPrincipal(userId, username, merchantId, loadAuthorities(userId));
                 UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

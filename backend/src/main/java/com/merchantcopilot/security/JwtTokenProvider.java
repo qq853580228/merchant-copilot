@@ -19,6 +19,7 @@ public class JwtTokenProvider {
 
     private static final String CLAIM_USERNAME = "username";
     private static final String CLAIM_TYPE = "type";
+    private static final String CLAIM_MERCHANT_ID = "merchantId";
     private static final String TYPE_ACCESS = "access";
     private static final String TYPE_REFRESH = "refresh";
     /** HS256 要求密钥至少 256 bit（32 字节） */
@@ -37,25 +38,28 @@ public class JwtTokenProvider {
         this.key = Keys.hmacShaKeyFor(secretBytes);
     }
 
-    public String generateAccessToken(Long userId, String username) {
-        return build(userId, username, TYPE_ACCESS, jwt.getAccessTokenTtl().toSeconds());
+    public String generateAccessToken(Long userId, String username, Long merchantId) {
+        return build(userId, username, TYPE_ACCESS, jwt.getAccessTokenTtl().toSeconds(), merchantId);
     }
 
     public String generateRefreshToken(Long userId) {
-        return build(userId, null, TYPE_REFRESH, jwt.getRefreshTokenTtl().toSeconds());
+        return build(userId, null, TYPE_REFRESH, jwt.getRefreshTokenTtl().toSeconds(), null);
     }
 
-    private String build(Long userId, String username, String type, long ttlSeconds) {
+    private String build(Long userId, String username, String type, long ttlSeconds, Long merchantId) {
         Instant now = Instant.now();
-        return Jwts.builder()
+        var builder = Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .subject(String.valueOf(userId))
                 .claim(CLAIM_USERNAME, username)
                 .claim(CLAIM_TYPE, type)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(ttlSeconds)))
-                .signWith(key)
-                .compact();
+                .expiration(Date.from(now.plusSeconds(ttlSeconds)));
+        // 平台管理员 merchantId=null：不写 claim（与部署前的旧 token 同形，均按管理员分支处理）
+        if (merchantId != null) {
+            builder.claim(CLAIM_MERCHANT_ID, merchantId);
+        }
+        return builder.signWith(key).compact();
     }
 
     /** 解析并校验签名与有效期；失败返回 null */
@@ -85,5 +89,17 @@ public class JwtTokenProvider {
 
     public String getUsername(Claims claims) {
         return claims.get(CLAIM_USERNAME, String.class);
+    }
+
+    /** 商户ID；缺失（平台管理员或旧 token）返回 null */
+    public Long getMerchantId(Claims claims) {
+        Object value = claims.get(CLAIM_MERCHANT_ID);
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        return Long.valueOf(value.toString());
     }
 }

@@ -7,8 +7,10 @@ import com.merchantcopilot.dto.RefreshRequest;
 import com.merchantcopilot.dto.RegisterRequest;
 import com.merchantcopilot.dto.UserInfo;
 import com.merchantcopilot.exception.AuthException;
+import com.merchantcopilot.model.SysMerchant;
 import com.merchantcopilot.model.SysRefreshToken;
 import com.merchantcopilot.model.SysUser;
+import com.merchantcopilot.persistence.SysMerchantMapper;
 import com.merchantcopilot.persistence.SysPermissionMapper;
 import com.merchantcopilot.persistence.SysRefreshTokenMapper;
 import com.merchantcopilot.persistence.SysRoleMapper;
@@ -30,6 +32,7 @@ public class AuthService {
     private static final String DEFAULT_ROLE_CODE = "operator";
 
     private final SysUserMapper userMapper;
+    private final SysMerchantMapper merchantMapper;
     private final SysRoleMapper roleMapper;
     private final SysPermissionMapper permissionMapper;
     private final SysRefreshTokenMapper refreshTokenMapper;
@@ -41,6 +44,7 @@ public class AuthService {
     private final AuthProperties authProperties;
 
     public AuthService(SysUserMapper userMapper,
+                       SysMerchantMapper merchantMapper,
                        SysRoleMapper roleMapper,
                        SysPermissionMapper permissionMapper,
                        SysRefreshTokenMapper refreshTokenMapper,
@@ -51,6 +55,7 @@ public class AuthService {
                        CurrentUserService currentUserService,
                        AuthProperties authProperties) {
         this.userMapper = userMapper;
+        this.merchantMapper = merchantMapper;
         this.roleMapper = roleMapper;
         this.permissionMapper = permissionMapper;
         this.refreshTokenMapper = refreshTokenMapper;
@@ -83,7 +88,16 @@ public class AuthService {
             throw AuthException.badRequest("USERNAME_TAKEN", "用户名已存在");
         }
         Instant now = Instant.now();
+
+        // 注册即建商户：同一事务内创建 sys_merchant 并绑定到新用户（PRODUCT_PLAN 1.1）
+        SysMerchant merchant = new SysMerchant();
+        merchant.setName(resolveMerchantName(request));
+        merchant.setStatus(1);
+        merchant.setCreatedAt(now);
+        merchantMapper.insert(merchant);
+
         SysUser user = new SysUser();
+        user.setMerchantId(merchant.getId());
         user.setUsername(request.username());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setNickname(StringUtils.hasText(request.nickname()) ? request.nickname().trim() : request.username());
@@ -98,6 +112,17 @@ public class AuthService {
             userRoleMapper.insert(user.getId(), defaultRoleId);
         }
         return issueTokenPair(user);
+    }
+
+    /** 商户名：merchantName 优先，兜底昵称，再兜底用户名（前端注册页暂未采集商户名） */
+    private String resolveMerchantName(RegisterRequest request) {
+        if (StringUtils.hasText(request.merchantName())) {
+            return request.merchantName().trim();
+        }
+        if (StringUtils.hasText(request.nickname())) {
+            return request.nickname().trim();
+        }
+        return request.username();
     }
 
     @Transactional
@@ -145,7 +170,7 @@ public class AuthService {
     }
 
     private LoginResponse issueTokenPair(SysUser user) {
-        String accessToken = tokenProvider.generateAccessToken(user.getId(), user.getUsername());
+        String accessToken = tokenProvider.generateAccessToken(user.getId(), user.getUsername(), user.getMerchantId());
         String refreshToken = tokenProvider.generateRefreshToken(user.getId());
 
         SysRefreshToken token = new SysRefreshToken();
