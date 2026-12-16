@@ -30,6 +30,9 @@ Thumbs.db
 *.log
 logs/
 
+# ---- Runtime data (uploads, local cache) ----
+data/
+
 # ---- Trae (keep spec artifacts, ignore local session state) ----
 .trae/*
 !.trae/specs/
