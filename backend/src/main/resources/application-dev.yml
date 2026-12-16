@@ -1,9 +1,24 @@
 # 开发环境配置（默认激活）
 spring:
   datasource:
-    # 本地 MySQL 默认 root/root；可被环境变量 DB_USERNAME / DB_PASSWORD 覆盖
+    # 本地 MySQL：localhost:3306/merchant_copilot（rag_document / rag_chunk / sse_stream_task 同库）
+    # 可被环境变量 DB_URL / DB_USERNAME / DB_PASSWORD 覆盖
+    url: "${DB_URL:jdbc:mysql://localhost:${MYSQL_PORT:3306}/${MYSQL_DATABASE:merchant_copilot}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}"
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:root}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  ai:
+    model:
+      # 本地 Ollama：走 OpenAI 兼容接口，对应实现 OpenAiChatModelClient
+      chat: openai
+      # chat: ${AI_PROVIDER:none}
+    openai:
+      # Ollama 不校验密钥，占位字符串即可，但不能为空
+      api-key: ollama
+      # 必须包含 /v1 版本段，Ollama 兼容端点为 http://localhost:11434/v1
+      base-url: http://localhost:11434/v1
+      chat:
+        model: qwen2.5:7b-instruct
 
 app:
   auth:
@@ -14,5 +29,18 @@ app:
       enabled: true
       admin-username: admin
       admin-password: "666666"
+  ai:
+    # RAG：向量存 Qdrant，原文/元数据存主库 rag_document / rag_chunk 表（sql/init_rag_sse.sql 已建），
+    # 与主链路共用 spring.datasource，无独立 RAG 数据源
+    rag:
+      enabled: true
+      qdrant-url: http://localhost:6333
+      ollama-url: http://localhost:11434
+      embedding-model: nomic-embed-text
+      embedding-dimension: 768
+      collection-name: merchant_rag
+      chunk-size: 500
+      chunk-overlap: 50
+      top-k: 3
   cors:
     allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"

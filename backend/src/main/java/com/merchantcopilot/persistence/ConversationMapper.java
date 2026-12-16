@@ -28,6 +28,9 @@ public interface ConversationMapper {
             + "WHERE id = #{id} AND owner_id = #{ownerId}")
     Conversation findByIdAndOwner(@Param("id") String id, @Param("ownerId") String ownerId);
 
+    @Select("SELECT " + COLUMNS + " FROM ai_conversation WHERE id = #{id}")
+    Conversation findById(String id);
+
     @Select("SELECT " + COLUMNS + " FROM ai_conversation WHERE share_token = #{token}")
     Conversation findByShareToken(String token);
 

@@ -15,6 +15,8 @@ public class Message {
     private Long ttftMs;
     /** 思考耗时（毫秒），仅开启深度思考且有推理内容时有值 */
     private Long reasoningMs;
+    /** 思考过程全文，仅开启深度思考且有推理内容时有值；刷新/分享后仍可回看 */
+    private String reasoning;
     /** 附件元数据 JSON，仅用户消息使用 */
     private String attachments;
     /** 是否已被用户删除（软删除，仅用于在对话中展示删除痕迹） */
@@ -114,6 +116,14 @@ public class Message {
 
     public void setReasoningMs(Long reasoningMs) {
         this.reasoningMs = reasoningMs;
+    }
+
+    public String getReasoning() {
+        return reasoning;
+    }
+
+    public void setReasoning(String reasoning) {
+        this.reasoning = reasoning;
     }
 
     public String getAttachments() {

@@ -5,23 +5,19 @@ import axios, {
   type GenericAbortSignal,
   type InternalAxiosRequestConfig,
 } from 'axios';
-import { toast } from '@/utils/toast';import { useAuthStore } from '@/store/auth';
+import { toast } from '@/utils/toast';
+import { useAuthStore } from '@/store/auth';
 import { API_BASE_URL, API_PATH, REQUEST } from '@/constants/api';
-import {
-  BUSINESS_CODE,
-  HTTP_STATUS,
-  IDEMPOTENT_METHODS,
-  RETRYABLE_STATUS,
-} from '@/constants/http';
+import { BUSINESS_CODE, HTTP_STATUS } from '@/constants/http';
 import { ROUTE_PATH } from '@/constants/route';
 import type { ApiResponse } from '@/types/api';
 
 type Config = InternalAxiosRequestConfig & {
   requestKey?: string;
-  retry?: number;
-  retryCount?: number;
   /** 标记该请求已因 401 重放过一次，防止刷新无效时死循环 */
   _retry?: boolean;
+  /** 静默请求：失败不弹错误提示（供后台轮询等可恢复场景使用） */
+  silent?: boolean;
 };
 
 /** 同 requestKey 未完成的请求控制器：新请求进来会先 abort 旧请求，解决竞态 */
@@ -78,25 +74,20 @@ class Semaphore {
 
 const semaphore = new Semaphore(REQUEST.MAX_CONCURRENCY);
 
-function isIdempotent(config: Config): boolean {
-  return IDEMPOTENT_METHODS.has((config.method || 'get').toLowerCase());
-}
-
-function shouldRetry(error: AxiosError, config: Config): boolean {
-  const max = config.retry ?? (isIdempotent(config) ? REQUEST.MAX_RETRY : 0);
-  if ((config.retryCount ?? 0) >= max) return false;
-  // 网络错误 / 超时 → 可重试
-  if (!error.response || error.code === 'ECONNABORTED') return max > 0;
-  return RETRYABLE_STATUS.has(error.response.status);
-}
-
-function backoffDelay(retryCount: number): number {
-  const exponential = Math.min(
-    REQUEST.RETRY_BASE_DELAY * 2 ** (retryCount - 1),
-    REQUEST.RETRY_MAX_DELAY,
+/**
+ * 判断是否为可重试的瞬时错误：仅网络断开/超时与网关错误(502/503/504)。
+ * 500 多为确定性服务端错误，429 为服务端主动限流，均不自动重试，避免加重后端负担。
+ * 供 React Query 统一控制查询重试，axios 层不再自动重试。
+ */
+export function isRetryableError(error: unknown): boolean {
+  const axiosError = error as AxiosError | undefined;
+  if (!axiosError || !axiosError.response) return true; // 网络错误 / 超时
+  const status = axiosError.response.status;
+  return (
+    status === HTTP_STATUS.BAD_GATEWAY
+    || status === HTTP_STATUS.SERVICE_UNAVAILABLE
+    || status === HTTP_STATUS.GATEWAY_TIMEOUT
   );
-  // Equal Jitter：一半固定、一半随机，既保证最小等待，又避免多个客户端同一时刻集中重试
-  return Math.round(exponential * 0.5 + Math.random() * exponential * 0.5);
 }
 
 function extractErrorMessage(error: AxiosError): string {
@@ -245,15 +236,11 @@ http.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // 失败重试：指数退避
-    if (shouldRetry(error, config)) {
-      const retryCount = (config.retryCount ?? 0) + 1;
-      config.retryCount = retryCount;
-      await new Promise((resolve) => setTimeout(resolve, backoffDelay(retryCount)));
-      return http.request(config);
+    // 失败不自动重试：由 React Query 按策略统一退避重试，避免 axios 与查询层叠加放大请求
+    // silent 请求（后台轮询）失败不打扰用户，由调用方自行降级处理
+    if (!config.silent) {
+      toast.error(extractErrorMessage(error));
     }
-
-    toast.error(extractErrorMessage(error));
     return Promise.reject(error);
   },
 );

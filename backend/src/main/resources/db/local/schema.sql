@@ -21,12 +21,37 @@ CREATE TABLE ai_message (
     duration_ms BIGINT,
     ttft_ms BIGINT,
     reasoning_ms BIGINT,
+    reasoning TEXT,
     attachments TEXT,
     deleted TINYINT NOT NULL DEFAULT 0,
     CONSTRAINT fk_message_conversation FOREIGN KEY (conversation_id)
         REFERENCES ai_conversation (id) ON DELETE CASCADE
 );
 CREATE INDEX idx_message_conversation_created ON ai_message (conversation_id, created_at);
+
+-- 消息反馈与举报（与 init.sql / V8 迁移对齐，去掉 MySQL 专属语法）
+CREATE TABLE ai_message_feedback (
+    id         BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    message_id VARCHAR(36) NOT NULL,
+    user_id    BIGINT      NOT NULL,
+    rating     TINYINT     NOT NULL,
+    comment    VARCHAR(500),
+    created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX uk_message_user ON ai_message_feedback (message_id, user_id);
+CREATE INDEX idx_feedback_user ON ai_message_feedback (user_id);
+
+CREATE TABLE ai_report (
+    id          BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    target_type VARCHAR(16) NOT NULL,
+    target_id   VARCHAR(36) NOT NULL,
+    category    VARCHAR(64) NOT NULL,
+    detail      VARCHAR(500),
+    user_id     BIGINT,
+    created_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_report_target ON ai_report (target_type, target_id);
+CREATE INDEX idx_report_user ON ai_report (user_id);
 
 -- 鉴权相关表（H2 测试用，保持与 init.sql 对齐，去掉 MySQL 专属语法）
 CREATE TABLE sys_user (
@@ -146,3 +171,15 @@ INSERT INTO biz_sales_daily (store_id, product_id, sales_date, sales_quantity, s
  (1, 1, CURRENT_DATE, 10, 200, 80, 8),
  (1, 2, CURRENT_DATE, 20, 120, 40, 15),
  (2, 1, CURRENT_DATE, 5, 100, 40, 4);
+
+-- SSE 断流续传任务（与 backend/sql/init_rag_sse.sql 对齐，去掉 MySQL 专属语法）
+CREATE TABLE sse_stream_task (
+    id              BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    conversation_id VARCHAR(36) NOT NULL,
+    status          VARCHAR(20) NOT NULL,
+    buffer          TEXT NOT NULL,
+    create_time     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    deleted         TINYINT NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_sse_conversation ON sse_stream_task (conversation_id);

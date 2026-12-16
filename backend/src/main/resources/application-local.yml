@@ -15,7 +15,15 @@ spring:
       schema-locations: classpath:db/local/schema.sql
   ai:
     model:
-      chat: none
+      # 本地 Ollama：走 OpenAI 兼容接口，对应实现 OpenAiChatModelClient
+      chat: openai
+    openai:
+      # Ollama 不校验密钥，占位字符串即可，但不能为空
+      api-key: ollama
+      # 必须包含 /v1 版本段，Ollama 兼容端点为 http://localhost:11434/v1
+      base-url: http://localhost:11434/v1
+      chat:
+        model: qwen2.5:7b-instruct
 
 app:
   auth:
@@ -35,6 +43,26 @@ app:
       enabled: false
   cors:
     allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"
+  ai:
+    # RAG 已开启：embedding 走本地 Ollama（nomic-embed-text），向量存储需 Qdrant（localhost:6333）。
+    # Qdrant 未启动时聊天主链路不受影响（检索失败仅告警），仅文档入库/检索接口会报错。
+    # SSE 续传已开启：sse_stream_task 表在 db/local/schema.sql 中随 H2 初始化。
+    rag:
+      enabled: true
+      qdrant-url: http://localhost:6333
+      ollama-url: http://localhost:11434
+      embedding-model: nomic-embed-text
+      embedding-dimension: 768
+      collection-name: merchant_rag
+      chunk-size: 500
+      chunk-overlap: 50
+      top-k: 3
+    sse:
+      enabled: true
+      buffer-size: 100
+      task-ttl-minutes: 30
+    aitone:
+      enabled: false
 
 # local 模式没有 Redis，关闭其健康检查，避免 /actuator/health 返回 DOWN
 management:

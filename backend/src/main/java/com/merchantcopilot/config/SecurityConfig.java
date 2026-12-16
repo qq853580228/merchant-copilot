@@ -89,6 +89,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/uploads/**").permitAll()
                         // 会话分享是公开只读页面，链接本身即凭证
                         .requestMatchers(HttpMethod.GET, "/api/share/**").permitAll()
+                        // 分享页允许匿名举报（ai_report.user_id 可空），已登录时仍会带上身份
+                        .requestMatchers(HttpMethod.POST, "/api/report").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

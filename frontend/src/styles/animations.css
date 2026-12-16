@@ -22,14 +22,16 @@
   }
 }
 
+/* 只动 opacity + transform（合成器友好）：box-shadow 动画会强制每帧主线程
+   样式重算与重绘，流式输出期间与渲染争抢帧预算（呼吸点光晕改为轻微缩放） */
 @keyframes pulse {
   0%,
   100% {
     opacity: 0.45;
-    box-shadow: 0 0 0 0 rgba(86, 117, 226, 0.25);
+    transform: scale(0.85);
   }
   50% {
     opacity: 1;
-    box-shadow: 0 0 0 4px rgba(86, 117, 226, 0.08);
+    transform: scale(1.2);
   }
 }

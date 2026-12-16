@@ -132,6 +132,13 @@ public class FileStorageService {
         });
     }
 
+    /** 文档转 PDF 预览的缓存路径（与原文件同目录，形如 {uuid}.preview.pdf）；非文档返回空 */
+    public Optional<Path> previewCacheFile(String id) {
+        return readMeta(id)
+                .filter(meta -> MessageAttachment.KIND_DOCUMENT.equals(kindOf(meta)))
+                .map(meta -> root.resolve(id + ".preview.pdf"));
+    }
+
     /** 文档提取出的纯文本，图片返回空 */
     public Optional<String> loadText(String id) {
         return readMeta(id).flatMap(meta -> {

@@ -1,6 +1,7 @@
 package com.merchantcopilot.controller;
 
 import com.merchantcopilot.dto.MessageAttachment;
+import com.merchantcopilot.service.DocumentPreviewService;
 import com.merchantcopilot.service.FileStorageService;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.CacheControl;
@@ -24,9 +25,12 @@ import java.time.Duration;
 public class FileUploadController {
 
     private final FileStorageService fileStorageService;
+    private final DocumentPreviewService documentPreviewService;
 
-    public FileUploadController(FileStorageService fileStorageService) {
+    public FileUploadController(FileStorageService fileStorageService,
+            DocumentPreviewService documentPreviewService) {
         this.fileStorageService = fileStorageService;
+        this.documentPreviewService = documentPreviewService;
     }
 
     /** 通用附件上传：图片、PDF、Word、Excel、CSV */
@@ -57,5 +61,43 @@ public class FileUploadController {
                     .toString());
         }
         return builder.body(new ByteArrayResource(file.data()));
+    }
+
+    /**
+     * 文档预览：返回服务端提取的纯文本（与模型读取的内容一致），
+     * 供前端在对话侧边 aside 内联预览，替代直接下载。图片与无文本内容返回 404。
+     */
+    @GetMapping("/{id}/text")
+    public ResponseEntity<String> previewText(@PathVariable String id) {
+        String text = fileStorageService.loadText(id).orElse(null);
+        if (text == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("text/plain;charset=UTF-8"))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePublic())
+                .body(text);
+    }
+
+    /**
+     * 文档预览：office 文档经 LibreOffice 转成 PDF 返回（按附件缓存），
+     * 前端用 react-pdf 统一渲染 Word/Excel。未安装 LibreOffice 返回 503，前端降级处理。
+     */
+    @GetMapping("/{id}/preview")
+    public ResponseEntity<byte[]> previewPdf(@PathVariable String id) {
+        DocumentPreviewService.Preview result = documentPreviewService.preview(id);
+        return switch (result.status()) {
+            case OK -> ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePublic())
+                    .body(result.pdf());
+            case UNAVAILABLE -> ResponseEntity.status(503)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body("文档转换服务不可用".getBytes(StandardCharsets.UTF_8));
+            case FAILED -> ResponseEntity.status(500)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body("文档转换失败".getBytes(StandardCharsets.UTF_8));
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+        };
     }
 }

@@ -88,7 +88,8 @@ class ChatServiceTest {
 
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
                 argThat(content -> content.contains("经营摘要（演示）")), eq(MessageStatus.DONE),
-                eq("demo-merchant-copilot"), anyLong(), isNotNull(), isNotNull(), eq("1"));
+                eq("demo-merchant-copilot"), anyLong(), isNotNull(), isNotNull(),
+                argThat(reasoning -> reasoning != null && !reasoning.isBlank()), eq("1"));
         verify(rateLimiter).check("1");
     }
 
@@ -119,7 +120,7 @@ class ChatServiceTest {
         assertThat(error.messageId()).isEqualTo(MESSAGE_ID);
         assertThat(error.retryable()).isTrue();
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID), eq("已生成部分"),
-                eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull(), any(), eq("1"));
+                eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull(), any(), any(), eq("1"));
     }
 
     @Test
@@ -149,7 +150,7 @@ class ChatServiceTest {
 
         // 页面刷新/关闭导致的连接中断不应终止生成，后台继续跑完并落库完整内容
         verify(conversationService, timeout(5000)).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
-                eq("部分内容"), eq(MessageStatus.DONE), eq("slow-model"), anyLong(), isNotNull(), any(), eq("1"));
+                eq("部分内容"), eq(MessageStatus.DONE), eq("slow-model"), anyLong(), isNotNull(), any(), any(), eq("1"));
     }
 
     @Test
@@ -177,7 +178,7 @@ class ChatServiceTest {
                 .verify(Duration.ofSeconds(5));
 
         verify(conversationService, timeout(2000)).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
-                eq("部分内容"), eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull(), any(), eq("1"));
+                eq("部分内容"), eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull(), any(), any(), eq("1"));
     }
 
     @Test

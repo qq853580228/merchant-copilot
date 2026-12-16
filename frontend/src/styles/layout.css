@@ -1,14 +1,17 @@
 .app-shell {
+  display: flex;
+  flex-direction: column;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
   background: var(--canvas);
 }
 
+/* 顶栏仅移动端显示（桌面为左侧边栏布局，品牌区在侧边栏顶部） */
 .app-topbar {
   position: relative;
   z-index: 10;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
   height: 64px;
@@ -29,16 +32,17 @@
   gap: 11px;
 }
 
+/* 品牌 Logo（BrandLogo 组件）：尺寸由组件内联设置，样式集中在此 */
 .app-brand-logo {
   display: grid;
-  width: 36px;
-  height: 36px;
+  flex: none;
   place-items: center;
   color: #fff;
-  font-size: var(--text-xl);
-  background: linear-gradient(145deg, #4977ff, #6246d9);
-  border-radius: 11px;
-  box-shadow: 0 5px 14px rgba(49, 94, 251, 0.22);
+  background: linear-gradient(145deg, #4f7dff 0%, #6246d9 100%);
+  border-radius: 28%;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 16px rgba(49, 94, 251, 0.26);
 }
 
 .app-brand-copy > div {
@@ -107,14 +111,36 @@
   font-weight: 500;
 }
 
+/* 顶栏账号入口：头像 + 昵称，点击展开账号菜单（含退出登录） */
+.app-user-trigger {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 2px 4px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.app-user-trigger:hover {
+  background: #f2f5fb;
+}
+
+.app-user-trigger .app-merchant-label {
+  margin-left: 0;
+}
+
 .app-mobile-menu-button {
   display: none;
 }
 
 .app-workspace {
+  position: relative; /* 附件预览面板（移动端全屏覆盖）的定位锚点 */
   display: flex;
-  height: calc(100vh - 64px);
-  height: calc(100dvh - 64px);
+  flex: 1; /* 占满顶栏以下的剩余高度（桌面无顶栏时即整个视口） */
   min-height: 0;
 }
 
@@ -152,4 +178,11 @@
     opacity 0.16s ease,
     border-color 0.26s ease,
     visibility 0s linear 0.26s;
+}
+
+/* 程序触发的切换（附件预览自动折叠/恢复）：跳过过渡，
+   避免过渡期间工作区宽度逐帧变化导致 chat-panel 每帧重排。
+   必须放在 .is-collapsed 之后，保证同优先级下覆盖其 transition */
+.app-desktop-sidebar.sidebar-no-transition {
+  transition: none;
 }

@@ -23,8 +23,13 @@
   gap: 8px;
   align-items: center;
   min-width: 0;
+  padding: 0;
   color: inherit;
+  font: inherit;
   text-decoration: none;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
 }
 
 .composer-attachment-doc-link:hover {
@@ -46,7 +51,7 @@
 .attachment-file-name {
   overflow: hidden;
   color: #43506a;
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -56,19 +61,20 @@
   display: inline-flex;
   gap: 8px;
   align-items: center;
+  height: 40px;
   max-width: 240px;
-  padding: 8px 10px;
-  color: #fff;
+  min-width: 0;
+  /* padding: 8px 10px; */
+  /* color: #fff; */
+  font: inherit;
   text-decoration: none;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 8px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  background: #0000000A;
+  border-radius: 12px;
 }
 
-.user-attachment-doc:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.22);
-}
 
 .user-attachment-doc-icon {
   display: grid;
@@ -82,8 +88,311 @@
 }
 
 .user-attachment-doc-name {
+  padding-right: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
+  color: #000;
   font-size: var(--text-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ── 附件预览侧栏：与 chat-panel 同级，挂载即平分宽度，从右向左滑入 ── */
+
+/*
+ * 宽度不做过渡：flex-basis 属于布局属性，动画它会让 chat-panel 在整个
+ * 入场/退场期间每帧重排（消息 Markdown 重新换行 + 虚拟列表重新测量），
+ * 表现为开关预览时页面卡顿。改为挂载即到位，仅用 transform 滑入，
+ * 动画全部由合成器完成，不触发重排。
+ */
+.attachment-preview {
+  display: flex;
+  flex: 1 1 0px;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: #fff;
+  border-left: 1px solid var(--line);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 0.3s ease,
+    visibility 0s linear 0.3s;
+}
+
+.attachment-preview.is-open {
+  transform: translateX(0);
+  visibility: visible;
+  transition:
+    transform 0.3s ease,
+    visibility 0s;
+}
+
+/* 面板内容随展开轻微左移淡入，强化从右向左的滑入感 */
+.attachment-preview-head,
+.attachment-preview-body {
+  opacity: 0;
+  transform: translateX(20px);
+  transition:
+    opacity 0.25s ease 0.05s,
+    transform 0.25s ease 0.05s;
+}
+
+.attachment-preview.is-open .attachment-preview-head,
+.attachment-preview.is-open .attachment-preview-body {
+  opacity: 1;
+  transform: none;
+}
+
+/* 浏览器全屏：铺满视口，保留头部操作栏 */
+.attachment-preview:fullscreen {
+  width: 100%;
+  height: 100%;
+  visibility: visible;
+  border-left: 0;
+}
+
+.attachment-preview-head {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  padding: 12px 14px;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+
+.attachment-preview-icon {
+  display: grid;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: #4c68c4;
+  font-size: 17px;
+  background: #eef2ff;
+  border-radius: 8px;
+}
+
+.attachment-preview-meta {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.attachment-preview-name {
+  overflow: hidden;
+  color: #182238;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment-preview-sub {
+  color: #8a94a7;
+  font-size: var(--text-2xs);
+}
+
+.attachment-preview-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+}
+
+/* 缩放/全屏/关闭等图标按钮 */
+.attachment-preview-action.ant-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  color: #5e687a;
+}
+
+.attachment-preview-action.ant-btn:hover {
+  color: #3150b9;
+  background: #f2f5fb;
+}
+
+.attachment-preview-action.ant-btn:disabled {
+  color: #c4cad6;
+}
+
+.attachment-preview-download {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  color: #5e687a;
+  border-radius: 8px;
+}
+
+.attachment-preview-download:hover {
+  color: #3150b9;
+  background: #f2f5fb;
+}
+
+.attachment-preview-close.ant-btn {
+  width: 30px;
+  height: 30px;
+  color: #5e687a;
+}
+
+.attachment-preview-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: #f7f8fa;
+}
+
+.attachment-preview-loading {
+  display: grid;
+  min-height: 220px;
+  place-items: center;
+}
+
+.attachment-preview-text {
+  margin: 0;
+  padding: 16px;
+  color: #3c4658;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: var(--text-xs);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* mammoth 转出的 Word HTML：挂在 react-pdf__Page 白纸卡片上，与 PDF 预览观感一致 */
+.attachment-preview-html {
+  max-width: 960px; /* 与 PDF 页宽上限一致，避免宽屏下行长过长 */
+  padding: 22px 28px 32px;
+  color: #3c4658;
+  font-size: var(--text-sm);
+  line-height: 1.8;
+}
+
+.attachment-preview-html h1,
+.attachment-preview-html h2,
+.attachment-preview-html h3,
+.attachment-preview-html h4,
+.attachment-preview-html h5,
+.attachment-preview-html h6 {
+  margin: 20px 0 10px;
+  color: #182238;
+  line-height: 1.4;
+}
+
+.attachment-preview-html h1 {
+  font-size: 1.5em;
+}
+
+.attachment-preview-html h2 {
+  font-size: 1.3em;
+}
+
+.attachment-preview-html h3 {
+  font-size: 1.15em;
+}
+
+.attachment-preview-html h4,
+.attachment-preview-html h5,
+.attachment-preview-html h6 {
+  font-size: 1em;
+}
+
+.attachment-preview-html p {
+  margin: 8px 0;
+}
+
+.attachment-preview-html ul,
+.attachment-preview-html ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+
+.attachment-preview-html img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 10px auto;
+}
+
+.attachment-preview-html a {
+  color: #3150b9;
+}
+
+.attachment-preview-html blockquote {
+  margin: 10px 0;
+  padding: 4px 14px;
+  color: #5e687a;
+  background: #f4f6fb;
+  border-left: 3px solid #cbd7fb;
+}
+
+.attachment-preview-html hr {
+  margin: 16px 0;
+  border: 0;
+  border-top: 1px solid #e3e8f5;
+}
+
+.attachment-preview-html pre {
+  margin: 10px 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  background: #f4f6fb;
+  border-radius: 8px;
+}
+
+.attachment-preview-html table {
+  width: 100%;
+  margin: 12px 0;
+  border-collapse: collapse;
+}
+
+.attachment-preview-html th,
+.attachment-preview-html td {
+  padding: 6px 10px;
+  border: 1px solid #e3e8f5;
+  word-break: break-word;
+}
+
+.attachment-preview-html th {
+  background: #f4f6fb;
+}
+
+/* react-pdf 渲染的 PDF 页面（第三方类名，不适用本项目命名规范） */
+/* stylelint-disable-next-line selector-class-pattern -- react-pdf 官方类名 */
+.attachment-preview .react-pdf__Document {
+  padding: 14px 0 28px;
+}
+
+/* stylelint-disable-next-line selector-class-pattern -- react-pdf 官方类名 */
+.attachment-preview .react-pdf__Page {
+  margin: 0 auto 14px;
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(16, 24, 40, 0.12);
+}
+
+/* 移动端：占满整个工作区宽度，覆盖在对话之上滑入 */
+@media (max-width: 800px) {
+  .attachment-preview {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    transform: translateX(100%);
+    border-left: 0;
+    transition:
+      transform 0.3s ease,
+      visibility 0s linear 0.3s;
+  }
+
+  .attachment-preview.is-open {
+    transform: translateX(0);
+    transition:
+      transform 0.3s ease,
+      visibility 0s;
+  }
 }

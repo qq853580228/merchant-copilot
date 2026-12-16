@@ -1,23 +1,85 @@
 package com.merchantcopilot.dto;
 
-public final class ChatEventPayloads {
+import com.merchantcopilot.rag.dto.RagSearchResult;
+import com.merchantcopilot.service.ConversationService;
 
-    private ChatEventPayloads() {
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+public class ChatEventPayloads {
+    /** 始流：返回 assistant 与 user 消息 ID + 模型，为前端预留引用位置 */
+    public record Meta(
+            String messageId,
+            String userMessageId,
+            String model,
+            List<Reference> references
+    ) {
+        public Meta(String messageId, String userMessageId, String model) {
+            this(messageId, userMessageId, model, List.of());
+        }
     }
 
-    public record Meta(String messageId, String userMessageId, String model) {
-    }
-
-    public record Delta(String content) {
-    }
-
+    /** 思考过程增量 */
     public record Reasoning(String content) {
     }
 
-    public record Done(String messageId, String status, long durationMs, Long ttftMs, Long reasoningMs,
-            Integer promptTokens, Integer completionTokens) {
+    /** 正文片段增量（去重处理后） */
+    public record Delta(String content) {
     }
 
+    /** 结果事件：包含最终状态、时长、token用量 */
+    public record Done(
+            String messageId,
+            String status,
+            long durationMs,
+            Long ttftMs,
+            Long reasoningMs,
+            Integer promptTokens,
+            Integer completionTokens
+    ) {
+    }
+
+    /** 错误事件：前端展示错误提示 */
     public record Error(String message, String messageId, boolean retryable) {
+    }
+
+    /** RAG 知识库检索结果（来源文档+原文片段） */
+    public record Reference(
+            Long documentId,
+            String sourcePath,
+            int chunkIndex,
+            String content,
+            double score
+    ) {
+        public Reference(String documentId, String sourcePath, int chunkIndex,
+                         String content, double score) {
+            this(Long.valueOf(documentId), sourcePath, chunkIndex, content, score);
+        }
+
+        public static Reference from(RagSearchResult result) {
+            return new Reference(
+                    result.documentId(),
+                    result.sourcePath(),
+                    result.chunkIndex(),
+                    result.content(),
+                    result.score()
+            );
+        }
+    }
+
+    public static Meta metaFrom(List<RagSearchResult> references, String assistantId, String userMessageId, String model) {
+        return new Meta(
+                assistantId,
+                userMessageId,
+                model,
+                references.stream()
+                        .map(Reference::from)
+                        .toList()
+        );
+    }
+
+    public static Meta metaFrom(String assistantId, String userMessageId, String model) {
+        return new Meta(assistantId, userMessageId, model);
     }
 }

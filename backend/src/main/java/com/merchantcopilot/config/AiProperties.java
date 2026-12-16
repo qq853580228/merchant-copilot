@@ -5,11 +5,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 可选模型清单：app.ai.models */
+/** 可选模型清单：app.ai.models；RAG/SSE/Tool/AITone 模块开关：app.ai.* */
 @ConfigurationProperties(prefix = "app.ai")
 public class AiProperties {
 
     private List<ModelOption> models = new ArrayList<>();
+    private Rag rag = new Rag();
+    private Sse sse = new Sse();
+    private Tool tool = new Tool();
+    private Aitone aitone = new Aitone();
 
     public List<ModelOption> getModels() {
         return models;
@@ -21,6 +25,38 @@ public class AiProperties {
 
     public boolean contains(String modelId) {
         return modelId != null && models.stream().anyMatch(option -> modelId.equals(option.getId()));
+    }
+
+    public Rag getRag() {
+        return rag;
+    }
+
+    public void setRag(Rag rag) {
+        this.rag = rag;
+    }
+
+    public Sse getSse() {
+        return sse;
+    }
+
+    public void setSse(Sse sse) {
+        this.sse = sse;
+    }
+
+    public Tool getTool() {
+        return tool;
+    }
+
+    public void setTool(Tool tool) {
+        this.tool = tool;
+    }
+
+    public Aitone getAitone() {
+        return aitone;
+    }
+
+    public void setAitone(Aitone aitone) {
+        this.aitone = aitone;
     }
 
     public static class ModelOption {
@@ -50,6 +86,175 @@ public class AiProperties {
 
         public void setDescription(String description) {
             this.description = description;
+        }
+    }
+
+    /** RAG 知识库：Ollama embedding + Qdrant 向量检索 */
+    public static class Rag {
+        private boolean enabled = true;
+        private String qdrantUrl = "http://localhost:6333";
+        private String ollamaUrl = "http://localhost:11434";
+        private String collectionName = "merchant_rag";
+        private String embeddingModel = "nomic-embed-text";
+        private int embeddingDimension = 768;
+        private int chunkSize = 500;
+        private int chunkOverlap = 50;
+        private int topK = 3;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public String getQdrantUrl() {
+            return qdrantUrl;
+        }
+
+        public void setQdrantUrl(String qdrantUrl) {
+            this.qdrantUrl = qdrantUrl;
+        }
+
+        public String getOllamaUrl() {
+            return ollamaUrl;
+        }
+
+        public void setOllamaUrl(String ollamaUrl) {
+            this.ollamaUrl = ollamaUrl;
+        }
+
+        public String getCollectionName() {
+            return collectionName;
+        }
+
+        public void setCollectionName(String collectionName) {
+            this.collectionName = collectionName;
+        }
+
+        public String getEmbeddingModel() {
+            return embeddingModel;
+        }
+
+        public void setEmbeddingModel(String embeddingModel) {
+            this.embeddingModel = embeddingModel;
+        }
+
+        public int getEmbeddingDimension() {
+            return embeddingDimension;
+        }
+
+        public void setEmbeddingDimension(int embeddingDimension) {
+            this.embeddingDimension = embeddingDimension;
+        }
+
+        public int getChunkSize() {
+            return chunkSize;
+        }
+
+        public void setChunkSize(int chunkSize) {
+            this.chunkSize = chunkSize;
+        }
+
+        public int getChunkOverlap() {
+            return chunkOverlap;
+        }
+
+        public void setChunkOverlap(int chunkOverlap) {
+            this.chunkOverlap = chunkOverlap;
+        }
+
+        public int getTopK() {
+            return topK;
+        }
+
+        public void setTopK(int topK) {
+            this.topK = topK;
+        }
+    }
+
+    /** SSE 断流续传：DB 持久化 + Caffeine 热缓存 */
+    public static class Sse {
+        private boolean enabled = true;
+        private int bufferSize = 100;
+        private int taskTtlMinutes = 30;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getBufferSize() {
+            return bufferSize;
+        }
+
+        public void setBufferSize(int bufferSize) {
+            this.bufferSize = bufferSize;
+        }
+
+        public int getTaskTtlMinutes() {
+            return taskTtlMinutes;
+        }
+
+        public void setTaskTtlMinutes(int taskTtlMinutes) {
+            this.taskTtlMinutes = taskTtlMinutes;
+        }
+    }
+
+    /** Function Calling 工具注册（骨架） */
+    public static class Tool {
+        private boolean enabled = true;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
+    /** AI 话术降噪（可插拔） */
+    public static class Aitone {
+        private boolean enabled = false;
+        private double temperature = 0.3;
+        private double repetitionPenalty = 1.1;
+        private boolean postFilterEnabled = true;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public double getTemperature() {
+            return temperature;
+        }
+
+        public void setTemperature(double temperature) {
+            this.temperature = temperature;
+        }
+
+        public double getRepetitionPenalty() {
+            return repetitionPenalty;
+        }
+
+        public void setRepetitionPenalty(double repetitionPenalty) {
+            this.repetitionPenalty = repetitionPenalty;
+        }
+
+        public boolean isPostFilterEnabled() {
+            return postFilterEnabled;
+        }
+
+        public void setPostFilterEnabled(boolean postFilterEnabled) {
+            this.postFilterEnabled = postFilterEnabled;
         }
     }
 }

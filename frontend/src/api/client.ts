@@ -2,6 +2,7 @@ import { http, plainHttp, refreshAccessToken, unwrap } from './http';
 import { parseSseData, SseParser, type SseEvent } from './sse';
 import { API_BASE_URL, API_PATH, REQUEST_KEY } from '@/constants/api';
 import { STREAM_EVENT } from '@/constants/chat';
+import { HTTP_STATUS } from '@/constants/http';
 import { useAuthStore } from '@/store/auth';
 import type { ApiResponse } from '@/types/api';
 import type {
@@ -151,6 +152,37 @@ export function listMessagePage(
     .then(unwrap);
 }
 
+export type LatestMessageStatus =
+  | { ok: true; status: string | null }
+  | { ok: false; notFound: boolean };
+
+/**
+ * 轮询用：静默读取会话最新一条消息的状态，检测后台生成是否完成。
+ * - ok + status：最新消息状态（null 表示会话还没有消息）
+ * - ok + notFound：会话已删除/无权限，调用方应停止跟踪
+ * - !ok：网络瞬断等临时失败，调用方下轮再试
+ */
+export async function fetchLatestMessageStatus(
+  conversationId: string,
+): Promise<LatestMessageStatus> {
+  try {
+    const page = await http
+      .get<MessagePage>(API_PATH.messagePage(conversationId), {
+        params: { limit: 1 },
+        silent: true,
+      })
+      .then(unwrap);
+    const last = page.items[page.items.length - 1];
+    return { ok: true, status: last ? last.status : null };
+  } catch (error) {
+    const status = (error as { response?: { status?: number } }).response?.status;
+    return {
+      ok: false,
+      notFound: status === HTTP_STATUS.NOT_FOUND || status === HTTP_STATUS.FORBIDDEN,
+    };
+  }
+}
+
 export function uploadFile(file: File): Promise<MessageAttachment> {
   const form = new FormData();
   form.append('file', file);
@@ -174,6 +206,27 @@ export function listAiModels(signal?: AbortSignal): Promise<AiModelsResponse> {
       signal,
     })
     .then(unwrap);
+}
+
+/* --------------------------- 反馈与举报 --------------------------- */
+
+/** 点赞/点踩；liked 为空表示撤销已有反馈 */
+export function submitFeedback(input: {
+  messageId: string;
+  liked: boolean | null;
+  reason?: string;
+}): Promise<void> {
+  return http.post(API_PATH.feedback, input).then(() => undefined);
+}
+
+/** 举报消息（AI 回答/用户消息）或整段对话；分享页可匿名提交 */
+export function submitReport(input: {
+  targetType: 'MESSAGE' | 'CONVERSATION';
+  targetId: string;
+  category: string;
+  detail?: string;
+}): Promise<void> {
+  return http.post(API_PATH.report, input).then(() => undefined);
 }
 
 /* ------------------------------- 流式请求 ------------------------------- */
@@ -232,6 +285,79 @@ async function fetchWithAuth(
   return response;
 }
 
+/** 流式事件回调：meta 一次性到达（含 messageId/模型/RAG 引用），delta/reasoning 逐块追加 */
+interface StreamEventHandlers {
+  onMeta: (meta: StreamMeta) => void;
+  onReasoning: (reasoning: string) => void;
+  onDelta: (content: string) => void;
+}
+
+function createStreamEventHandler({
+  onMeta,
+  onReasoning,
+  onDelta,
+}: StreamEventHandlers): (event: SseEvent) => StreamDone | null {
+  return (event) => {
+    if (event.event === STREAM_EVENT.META) {
+      onMeta(decodeEvent<StreamMeta>(event));
+      return null;
+    }
+    if (event.event === STREAM_EVENT.REASONING) {
+      onReasoning(decodeEvent<{ content: string }>(event).content);
+      return null;
+    }
+    if (event.event === STREAM_EVENT.DELTA) {
+      onDelta(decodeEvent<{ content: string }>(event).content);
+      return null;
+    }
+    if (event.event === STREAM_EVENT.DONE) return decodeEvent<StreamDone>(event);
+    if (event.event === STREAM_EVENT.ERROR) {
+      const error = decodeEvent<StreamErrorPayload>(event);
+      throw new StreamRequestError(
+        error.message || '生成失败，请重试。',
+        error.messageId,
+        error.retryable,
+      );
+    }
+    return null;
+  };
+}
+
+/** 读取 SSE 响应体并逐事件分发；收到 done 提前结束并返回，流自然断开返回 null */
+async function readSseStream(
+  response: Response,
+  handleEvent: (event: SseEvent) => StreamDone | null,
+): Promise<StreamDone | null> {
+  if (!response.body) {
+    throw new StreamRequestError('当前浏览器未收到可读取的流式响应，请重试。', undefined, true);
+  }
+
+  const reader = response.body.getReader();
+  const parser = new SseParser();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      for (const event of parser.push(value)) {
+        const result = handleEvent(event);
+        if (result) {
+          await reader.cancel().catch(() => undefined);
+          return result;
+        }
+      }
+    }
+
+    for (const event of parser.end()) {
+      const result = handleEvent(event);
+      if (result) return result;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return null;
+}
+
 export async function streamConversationMessage({
   conversationId,
   content,
@@ -269,61 +395,43 @@ export async function streamConversationMessage({
       response.status >= 500 || response.status === 429,
     );
   }
-  if (!response.body) {
-    throw new StreamRequestError('当前浏览器未收到可读取的流式响应，请重试。', undefined, true);
-  }
 
-  const reader = response.body.getReader();
-  const parser = new SseParser();
-
-  const handleEvent = (event: SseEvent): StreamDone | null => {
-    if (event.event === STREAM_EVENT.META) {
-      onMeta(decodeEvent<StreamMeta>(event));
-      return null;
-    }
-    if (event.event === STREAM_EVENT.REASONING) {
-      onReasoning(decodeEvent<{ content: string }>(event).content);
-      return null;
-    }
-    if (event.event === STREAM_EVENT.DELTA) {
-      onDelta(decodeEvent<{ content: string }>(event).content);
-      return null;
-    }
-    if (event.event === STREAM_EVENT.DONE) return decodeEvent<StreamDone>(event);
-    if (event.event === STREAM_EVENT.ERROR) {
-      const error = decodeEvent<StreamErrorPayload>(event);
-      throw new StreamRequestError(
-        error.message || '生成失败，请重试。',
-        error.messageId,
-        error.retryable,
-      );
-    }
-    return null;
-  };
-
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      for (const event of parser.push(value)) {
-        const result = handleEvent(event);
-        if (result) {
-          await reader.cancel().catch(() => undefined);
-          return result;
-        }
-      }
-    }
-
-    for (const event of parser.end()) {
-      const result = handleEvent(event);
-      if (result) return result;
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
+  const result = await readSseStream(response, createStreamEventHandler({ onMeta, onReasoning, onDelta }));
+  if (result) return result;
   throw new StreamRequestError('连接在回答完成前中断，请重试。', undefined, true);
+}
+
+export interface ResumeStreamOptions extends StreamEventHandlers {
+  conversationId: string;
+  signal?: AbortSignal;
+}
+
+/**
+ * 刷新/重进会话后续接后台生成中的流：重放服务端事件缓冲区并续接实时推送。
+ * 返回 null 表示服务端没有该会话的进行中任务（缓冲区为空或已过期），
+ * 调用方应 refetch 消息拿落库终态，而不是当作失败。
+ */
+export async function resumeConversationStream({
+  conversationId,
+  signal,
+  onMeta,
+  onReasoning,
+  onDelta,
+}: ResumeStreamOptions): Promise<StreamDone | null> {
+  const response = await fetchWithAuth(apiUrl(API_PATH.sseResume(conversationId)), {
+    headers: { Accept: 'text/event-stream' },
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new StreamRequestError(
+      await getResponseError(response),
+      undefined,
+      response.status >= 500 || response.status === 429,
+    );
+  }
+
+  return readSseStream(response, createStreamEventHandler({ onMeta, onReasoning, onDelta }));
 }
 
 // 保留类型导出，避免外部 import 断裂

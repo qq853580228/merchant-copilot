@@ -1,5 +1,7 @@
 package com.merchantcopilot.ai;
 
+import com.merchantcopilot.aitone.prompt.MerchantTonePrompt;
+import com.merchantcopilot.config.AiProperties;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -41,11 +43,19 @@ public class OpenAiChatModelClient implements ChatModelClient {
 
     private final ChatClient chatClient;
     private final String modelName;
+    private final String systemPrompt;
+    private final AiProperties.Aitone aitone;
 
     public OpenAiChatModelClient(ChatClient.Builder chatClientBuilder,
-            @Value("${spring.ai.openai.chat.model:gpt-4o-mini}") String modelName) {
+            @Value("${spring.ai.openai.chat.model:gpt-4o-mini}") String modelName,
+            AiProperties properties) {
         this.chatClient = chatClientBuilder.build();
         this.modelName = modelName;
+        this.aitone = properties.getAitone();
+        // AI 降噪开关：启用后追加务实商户顾问口吻约束，不改动原有提示词
+        this.systemPrompt = aitone.isEnabled()
+                ? SYSTEM_PROMPT + "\n" + MerchantTonePrompt.SYSTEM_TONE_INSTRUCTION
+                : SYSTEM_PROMPT;
     }
 
     @Override
@@ -60,6 +70,11 @@ public class OpenAiChatModelClient implements ChatModelClient {
 
     @Override
     public Flux<ModelChunk> stream(List<ModelMessage> messages, String model, boolean thinking) {
+        // 检查模型是否支持 thinking 模式
+        if (thinking && !aitone.isEnabled()) {
+            throw new IllegalArgumentException("当前模型不支持深度思考模式，请关闭后重试");
+        }
+
         List<Message> promptMessages = messages.stream().map(message -> {
             Message promptMessage = switch (message.role()) {
                 case USER -> {
@@ -80,13 +95,17 @@ public class OpenAiChatModelClient implements ChatModelClient {
         }).toList();
 
         OpenAiChatOptions.Builder options = OpenAiChatOptions.builder().model(model);
+        if (aitone.isEnabled()) {
+            options.temperature(aitone.getTemperature());
+            options.extraBody(Map.of("repetition_penalty", aitone.getRepetitionPenalty()));
+        }
         if (thinking) {
             // 百炼 / Qwen3 等兼容服务通过 extra_body 打开深度思考，返回 reasoning_content
             options.extraBody(Map.of("enable_thinking", true));
         }
 
         return chatClient.prompt()
-                .system(SYSTEM_PROMPT)
+                .system(systemPrompt)
                 .options(options)
                 .messages(promptMessages)
                 .stream()

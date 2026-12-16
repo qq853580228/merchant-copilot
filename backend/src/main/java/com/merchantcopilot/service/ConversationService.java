@@ -1,5 +1,6 @@
 package com.merchantcopilot.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.merchantcopilot.ai.ModelImage;
@@ -13,6 +14,7 @@ import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.dto.UpdateConversationRequest;
 import com.merchantcopilot.exception.ChatRequestException;
 import com.merchantcopilot.exception.ConversationNotFoundException;
+import com.merchantcopilot.memory.service.contract.ContextCompressor;
 import com.merchantcopilot.model.Conversation;
 import com.merchantcopilot.model.Message;
 import com.merchantcopilot.model.MessageRole;
@@ -20,6 +22,8 @@ import com.merchantcopilot.model.MessageStatus;
 import com.merchantcopilot.persistence.ConversationMapper;
 import com.merchantcopilot.persistence.MessageMapper;
 import com.merchantcopilot.security.CurrentUserService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +47,18 @@ public class ConversationService {
     private final CurrentUserService currentUserService;
     private final int maxContextMessages;
     private final int maxContextCharacters;
+    /** 可选长会话记忆压缩：超阈值时摘要旧消息，仅作用于内存上下文 */
+    private ObjectProvider<ContextCompressor> contextCompressor;
+
+    @Value("${app.chat.memory.token-threshold:6000}")
+    private int memoryTokenThreshold;
+    @Value("${app.chat.memory.keep-recent:6}")
+    private int memoryKeepRecent;
+
+    @Autowired(required = false)
+    public void setContextCompressor(ObjectProvider<ContextCompressor> contextCompressor) {
+        this.contextCompressor = contextCompressor;
+    }
 
     public ConversationService(ConversationMapper conversationMapper, MessageMapper messageMapper,
             CurrentUserService currentUserService,
@@ -175,6 +191,8 @@ public class ConversationService {
         }
         List<MessageResponse> messages = messageMapper.findByConversationId(conversation.getId()).stream()
                 .filter(message -> !message.isDeleted())
+                // 生成失败的回答不进入分享（与前端分享勾选的过滤保持一致）
+                .filter(message -> message.getStatus() != MessageStatus.ERROR)
                 .filter(message -> message.getContent() != null && !message.getContent().isBlank())
                 .map(MessageResponse::from)
                 .toList();
@@ -193,6 +211,7 @@ public class ConversationService {
         Conversation conversation = getOwnedConversation(conversationId, owner);
         List<ModelMessage> context;
         String userMessageId;
+        String assistantMessageId;
 
         if (request.regenerate()) {
             Message target = findRegenerateTarget(conversationId, request.messageId());
@@ -204,12 +223,17 @@ public class ConversationService {
             }
             userMessageId = latestUser.getId();
             if (target == null) {
+                // 旧版「重新生成最后一条」：删除该轮助手回复后新建
                 messageMapper.deleteAssistantTail(conversationId, latestUser.getCreatedAt());
+                assistantMessageId = insertStreamingAssistant(conversationId, modelName);
             } else {
-                // 保留对应的用户提问，删除该轮助手回复及其后的所有轮次
-                messageMapper.deleteAfter(conversationId, latestUser.getCreatedAt(), latestUser.getId());
+                // 重发该轮提问并原地覆盖对应回答：保留原 id/时间与该轮之后的所有消息
+                messageMapper.resetForRegeneration(target.getId(), modelName);
+                assistantMessageId = target.getId();
             }
-            context = buildContext(conversationId);
+            // 上下文只取该轮提问及之前的内容，已保留的后续消息不进入模型上下文
+            context = withRegenerateAttachments(buildContext(conversationId, latestUser.getCreatedAt()),
+                    latestUser, attachments);
         } else {
             int existingMessageCount = messageMapper.countByConversationId(conversationId);
             String content = request.content().trim();
@@ -218,24 +242,54 @@ public class ConversationService {
             userMessage.setAttachments(serializeAttachments(attachments));
             messageMapper.insert(userMessage);
             userMessageId = userMessage.getId();
-            if (existingMessageCount == 0 && DEFAULT_TITLE.equals(conversation.getTitle())) {
+            if (existingMessageCount == 0 && DEFAULT_TITLE.equals(conversation.getTitle()) && !content.isBlank()) {
                 conversationMapper.updateTitle(conversationId, owner, generateTitle(content), Instant.now());
             }
-            context = withAttachments(buildContext(conversationId), attachments);
+            if (content.isBlank()) {
+                // 仅附件消息：空正文会被上下文过滤跳过，补一个空用户轮次，把附件内容/图片挂到本轮
+                List<ModelMessage> history = new ArrayList<>(buildContext(conversationId));
+                history.add(new ModelMessage(MessageRole.USER, ""));
+                context = withAttachments(history, attachments);
+            } else {
+                context = withAttachments(buildContext(conversationId), attachments);
+            }
+            assistantMessageId = insertStreamingAssistant(conversationId, modelName);
         }
 
+        conversationMapper.touch(conversationId, owner, Instant.now());
+        return new PreparedChat(assistantMessageId, userMessageId, context);
+    }
+
+    /** 插入一条生成中的助手消息并返回其 id */
+    private String insertStreamingAssistant(String conversationId, String modelName) {
         Message assistantMessage = new Message(UUID.randomUUID().toString(), conversationId, MessageRole.ASSISTANT,
                 "", MessageStatus.STREAMING, modelName, Instant.now(), null, null);
         messageMapper.insert(assistantMessage);
-        conversationMapper.touch(conversationId, owner, Instant.now());
-        return new PreparedChat(assistantMessage.getId(), userMessageId, context);
+        return assistantMessage.getId();
+    }
+
+    /**
+     * 重新生成：把目标用户消息的附件（图片/文档）重新挂回该轮，
+     * 让「文件+文本」组合的提问在重发时与首次发送拿到一致的模型输入。
+     */
+    private static List<ModelMessage> withRegenerateAttachments(List<ModelMessage> context,
+            Message latestUser, List<ResolvedAttachment> attachments) {
+        if (attachments.isEmpty()) {
+            return context;
+        }
+        List<ModelMessage> history = new ArrayList<>(context);
+        if (latestUser.getContent() == null || latestUser.getContent().isBlank()) {
+            // 纯附件提问会被上下文过滤跳过，补一个空用户轮次承接附件内容
+            history.add(new ModelMessage(MessageRole.USER, ""));
+        }
+        return withAttachments(history, attachments);
     }
 
     @Transactional
     public void completeMessage(String messageId, String conversationId, String content, MessageStatus status,
-            String model, Long durationMs, Long ttftMs, Long reasoningMs, String owner) {
+            String model, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning, String owner) {
         int updated = messageMapper.completeStreaming(messageId, content, status, model, durationMs, ttftMs,
-                reasoningMs);
+                reasoningMs, reasoning);
         if (updated > 0) {
             conversationMapper.touch(conversationId, owner, Instant.now());
         }
@@ -245,7 +299,7 @@ public class ConversationService {
         return getOwnedConversation(id, owner());
     }
 
-    /** 指定 messageId 时校验消息归属；为空表示沿用旧版“重新生成最后一条” */
+    /** 指定 messageId 时校验消息归属与角色；为空表示沿用旧版“重新生成最后一条” */
     private Message findRegenerateTarget(String conversationId, String messageId) {
         if (messageId == null || messageId.isBlank()) {
             return null;
@@ -254,7 +308,37 @@ public class ConversationService {
         if (target == null || !conversationId.equals(target.getConversationId())) {
             throw new ChatRequestException("找不到要重新生成的消息");
         }
+        if (target.getRole() != MessageRole.ASSISTANT) {
+            throw new ChatRequestException("只能重新生成助手的回答");
+        }
         return target;
+    }
+
+    /**
+     * 重新生成时取目标轮次用户消息的附件 id 列表，供 ChatService 重新加载文件内容；
+     * messageId 为空表示旧版「重新生成最后一条」，取最后一条用户消息的附件。
+     */
+    @Transactional(readOnly = true)
+    public List<String> findRegenerateAttachmentIds(String conversationId, String messageId) {
+        getOwnedConversation(conversationId);
+        Message target = findRegenerateTarget(conversationId, messageId);
+        Message latestUser = target == null
+                ? messageMapper.findLatestUser(conversationId)
+                : messageMapper.findLatestUserAtOrBefore(conversationId, target.getCreatedAt());
+        if (latestUser == null) {
+            throw new ChatRequestException("当前会话没有可重新生成的用户消息");
+        }
+        if (latestUser.getAttachments() == null || latestUser.getAttachments().isBlank()) {
+            return List.of();
+        }
+        try {
+            List<MessageAttachment> metadata = MAPPER.readValue(latestUser.getAttachments(),
+                    new TypeReference<List<MessageAttachment>>() {
+                    });
+            return metadata.stream().map(MessageAttachment::id).filter(id -> id != null && !id.isBlank()).toList();
+        } catch (Exception exception) {
+            return List.of();
+        }
     }
 
     private Conversation getOwnedConversation(String id, String owner) {
@@ -266,7 +350,14 @@ public class ConversationService {
     }
 
     private List<ModelMessage> buildContext(String conversationId) {
-        List<Message> newestFirst = messageMapper.findRecent(conversationId, maxContextMessages);
+        return buildContext(conversationId, null);
+    }
+
+    /** upTo 非空时只取该时间点（含）之前的消息：重新生成时不把已保留的后续轮次喂给模型 */
+    private List<ModelMessage> buildContext(String conversationId, Instant upTo) {
+        List<Message> newestFirst = upTo == null
+                ? messageMapper.findRecent(conversationId, maxContextMessages)
+                : messageMapper.findRecentUpTo(conversationId, upTo, maxContextMessages);
         List<ModelMessage> selected = new ArrayList<>();
         int remainingCharacters = maxContextCharacters;
         for (Message message : newestFirst) {
@@ -285,7 +376,19 @@ public class ConversationService {
             remainingCharacters -= codePointCount;
         }
         Collections.reverse(selected);
-        return List.copyOf(selected);
+        return compressContext(selected);
+    }
+
+    /** 记忆压缩：未配置压缩器时保持原有上下文，不修改数据库原始消息 */
+    private List<ModelMessage> compressContext(List<ModelMessage> selected) {
+        if (contextCompressor == null) {
+            return List.copyOf(selected);
+        }
+        ContextCompressor compressor = contextCompressor.getIfAvailable();
+        if (compressor == null) {
+            return List.copyOf(selected);
+        }
+        return compressor.compress(selected, memoryTokenThreshold, memoryKeepRecent);
     }
 
     private static String serializeAttachments(List<ResolvedAttachment> attachments) {
@@ -320,9 +423,10 @@ public class ConversationService {
         for (int index = updated.size() - 1; index >= 0; index--) {
             ModelMessage message = updated.get(index);
             if (message.role() == MessageRole.USER) {
+                String base = message.content();
                 String content = documentContext.isEmpty()
-                        ? message.content()
-                        : message.content() + "\n\n" + documentContext;
+                        ? base
+                        : (base.isBlank() ? documentContext : base + "\n\n" + documentContext);
                 updated.set(index, new ModelMessage(message.role(), content, images));
                 break;
             }

@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.List;
 
 public record MessageResponse(String id, String conversationId, String role, String content, String status,
-        String model, Instant createdAt, Long durationMs, Long ttftMs, Long reasoningMs,
+        String model, Instant createdAt, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning,
         List<MessageAttachment> attachments, boolean deleted) {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder()
@@ -21,7 +21,7 @@ public record MessageResponse(String id, String conversationId, String role, Str
     public static MessageResponse from(Message message) {
         return new MessageResponse(message.getId(), message.getConversationId(), message.getRole().getValue(),
                 message.getContent(), message.getStatus().getValue(), message.getModel(), message.getCreatedAt(),
-                message.getDurationMs(), message.getTtftMs(), message.getReasoningMs(),
+                message.getDurationMs(), message.getTtftMs(), message.getReasoningMs(), message.getReasoning(),
                 parseAttachments(message.getAttachments()), message.isDeleted());
     }
 

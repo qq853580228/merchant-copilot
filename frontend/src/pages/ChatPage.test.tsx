@@ -1,0 +1,352 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { App as AntApp } from 'antd';
+import type { ReactNode } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ChatPage } from './ChatPage';
+import { ROUTE_PATH } from '@/constants/route';
+import type { Conversation, StreamDone } from '@/types';
+import { useAuthStore } from '@/store/auth';
+import { useConversationStatusStore } from '@/store/conversationStatus';
+import { STORAGE_KEY } from '@/constants/storage';
+
+const mocks = vi.hoisted(() => ({
+  listConversations: vi.fn(),
+  listMessagePage: vi.fn(),
+  listAiModels: vi.fn(),
+  createConversation: vi.fn(),
+  streamConversationMessage: vi.fn(),
+  uploadFile: vi.fn(),
+  fetchLatestMessageStatus: vi.fn(),
+}));
+
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>();
+  return {
+    ...actual,
+    listConversations: mocks.listConversations,
+    listMessagePage: mocks.listMessagePage,
+    listAiModels: mocks.listAiModels,
+    createConversation: mocks.createConversation,
+    streamConversationMessage: mocks.streamConversationMessage,
+    uploadFile: mocks.uploadFile,
+    fetchLatestMessageStatus: mocks.fetchLatestMessageStatus,
+  };
+});
+
+// react-pdf 依赖 pdfjs worker 与 canvas，测试中用桩组件替代
+vi.mock('react-pdf', async () => {
+  const React = await import('react');
+  return {
+    pdfjs: { GlobalWorkerOptions: { workerSrc: '' } },
+    Document: ({ children }: { children?: ReactNode }) =>
+      React.createElement('div', { 'data-testid': 'pdf-document' }, children),
+    Page: () => React.createElement('div'),
+  };
+});
+
+const conversation: Conversation = {
+  id: 'c1',
+  title: '测试会话',
+  pinned: false,
+  createdAt: '2026-12-15T00:00:00.000Z',
+  updatedAt: '2026-12-15T00:00:00.000Z',
+};
+
+const streamDone: StreamDone = {
+  messageId: 'm2',
+  status: 'done',
+  durationMs: 10,
+  ttftMs: 5,
+  reasoningMs: null,
+  promptTokens: null,
+  completionTokens: null,
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function renderChat(entry: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  });
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <QueryClientProvider client={queryClient}>
+        <AntApp>
+          <Routes>
+            <Route path={ROUTE_PATH.chat} element={<ChatPage />} />
+            <Route path={ROUTE_PATH.chatDetail} element={<ChatPage />} />
+          </Routes>
+        </AntApp>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+/** 输入文字并点击发送，返回输入框元素 */
+async function typeAndSend(text: string) {
+  const textarea = await screen.findByLabelText('输入经营问题');
+  fireEvent.change(textarea, { target: { value: text } });
+  const sendButton = screen.getByRole('button', { name: '发送消息' });
+  await waitFor(() => expect(sendButton).toBeEnabled());
+  await userEvent.click(sendButton);
+  return textarea;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.listConversations.mockResolvedValue({
+    items: [conversation],
+    page: 1,
+    size: 20,
+    total: 1,
+    hasMore: false,
+  });
+  mocks.listMessagePage.mockResolvedValue({ items: [], hasMore: false, nextCursor: null });
+  mocks.listAiModels.mockResolvedValue({ provider: 'none', defaultModel: '', models: [] });
+  useAuthStore.setState({
+    accessToken: 'at',
+    refreshToken: 'rt',
+    user: { id: 1, username: 'admin', nickname: 'admin', roles: ['admin'], permissions: ['*'] },
+  });
+  // 生成中/未读是持久化的全局状态，测试间互相隔离
+  useConversationStatusStore.setState({ generatingIds: [], unreadIds: [] });
+  localStorage.removeItem(STORAGE_KEY.CONVERSATION_STATUS);
+});
+
+describe('ChatPage 输入框回显策略', () => {
+  it('消息发送后立即清空输入框，生成期间保持为空', async () => {
+    const stream = deferred<StreamDone>();
+    mocks.streamConversationMessage.mockReturnValue(stream.promise);
+    renderChat(ROUTE_PATH.conversation('c1'));
+
+    const textarea = await typeAndSend('转化率下降该先检查什么');
+    await waitFor(() => expect(textarea).toHaveValue(''));
+    expect(mocks.streamConversationMessage).toHaveBeenCalledTimes(1);
+  }, 15000);
+
+  it('发送失败后回显输入内容，方便修改重试', async () => {
+    const stream = deferred<StreamDone>();
+    mocks.streamConversationMessage.mockReturnValue(stream.promise);
+    renderChat(ROUTE_PATH.conversation('c1'));
+
+    const textarea = await typeAndSend('转化率下降该先检查什么');
+    await waitFor(() => expect(textarea).toHaveValue(''));
+
+    stream.reject(new Error('网络异常'));
+    await waitFor(() => expect(textarea).toHaveValue('转化率下降该先检查什么'));
+  }, 15000);
+
+  it('发送成功后不回填，且不覆盖生成期间新输入的内容', async () => {
+    const stream = deferred<StreamDone>();
+    mocks.streamConversationMessage.mockReturnValue(stream.promise);
+    renderChat(ROUTE_PATH.conversation('c1'));
+
+    const textarea = await typeAndSend('第一个问题');
+    await waitFor(() => expect(textarea).toHaveValue(''));
+    fireEvent.change(textarea, { target: { value: '第二个问题' } });
+
+    stream.resolve(streamDone);
+    await waitFor(() => expect(screen.queryByText('正在生成回答')).not.toBeInTheDocument());
+    expect(textarea).toHaveValue('第二个问题');
+  }, 15000);
+
+  it('新建会话失败时立即回显输入内容', async () => {
+    const create = deferred<Conversation>();
+    mocks.createConversation.mockReturnValue(create.promise);
+    renderChat(ROUTE_PATH.chat);
+
+    const textarea = await typeAndSend('第一个问题');
+    // 创建请求尚未返回时输入框已清空
+    await waitFor(() => expect(textarea).toHaveValue(''));
+
+    create.reject(new Error('服务不可用'));
+    await waitFor(() => expect(textarea).toHaveValue('第一个问题'));
+    expect(mocks.streamConversationMessage).not.toHaveBeenCalled();
+  }, 15000);
+
+  it('附件发送后立即隐藏，失败时回显附件', async () => {
+    mocks.uploadFile.mockResolvedValue({
+      id: 'a1',
+      url: '/api/uploads/a1',
+      name: 'a1.png',
+      contentType: 'image/png',
+      size: 1024,
+      kind: 'image',
+    });
+    const stream = deferred<StreamDone>();
+    mocks.streamConversationMessage.mockReturnValue(stream.promise);
+    renderChat(ROUTE_PATH.conversation('c1'));
+
+    await screen.findByLabelText('输入经营问题');
+
+    const file = new File(['x'], 'a1.png', { type: 'image/png' });
+    const uploadInput = document.querySelector('input[type="file"]');
+    expect(uploadInput).not.toBeNull();
+    // 消息列表加载期间上传控件是禁用的，等其可用再上传
+    await waitFor(() => expect(uploadInput).toBeEnabled());
+    await userEvent.upload(uploadInput as HTMLInputElement, file);
+    await waitFor(() => expect(screen.getByLabelText('移除 a1.png')).toBeInTheDocument());
+
+    // 仅附件、无文字也可发送，发送后附件立即从输入区消失
+    const sendButton = screen.getByRole('button', { name: '发送消息' });
+    await waitFor(() => expect(sendButton).toBeEnabled());
+    await userEvent.click(sendButton);
+    await waitFor(() => expect(screen.queryByLabelText('移除 a1.png')).not.toBeInTheDocument());
+
+    stream.reject(new Error('网络异常'));
+    await waitFor(() => expect(screen.getByLabelText('移除 a1.png')).toBeInTheDocument());
+  }, 15000);
+});
+
+describe('侧边栏悬浮交互', () => {
+  /** 侧边栏会话标题按钮 */
+  function conversationSelect(title: string) {
+    const button = screen
+      .getAllByRole('button')
+      .find(
+        (el) =>
+          el.classList.contains('conversation-select') && el.textContent?.includes(title),
+      );
+    if (!button) throw new Error(`未找到会话按钮: ${title}`);
+    return button;
+  }
+
+  it('点击 ⋯ 按钮展开操作菜单', async () => {
+    renderChat(ROUTE_PATH.conversation('c1'));
+
+    // 会话列表异步加载（全量运行时可能需要数秒），等待渲染后再点击
+    await waitFor(() => conversationSelect('测试会话'), { timeout: 5000 });
+    await userEvent.click(screen.getByRole('button', { name: '会话操作 测试会话' }));
+
+    expect(await screen.findByText('重命名')).toBeInTheDocument();
+    expect(await screen.findByText('置顶')).toBeInTheDocument();
+  }, 15000);
+
+  it('生成中显示转圈，悬浮会话项后一定换成省略号', async () => {
+    const stream = deferred<StreamDone>();
+    mocks.streamConversationMessage.mockReturnValue(stream.promise);
+    renderChat(ROUTE_PATH.conversation('c1'));
+
+    await typeAndSend('转化率下降该先检查什么');
+    await waitFor(() => conversationSelect('测试会话'), { timeout: 5000 });
+
+    const operationButton = () =>
+      screen.getByRole('button', { name: '会话操作 测试会话' });
+
+    // 消息生成中：转圈
+    await waitFor(() =>
+      expect(operationButton().querySelector('.anticon-loading')).not.toBeNull(),
+    );
+
+    // 悬浮会话项：一定换成省略号（优先级高于转圈）
+    const item = operationButton().closest('.conversation-item');
+    expect(item).not.toBeNull();
+    await userEvent.hover(item!);
+    await waitFor(() => {
+      expect(operationButton().querySelector('.anticon-loading')).toBeNull();
+      expect(operationButton().querySelector('.anticon-ellipsis')).not.toBeNull();
+    });
+
+    // 离开悬浮：回到转圈
+    await userEvent.unhover(item!);
+    await waitFor(() =>
+      expect(operationButton().querySelector('.anticon-loading')).not.toBeNull(),
+    );
+  }, 15000);
+
+  it('点击标题进入会话，且不误开操作菜单', async () => {
+    mocks.listConversations.mockResolvedValue({
+      items: [conversation, { ...conversation, id: 'c2', title: '另一个会话' }],
+      page: 1,
+      size: 20,
+      total: 2,
+      hasMore: false,
+    });
+    renderChat(ROUTE_PATH.conversation('c1'));
+
+    await waitFor(() => conversationSelect('另一个会话'), { timeout: 5000 });
+    // 菜单只由 ⋯ 按钮触发：点击标题只导航，不应弹出菜单
+    fireEvent.click(conversationSelect('另一个会话'));
+    expect(screen.queryByText('重命名')).not.toBeInTheDocument();
+    await waitFor(
+      () =>
+        expect(
+          conversationSelect('另一个会话').closest('.conversation-item')?.classList.contains(
+            'is-active',
+          ),
+        ).toBe(true),
+      { timeout: 5000 },
+    );
+  }, 15000);
+});
+
+describe('后台生成完成才亮未读红点', () => {
+  /** 侧边栏会话标题按钮（⋯ 按钮 textContent 为空，不会误匹配） */
+  function conversationButton(title: string) {
+    const button = screen
+      .getAllByRole('button')
+      .find(
+        (el) =>
+          el.classList.contains('conversation-select') && el.textContent?.includes(title),
+      );
+    if (!button) throw new Error(`未找到会话按钮: ${title}`);
+    return button;
+  }
+
+  it('生成中切走保持转圈，生成完成且未查看才亮红点，进入会话熄灭', async () => {
+    const stream = deferred<StreamDone>();
+    mocks.streamConversationMessage.mockReturnValue(stream.promise);
+
+    // 轮询返回最新消息状态，由测试推进 streaming → done（消息列表保持为空，避免触发自动续接）
+    let latestStatus = 'streaming';
+    mocks.fetchLatestMessageStatus.mockImplementation(() =>
+      Promise.resolve({ ok: true, status: latestStatus }),
+    );
+    mocks.listConversations.mockResolvedValue({
+      items: [conversation, { ...conversation, id: 'c2', title: '另一个会话' }],
+      page: 1,
+      size: 20,
+      total: 2,
+      hasMore: false,
+    });
+    renderChat(ROUTE_PATH.conversation('c1'));
+
+    await typeAndSend('转化率下降该先检查什么');
+    await waitFor(() => expect(mocks.streamConversationMessage).toHaveBeenCalledTimes(1));
+
+    // 生成期间：操作按钮展示转圈
+    expect(await screen.findByTitle('正在生成回答')).toBeInTheDocument();
+
+    // 切走会话：不亮红点，转圈保留（服务端继续生成）；状态已持久化，刷新不丢
+    await userEvent.click(await screen.findByText('另一个会话'));
+    await waitFor(() => expect(screen.queryByLabelText('有未读内容')).not.toBeInTheDocument());
+    expect(screen.getByTitle('正在生成回答')).toBeInTheDocument();
+    const persisted = JSON.parse(
+      localStorage.getItem(STORAGE_KEY.CONVERSATION_STATUS) ?? '{}',
+    ) as { state?: { generatingIds?: string[] } };
+    expect(persisted.state?.generatingIds).toContain('c1');
+
+    // 生成完成（done）且此刻不在 c1：摘转圈、亮红点（轮询周期 2.5s）
+    latestStatus = 'done';
+    expect(await screen.findByLabelText('有未读内容', {}, { timeout: 7000 })).toBeInTheDocument();
+    expect(screen.queryByTitle('正在生成回答')).not.toBeInTheDocument();
+    // 红点在按钮外：属于会话状态，点击不误触菜单
+    expect(screen.getByLabelText('有未读内容').closest('button')).toBeNull();
+
+    // 进入会话：视为已读，红点熄灭
+    await userEvent.click(conversationButton('测试会话'));
+    await waitFor(() => expect(screen.queryByLabelText('有未读内容')).not.toBeInTheDocument());
+  }, 20000);
+});

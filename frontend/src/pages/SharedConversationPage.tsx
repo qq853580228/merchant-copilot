@@ -4,6 +4,8 @@ import { useEffect, useMemo } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { getSharedConversation } from '@/api/client';
 import { MessageBubble } from '@/components/MessageBubble';
+import { SHARE_REPORT_CATEGORIES } from '@/constants/report';
+import { buildMessageDisplayItems } from './chat/messages';
 
 const noop = () => undefined;
 
@@ -30,6 +32,9 @@ export function SharedConversationPage() {
     return selectedIds ? list.filter((item) => selectedIds.has(item.id)) : list;
   }, [query.data, selectedIds]);
 
+  // 复用聊天页的展示拆分规则：附件与文字的用户消息在分享页同样拆成两条，保持两端一致
+  const displayItems = useMemo(() => buildMessageDisplayItems(visibleMessages), [visibleMessages]);
+
   // 消息级分享链接带 #message-<id>，数据就绪后定位到对应消息
   useEffect(() => {
     if (!query.data || !location.hash.startsWith('#message-')) return;
@@ -44,7 +49,7 @@ export function SharedConversationPage() {
           <span className="share-brand-mark" aria-hidden="true">
             策
           </span>
-          <span>店策 Copilot · 会话分享</span>
+          <span>掌柜 · 会话分享</span>
         </div>
         <h1 className="share-title">{query.data?.title || '经营会话'}</h1>
         <p className="share-subtitle">只读分享 · AI 建议仅供参考</p>
@@ -77,21 +82,33 @@ export function SharedConversationPage() {
 
         {query.data && visibleMessages.length > 0 && (
           <div className="share-messages">
-            {visibleMessages.map((message) => (
-              <div key={message.id} id={`message-${message.id}`} className="share-message">
-                <MessageBubble
-                  message={message}
-                  canRegenerate={false}
-                  onRetry={noop}
-                  onRegenerate={noop}
-                />
-              </div>
-            ))}
+            {displayItems.map((item) =>
+              item.type === 'deleted' ? null : (
+                <div
+                  key={item.key}
+                  /* 拆分后的文字段不再重复挂锚点，保证 #message-<id> 唯一且仍能定位到该消息首段 */
+                  id={item.segment === 'content' ? undefined : `message-${item.message.id}`}
+                  className="share-message"
+                >
+                  <MessageBubble
+                    message={item.message}
+                    canRegenerate={false}
+                    onRetry={noop}
+                    onRegenerate={noop}
+                    segment={item.segment}
+                    /* 分享页只读：footer 仅保留举报入口，访客用精简分类 */
+                    showFooter={item.showFooter}
+                    footerMode="report-only"
+                    reportCategories={SHARE_REPORT_CATEGORIES}
+                  />
+                </div>
+              ),
+            )}
           </div>
         )}
       </main>
 
-      <footer className="share-footer">由店策 Copilot 生成的经营分析内容</footer>
+      <footer className="share-footer">由掌柜生成的经营分析内容</footer>
     </div>
   );
 }

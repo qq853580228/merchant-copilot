@@ -1,0 +1,96 @@
+package com.merchantcopilot.rag.service.impl;
+
+import com.merchantcopilot.config.AiProperties;
+import com.merchantcopilot.rag.client.EmbeddingClient;
+import com.merchantcopilot.rag.client.VectorStoreClient;
+import com.merchantcopilot.rag.dto.RagSearchResult;
+import com.merchantcopilot.rag.dto.VectorHit;
+import com.merchantcopilot.rag.entity.RagChunk;
+import com.merchantcopilot.rag.entity.RagDocument;
+import com.merchantcopilot.rag.repository.mapper.RagChunkMapper;
+import com.merchantcopilot.rag.repository.mapper.RagDocumentMapper;
+import com.merchantcopilot.rag.service.contract.RagService;
+import com.merchantcopilot.rag.util.TextSplitter;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+@ConditionalOnProperty(prefix = "app.ai.rag", name = "enabled", havingValue = "true", matchIfMissing = true)
+public class RagServiceImpl implements RagService {
+
+    private final RagDocumentMapper documentMapper;
+    private final RagChunkMapper chunkMapper;
+    private final EmbeddingClient embeddingClient;
+    private final VectorStoreClient vectorStoreClient;
+    private final AiProperties.Rag config;
+
+    public RagServiceImpl(RagDocumentMapper documentMapper, RagChunkMapper chunkMapper,
+                          EmbeddingClient embeddingClient, VectorStoreClient vectorStoreClient,
+                          AiProperties properties) {
+        this.documentMapper = documentMapper;
+        this.chunkMapper = chunkMapper;
+        this.embeddingClient = embeddingClient;
+        this.vectorStoreClient = vectorStoreClient;
+        this.config = properties.getRag();
+    }
+
+    @Override
+    public Long indexDocument(String sourcePath, String content) {
+        RagDocument document = new RagDocument();
+        document.setSourcePath(sourcePath);
+        documentMapper.insert(document);
+
+        List<String> pieces = TextSplitter.split(content, config.getChunkSize(), config.getChunkOverlap());
+        for (int i = 0; i < pieces.size(); i++) {
+            String piece = pieces.get(i);
+            RagChunk chunk = new RagChunk();
+            chunk.setDocumentId(document.getId());
+            chunk.setContent(piece);
+            chunk.setChunkIndex(i);
+            chunkMapper.insert(chunk);
+
+            float[] vector = embeddingClient.embed(piece);
+            vectorStoreClient.upsert(UUID.randomUUID().toString(), vector, Map.of(
+                    "document_id", document.getId(),
+                    "chunk_id", chunk.getId(),
+                    "chunk_index", i,
+                    "source_path", sourcePath,
+                    "content", piece));
+        }
+        return document.getId();
+    }
+
+    @Override
+    public List<RagSearchResult> search(String query) {
+        float[] queryVector = embeddingClient.embed(query);
+        return vectorStoreClient.search(queryVector, config.getTopK()).stream()
+                .map(this::toSearchResult)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public String buildContextWithCitations(String query) {
+        List<RagSearchResult> results = search(query);
+        if (results.isEmpty()) {
+            return "";
+        }
+        return results.stream()
+                .map(r -> r.content() + " [来源:" + r.sourcePath() + "#片段" + r.chunkIndex() + "]")
+                .collect(Collectors.joining("\n"));
+    }
+
+    private RagSearchResult toSearchResult(VectorHit hit) {
+        Map<String, Object> payload = hit.payload();
+        return new RagSearchResult(
+                String.valueOf(payload.get("content")),
+                ((Number) payload.get("document_id")).longValue(),
+                String.valueOf(payload.get("source_path")),
+                ((Number) payload.get("chunk_index")).intValue(),
+                hit.score());
+    }
+}

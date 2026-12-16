@@ -1,13 +1,12 @@
 package com.merchantcopilot.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
 public record StreamMessageRequest(
-        @NotBlank(message = "content 不能为空")
-        @Size(min = 1, max = 4000, message = "content 长度必须为 1 到 4000 个字符") String content,
+        /* 允许为空：仅上传文件、不输入文字的场景；空且无附件的请求会在 ChatService 拒绝 */
+        @Size(max = 4000, message = "content 长度不能超过 4000 个字符") String content,
         Boolean regenerate,
         String model,
         @Size(max = 4, message = "一次最多上传 4 张图片") List<String> attachmentIds,
@@ -16,6 +15,7 @@ public record StreamMessageRequest(
         String messageId) {
 
     public StreamMessageRequest {
+        content = content == null ? "" : content;
         if (regenerate == null) {
             regenerate = false;
         }

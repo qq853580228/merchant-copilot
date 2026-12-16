@@ -1,15 +1,17 @@
-import { Alert, Button, Checkbox, Skeleton } from 'antd';
-import type { RefObject, UIEvent } from 'react';
-import type { Virtualizer } from '@tanstack/react-virtual';
-import { MessageBubble } from '@/components/MessageBubble';
+import { Alert, Button, Skeleton } from 'antd';
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject, type UIEvent } from 'react';
+import { measureElement as defaultMeasureElement, useVirtualizer } from '@tanstack/react-virtual';
+import { MessageListItem } from '@/components/MessageList';
+import { streamMeasureHook } from '@/store/streamingMessage';
 import { Welcome } from '@/components/Welcome';
-import type { Message } from '@/types';
+import type { Message, MessageAttachment } from '@/types';
 import type {
   ActiveStream,
   FailureInfo,
   MessageDisplayItem,
   MessageSelectMode,
 } from './messages';
+import '@/styles/ai-widgets.css';
 
 interface ChatMessagesProps {
   scrollRef: RefObject<HTMLDivElement>;
@@ -20,7 +22,6 @@ interface ChatMessagesProps {
   loadFailed: boolean;
   onReload: () => void;
   displayItems: MessageDisplayItem[];
-  virtualizer: Virtualizer<HTMLDivElement, Element>;
   messageGroupMap: Map<string, string[]>;
   selectMode: MessageSelectMode | null;
   selectedMessageIds: Set<string>;
@@ -32,6 +33,26 @@ interface ChatMessagesProps {
   onDelete: (message: Message) => void;
   onToggleSelect: (messageId: string, groupIds: string[]) => void;
   onSelectSuggestion: (question: string) => void;
+  onPreviewAttachment?: (attachment: MessageAttachment) => void;
+}
+
+/** 聊天气泡形状的加载骨架：与真实消息布局一致，避免加载前后跳动 */
+function BubbleSkeleton() {
+  return (
+    <div className="messages-loading" aria-label="消息加载中">
+      <div className="bubble-skeleton is-assistant">
+        <Skeleton.Avatar active size={32} shape="square" />
+        <div className="bubble-skeleton-body">
+          <Skeleton active title={false} paragraph={{ rows: 3, width: ['92%', '76%', '58%'] }} />
+        </div>
+      </div>
+      <div className="bubble-skeleton is-user">
+        <div className="bubble-skeleton-body">
+          <Skeleton active title={false} paragraph={{ rows: 2, width: ['68%', '45%'] }} />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function ChatMessages({
@@ -43,7 +64,6 @@ export function ChatMessages({
   loadFailed,
   onReload,
   displayItems,
-  virtualizer,
   messageGroupMap,
   selectMode,
   selectedMessageIds,
@@ -55,16 +75,115 @@ export function ChatMessages({
   onDelete,
   onToggleSelect,
   onSelectSuggestion,
+  onPreviewAttachment,
 }: ChatMessagesProps) {
+  // 列表渲染性能埋点：消息行真正渲染后记录
+  useEffect(() => {
+    if (displayItems.length > 0) {
+      performance.mark('chat-list-render');
+    }
+  }, [displayItems]);
+
+  // 仅流式输出中/未完成的回答允许重新生成；保持引用稳定以避免气泡重复渲染
+  const canRegenerateMessage = useCallback(
+    (message: Message) =>
+      !activeStream &&
+      message.role === 'assistant' &&
+      message.status !== 'pending' &&
+      message.status !== 'streaming' &&
+      message.status !== 'error' &&
+      message.status !== 'failed',
+    [activeStream],
+  );
+
+  /** 每行最近一次实测行高（key → px）：换 id 补种与未测量行估算的依据 */
+  const rowSizeCacheRef = useRef(new Map<string, number>());
+  /** 最近一次已提交的展示项：下一轮渲染据此识别「同一条消息换了 id」 */
+  const prevDisplayItemsRef = useRef<MessageDisplayItem[] | null>(null);
+
+  /**
+   * 换 id 补种：消息 id 本地临时 id → 服务端 id（发送后 onMeta、流式结束回源）
+   * 会让展示 key 变化，虚拟列表按新 key 查不到行高就退回估算值，总高度瞬间
+   * 塌掉，浏览器随即钳制 scrollTop——阅读位置被拽走（表现为「滚回发送时的位置」）。
+   * 必须在 useVirtualizer 之前补种：本轮 measurements（含 estimateSize）在 hook
+   * 内构建，先写入旧行高，新 key 一开始就拿到正确值——总高度不塌、不触发钳制，
+   * 也不会让 TanStack 按「估算→实测」的假 delta 去平移滚动位置。
+   * 换 id 不改变行顺序，按 index 对齐；纯 ref 写入，重复渲染/渲染中止均无副作用。
+   */
+  const prevItems = prevDisplayItemsRef.current;
+  if (prevItems && prevItems.length === displayItems.length) {
+    for (let index = 0; index < displayItems.length; index += 1) {
+      const prev = prevItems[index];
+      const curr = displayItems[index];
+      if (
+        prev?.type === 'message' &&
+        curr?.type === 'message' &&
+        prev.key !== curr.key &&
+        prev.message.createdAt === curr.message.createdAt &&
+        prev.message.role === curr.message.role
+      ) {
+        const size = rowSizeCacheRef.current.get(prev.key);
+        if (size !== undefined) rowSizeCacheRef.current.set(curr.key, size);
+      }
+    }
+  }
+
+  // 长会话只渲染可视区域附近的消息，避免 Markdown 全量渲染导致滚动卡顿。
+  // 虚拟列表放在列表组件内：流式消息长高触发的测量重渲染只落到这里，
+  // 不再牵连 ChatPage 整页组件（流式期间的固定渲染开销）。
+  const virtualizer = useVirtualizer({
+    count: displayItems.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (index) => {
+      const display = displayItems[index];
+      const cached = display ? rowSizeCacheRef.current.get(display.key) : undefined;
+      if (cached !== undefined) return cached;
+      return display?.type === 'deleted' ? 48 : 160;
+    },
+    overscan: 4,
+    getItemKey: (index) => displayItems[index]?.key ?? index,
+    // 包一层统一记录行高：挂载 ref 与 ResizeObserver 两条测量路径都经过这里，
+    // 流式长高发生在 ResizeObserver 分支，只包 ref 会漏掉增长后的高度
+    measureElement: (node, entry, instance) => {
+      const size = defaultMeasureElement(node, entry, instance);
+      const key = (node as HTMLDivElement).dataset.key;
+      if (key && node.isConnected) rowSizeCacheRef.current.set(key, size);
+      return size;
+    },
+  });
+  // 规则：程序性滚动不得改变滚动位置。关闭 TanStack 行高变化时的启发式滚动
+  // 补偿——它把「视口内这一行长高」也按「上方内容变高」平移视口，阅读模式下
+  // 会把正在读的内容顶走。位置只由贴底钩子、浏览器滚动锚定与用户滚动决定
+  virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false;
+
+  /**
+   * 规则：流式更新高度后及时刷新虚拟列表尺寸。
+   * ResizeObserver 回调要到绘制阶段才触发、React 重渲染又在其后，总高度会晚
+   * 一帧；改为在流式 store 写入后的微任务里（此时新高度已渲染进 DOM、绘制之
+   * 前）同步重测流式行，让 getTotalSize 与滚动判定用的 scrollHeight 同帧一致。
+   */
+  useEffect(() => {
+    if (!activeStream) return;
+    const measure = () => {
+      const node = scrollRef.current?.querySelector<HTMLElement>(
+        `[data-key="${activeStream.assistantId}"]`,
+      );
+      if (node) virtualizer.measureElement(node);
+    };
+    streamMeasureHook.current = measure;
+    return () => {
+      if (streamMeasureHook.current === measure) streamMeasureHook.current = null;
+    };
+  }, [activeStream, virtualizer, scrollRef]);
+
+  useLayoutEffect(() => {
+    prevDisplayItemsRef.current = displayItems;
+  });
+
   return (
     <div className="messages-scroll" ref={scrollRef} onScroll={onScroll}>
       <div className="messages-container" aria-live="polite">
-        {loading && activeId && (
-          <div className="messages-loading">
-            <Skeleton active avatar paragraph={{ rows: 3 }} />
-            <Skeleton active avatar paragraph={{ rows: 2 }} />
-          </div>
-        )}
+        {loading && activeId && <BubbleSkeleton />}
 
         {loadFailed && activeId && (
           <Alert
@@ -93,61 +212,25 @@ export function ChatMessages({
                 <div
                   key={virtualRow.key}
                   data-index={virtualRow.index}
+                  data-key={display.key}
                   ref={virtualizer.measureElement}
                   className="virtual-message-row"
                   style={{ transform: `translateY(${virtualRow.start}px)` }}
                 >
-                  {display.type === 'deleted' ? (
-                    <div className="message-deletion-divider">
-                      你删除了 {display.count} 条消息
-                    </div>
-                  ) : (
-                    (() => {
-                      const item = display.message;
-                      const groupIds = messageGroupMap.get(item.id) ?? [item.id];
-                      const checked =
-                        selectMode === 'delete'
-                          ? selectedMessageIds.has(item.id)
-                          : groupIds.length > 0 &&
-                            groupIds.every((id) => selectedMessageIds.has(id));
-                      return selectMode ? (
-                        <div className={`share-select-row ${checked ? 'is-checked' : ''}`}>
-                          <Checkbox
-                            className="share-select-checkbox"
-                            checked={checked}
-                            aria-label={
-                              selectMode === 'delete' ? '选择要删除的消息' : '选择这组问答'
-                            }
-                            onChange={() => onToggleSelect(item.id, groupIds)}
-                          />
-                          <MessageBubble
-                            message={item}
-                            error={failures[item.id]}
-                            canRegenerate={false}
-                            onRetry={onRetry}
-                            onRegenerate={onRegenerate}
-                          />
-                        </div>
-                      ) : (
-                        <MessageBubble
-                          message={item}
-                          error={failures[item.id]}
-                          canRegenerate={
-                            !activeStream &&
-                            item.role === 'assistant' &&
-                            item.status !== 'pending' &&
-                            item.status !== 'streaming' &&
-                            item.status !== 'error' &&
-                            item.status !== 'failed'
-                          }
-                          onRetry={onRetry}
-                          onRegenerate={onRegenerate}
-                          onShare={onShare}
-                          onDelete={onDelete}
-                        />
-                      );
-                    })()
-                  )}
+                  <MessageListItem
+                    display={display}
+                    messageGroupMap={messageGroupMap}
+                    selectMode={selectMode}
+                    selectedMessageIds={selectedMessageIds}
+                    failures={failures}
+                    canRegenerate={canRegenerateMessage}
+                    onToggleSelect={onToggleSelect}
+                    onRetry={onRetry}
+                    onRegenerate={onRegenerate}
+                    onShare={onShare}
+                    onDelete={onDelete}
+                    onPreviewAttachment={onPreviewAttachment}
+                  />
                 </div>
               );
             })}

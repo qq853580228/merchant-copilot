@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.merchantcopilot.rag.repository.mapper.RagChunkMapper">
+
+  <insert id="insert" parameterType="com.merchantcopilot.rag.entity.RagChunk"
+          useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO rag_chunk (document_id, content, chunk_index)
+    VALUES (#{documentId}, #{content}, #{chunkIndex})
+  </insert>
+
+  <select id="selectByDocumentId" resultType="com.merchantcopilot.rag.entity.RagChunk">
+    SELECT id, document_id, content, chunk_index, create_time, update_time, deleted
+    FROM rag_chunk WHERE document_id = #{documentId} AND deleted = 0
+    ORDER BY chunk_index
+  </select>
+
+</mapper>

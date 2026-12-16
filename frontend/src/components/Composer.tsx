@@ -2,8 +2,10 @@ import { CloseOutlined, PaperClipOutlined, SendOutlined, StopOutlined } from '@a
 import { Button, Image, Input, Select, Switch, Upload } from 'antd';
 import type { KeyboardEvent } from 'react';
 import { AttachmentIcon } from '@/components/AttachmentIcon';
+import { AttachmentPreviewGroup } from '@/components/AttachmentPreviewGroup';
 import type { AiModel, MessageAttachment } from '@/types/chat';
 import { isImageAttachment } from '@/utils/attachments';
+import { toast } from '@/utils/toast';
 
 const MAX_LENGTH = 4000;
 const ACCEPT_TYPES =
@@ -24,6 +26,7 @@ interface ComposerProps {
   onThinkingChange: (thinking: boolean) => void;
   onUpload: (file: File) => void;
   onRemoveAttachment: (id: string) => void;
+  onPreviewAttachment: (attachment: MessageAttachment) => void;
   onSend: () => void;
   onStop: () => void;
 }
@@ -43,6 +46,7 @@ export function Composer({
   onThinkingChange,
   onUpload,
   onRemoveAttachment,
+  onPreviewAttachment,
   onSend,
   onStop,
 }: ComposerProps) {
@@ -53,6 +57,11 @@ export function Composer({
     value.length <= MAX_LENGTH;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (isStreaming && event.key === 'Enter') {
+      event.preventDefault();
+      toast.warning('对话生成中，请稍后发送');
+      return;
+    }
     if (
       event.key === 'Enter' &&
       !event.shiftKey &&
@@ -80,7 +89,7 @@ export function Composer({
         )}
         {attachments.length > 0 && (
           <div className="composer-attachments">
-            <Image.PreviewGroup>
+            <AttachmentPreviewGroup>
               {attachments.map((attachment) =>
                 isImageAttachment(attachment) ? (
                   <div className="composer-attachment" key={attachment.id}>
@@ -101,18 +110,17 @@ export function Composer({
                   </div>
                 ) : (
                   <div className="composer-attachment is-document" key={attachment.id}>
-                    <a
+                    <button
+                      type="button"
                       className="composer-attachment-doc-link"
-                      href={attachment.url}
-                      target="_blank"
-                      rel="noreferrer"
                       title={`预览 ${attachment.name}`}
+                      onClick={() => onPreviewAttachment(attachment)}
                     >
                       <span className="attachment-file-icon">
                         <AttachmentIcon name={attachment.name} />
                       </span>
                       <span className="attachment-file-name">{attachment.name}</span>
-                    </a>
+                    </button>
                     <button
                       type="button"
                       className="composer-attachment-remove"
@@ -124,7 +132,7 @@ export function Composer({
                   </div>
                 ),
               )}
-            </Image.PreviewGroup>
+            </AttachmentPreviewGroup>
           </div>
         )}
         <Input.TextArea

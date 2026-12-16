@@ -7,7 +7,7 @@ describe('chat utilities', () => {
     expect(getConversationTitle('  店铺利润下滑，\n  应该先排查什么？  ')).toBe(
       '店铺利润下滑， 应该先排查什么？',
     );
-    expect(getConversationTitle('')).toBe('新的经营会话');
+    expect(getConversationTitle('')).toBe('新会话');
 
     const title = getConversationTitle('这是一个特别长的经营问题🙂'.repeat(5));
     expect(Array.from(title)).toHaveLength(21);

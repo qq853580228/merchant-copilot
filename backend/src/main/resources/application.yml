@@ -10,9 +10,11 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   flyway:
     enabled: true
-    # init.sql 会先建表：用 baseline 让 Flyway 接管既有 schema，V1 脚本保持幂等
+    # 存量库由 init.sql 建表（结构等价于 V1~V6，V2~V6 的 ALTER 非幂等不能重放），
+    # 无历史表时 baseline 到 6，之后只执行 V7 及以后的迁移；
+    # 全新空库不走 baseline，按 V1→V7 顺序完整建库
     baseline-on-migrate: true
-    baseline-version: 0
+    baseline-version: 6
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -39,29 +41,43 @@ spring:
 mybatis:
   configuration:
     map-underscore-to-camel-case: true
+  mapper-locations: classpath*:com/merchantcopilot/**/mapper/*.xml
 
 app:
   ai:
+    ollama:
+      default-chat-model: qwen2.5vl:3b
     # 前端可切换的模型清单；默认模型由 spring.ai.openai.chat.model 决定
     models:
-      - id: qwen-plus
-        label: 通义千问 Plus
-        description: 均衡质量与速度，百炼免费额度可用
-      - id: qwen-turbo
-        label: 通义千问 Turbo
-        description: 响应更快，适合日常问答
-      - id: qwen-flash
-        label: 通义千问 Flash
-        description: 轻量快速，成本更低
-      - id: qwen-max
-        label: 通义千问 Max
-        description: 复杂推理，额度有限
-      - id: qwen-vl-plus
-        label: 通义千问 VL Plus
-        description: 支持图片理解，适合分析经营截图
+      # - id: qwen-plus
+      #   label: 通义千问 Plus
+      #   description: 均衡质量与速度，百炼免费额度可用
+      # - id: qwen-turbo
+      #   label: 通义千问 Turbo
+      #   description: 响应更快，适合日常问答
+      # - id: qwen-flash
+      #   label: 通义千问 Flash
+      #   description: 轻量快速，成本更低
+      # - id: qwen-max
+      #   label: 通义千问 Max
+      #   description: 复杂推理，额度有限
+      # - id: qwen-vl-plus
+      #   label: 通义千问 VL Plus
+      #   description: 支持图片理解，适合分析经营截图
+      - id: qwen2.5vl:3b
+        label: Qwen2.5-VL-3B 本地 (Ollama)
+        description: 轻量视觉语言模型，支持图片理解，消耗本机显卡
+      - id: qwen2.5:7b-instruct
+        label: Qwen2.5-7B 本地 (Ollama)
+        description: 本地大模型，无需API密钥，消耗本机显卡
   upload:
     # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）
     dir: ${UPLOAD_DIR:./data/uploads}
+  preview:
+    # 文档转 PDF 预览（docx/xlsx 等，jodconverter + LibreOffice）；未安装 LibreOffice 时前端自动降级
+    enabled: ${DOC_PREVIEW_ENABLED:true}
+    # LibreOffice 安装目录，留空自动探测标准安装路径
+    office-home: ${LIBREOFFICE_HOME:}
     cleanup:
       # 定时清理未被任何消息引用的上传文件（如消息/会话删除后的残留）
       enabled: ${UPLOAD_CLEANUP_ENABLED:true}
@@ -95,7 +111,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   endpoint:
     health:
       show-details: never

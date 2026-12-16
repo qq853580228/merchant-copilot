@@ -15,8 +15,8 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 12px;
   align-items: center;
-  min-height: 72px;
-  padding: 12px 28px;
+  padding: 0 12px;
+  min-height: 54px;
   background: rgba(255, 255, 255, 0.82);
   border-bottom: 1px solid rgba(231, 234, 240, 0.9);
   backdrop-filter: blur(12px);
@@ -139,7 +139,7 @@
   max-width: 920px;
   min-height: 100%;
   margin: 0 auto;
-  padding: 30px 30px 24px;
+  padding: 16px 16px 8px;
 }
 
 .messages-loading {
@@ -152,7 +152,6 @@
 .message-row {
   display: flex;
   width: 100%;
-  margin-bottom: 27px;
 }
 
 .virtual-message-list {
@@ -165,11 +164,13 @@
   top: 0;
   left: 0;
   width: 100%;
-  padding-bottom: 27px;
+  /* 行间距放在这里（而非子元素 margin）：padding 会被 measureElement 计入行高 */
+  padding-bottom: 12px;
 }
 
-/* 行间距由虚拟列表的 padding 承担，保证 measureElement 高度包含间距 */
-.virtual-message-row .message-row {
+/* 行间距由 .virtual-message-row 的 padding 承担，避免与 measureElement 测量的行高叠加 */
+.virtual-message-row .message-row,
+.virtual-message-row .user-message {
   margin-bottom: 0;
 }
 
@@ -182,25 +183,35 @@
   user-select: none;
 }
 
-.user-message {
-  justify-content: flex-end;
-  padding-left: 18%;
+.share-message .message-footer {
+  opacity: 1;
 }
 
-.user-bubble {
-  max-width: 680px;
-  padding: 12px 16px 8px;
-  color: #fff;
-  background: linear-gradient(135deg, #3b65ed, #3157d9);
-  border-radius: 15px 15px 4px 15px;
-  box-shadow: 0 4px 14px rgba(49, 87, 217, 0.12);
+/* 普通文档流中的用户消息（分享页 / 分享预览）：补回行间距；
+   虚拟列表内由 .virtual-message-row 的 padding 承担，此处需置零防止叠加 */
+.user-message {
+  margin-bottom: 4px;
 }
 
 .user-message-content {
+  display: flex;
+  justify-content: flex-end;
   font-size: var(--text-base);
   line-height: 1.75;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
+}
+
+.user-message-content-wrap {
+  max-width: 680px;
+  width: fit-content;
+  padding: 8px 16px;
+  color: rgba(0, 0, 0, 0.85);
+  background: #0000000a;
+  border-radius: 12px;
+}
+
+.user-message-content-text {
+  max-width: 680px;
+  width: fit-content;
 }
 
 .user-bubble time {
@@ -242,13 +253,16 @@
 }
 
 .user-bubble:hover .user-share-button,
-.user-share-button:focus-visible {
+.user-share-button:focus-visible,
+.user-message-main:hover .message-footer,
+.assistant-body:hover .message-footer {
   opacity: 1;
 }
 
 .user-share-button:hover {
   color: #fff;
 }
+
 
 @media (hover: none) {
   .user-share-button {
@@ -259,27 +273,28 @@
 .assistant-message {
   gap: 11px;
   align-items: flex-start;
-  padding-right: 5%;
+  /* padding-right: 5%; */
 }
 
 .assistant-avatar {
   display: grid;
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
   margin-top: 1px;
   place-items: center;
   color: #fff;
   font-size: var(--text-base);
-  background: linear-gradient(145deg, #5276ed, #7655d9);
-  border: 3px solid #fff;
+  background: linear-gradient(145deg, #4977ff, #6246d9);
+  /* border: 3px solid #fff; */
   border-radius: 10px;
-  box-shadow: 0 3px 10px rgba(76, 85, 170, 0.16);
+  /* box-shadow: 0 3px 10px rgba(76, 85, 170, 0.16); */
 }
 
 .assistant-body {
   flex: 1;
   min-width: 0;
+  /* margin-bottom: 8px; */
 }
 
 .assistant-heading {
@@ -287,7 +302,6 @@
   gap: 8px;
   align-items: center;
   min-height: 29px;
-  margin-bottom: 6px;
 }
 
 .assistant-heading strong {
@@ -340,6 +354,12 @@
   font-size: var(--text-2xs);
   list-style: none;
   cursor: pointer;
+  border-radius: 9px;
+  transition: background 0.15s ease;
+}
+
+.reasoning-panel summary:hover {
+  background: #f1f4fa;
 }
 
 .reasoning-panel summary::-webkit-details-marker {
@@ -347,9 +367,20 @@
 }
 
 .reasoning-panel summary em {
-  margin-left: auto;
   color: #98a2b5;
   font-style: normal;
+}
+
+/* 展开/收起指示箭头：收起朝右，展开后旋转 90° 朝下 */
+.reasoning-panel summary .reasoning-arrow {
+  margin-left: 8px;
+  color: #98a2b5;
+  font-size: 10px;
+  transition: transform 0.2s ease;
+}
+
+.reasoning-panel[open] summary .reasoning-arrow {
+  transform: rotate(90deg);
 }
 
 .reasoning-content {
@@ -360,11 +391,26 @@
   font-size: var(--text-xs);
   line-height: 1.75;
   white-space: pre-wrap;
+  /* 展开时轻量浮现（details 关闭后重新打开会重新播放） */
+  animation: reasoning-reveal 0.18s ease;
+}
+
+@keyframes reasoning-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .assistant-content {
   min-height: 28px;
   padding: 13px 17px;
+  margin-top: 6px;
   color: #354056;
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid #e4e8f0;
@@ -406,18 +452,8 @@
   font-style: normal;
 }
 
-.stream-cursor {
-  display: inline-block;
-  width: 2px;
-  height: 15px;
-  margin: 3px 0 -2px 3px;
-  background: #4e6fe0;
-  border-radius: 1px;
-  animation: blink 0.85s infinite;
-}
-
 .message-error.ant-alert {
-  margin-top: 8px;
+  /* margin-top: 8px; */
   padding: 9px 11px;
   font-size: var(--text-2xs);
   border-radius: 8px;
@@ -431,9 +467,16 @@
 .message-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  width: 100%;
   min-height: 29px;
   margin-top: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.user-message-footer {
+  justify-content: flex-end;
 }
 
 .message-metrics {
@@ -442,6 +485,7 @@
   align-items: center;
   color: #9aa3b3;
   font-size: var(--text-2xs);
+  padding-right: 4px;
 }
 
 .message-metrics > span {

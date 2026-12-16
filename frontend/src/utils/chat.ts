@@ -9,7 +9,7 @@ export function createClientMessageId(): string {
 
 export function getConversationTitle(content: string, maxLength = 20): string {
   const normalized = content.trim().replace(/\s+/g, ' ');
-  if (!normalized) return '新的经营会话';
+  if (!normalized) return '新会话';
 
   const characters = Array.from(normalized);
   return characters.length > maxLength ? `${characters.slice(0, maxLength).join('')}…` : normalized;
@@ -41,9 +41,14 @@ export function formatConversationTime(value: string): string {
   });
 }
 
-export function findPreviousUserContent(messages: Message[], assistantIndex: number): string {
+/** 找到助手消息之前的用户提问；重新生成时需要整条消息（正文可能为空、内容在附件里） */
+export function findPreviousUserMessage(messages: Message[], assistantIndex: number): Message | null {
   for (let index = assistantIndex - 1; index >= 0; index -= 1) {
-    if (messages[index].role === 'user') return messages[index].content;
+    if (messages[index].role === 'user') return messages[index];
   }
-  return '';
+  return null;
+}
+
+export function findPreviousUserContent(messages: Message[], assistantIndex: number): string {
+  return findPreviousUserMessage(messages, assistantIndex)?.content ?? '';
 }

@@ -1,3 +1,5 @@
+import type { RagReference } from './sse';
+
 export interface Conversation {
   id: string;
   title: string;
@@ -16,6 +18,14 @@ export interface ConversationPage {
 }
 
 export type MessageRole = 'user' | 'assistant';
+
+/**
+ * 单条消息在列表中的展示分段：
+ * - full：附件与文字合在同一个气泡
+ * - attachments：仅附件气泡
+ * - content：仅文字气泡
+ */
+export type MessageSegment = 'full' | 'attachments' | 'content';
 
 export type AttachmentKind = 'image' | 'document';
 
@@ -42,6 +52,8 @@ export interface Message {
   reasoningMs?: number | null;
   attachments?: MessageAttachment[] | null;
   reasoning?: string | null;
+  /** RAG 引用来源（来自流式 meta 事件，刷新后不落库） */
+  references?: RagReference[] | null;
   /** 已被用户删除（软删除），仅用于在对话内展示删除痕迹 */
   deleted?: boolean;
 }
@@ -51,6 +63,8 @@ export interface StreamMeta {
   /** 本轮用户消息在服务端持久化后的真实 id，用于替换前端的临时 id */
   userMessageId?: string;
   model: string;
+  /** RAG 检索命中的引用，空数组表示未开启 RAG 或未命中 */
+  references?: RagReference[];
 }
 
 export interface StreamDone {

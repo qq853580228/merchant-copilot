@@ -5,10 +5,6 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\
 export const REQUEST = {
   DEFAULT_TIMEOUT: 15_000,
   MAX_CONCURRENCY: 6,
-  MAX_RETRY: 2,
-  /** 首次重试基准等待时间，后续按 2 倍递增并叠加随机抖动 */
-  RETRY_BASE_DELAY: 1_000,
-  RETRY_MAX_DELAY: 5_000,
 } as const;
 
 export const API_PATH = {
@@ -20,6 +16,7 @@ export const API_PATH = {
     `/api/conversations/${encodeURIComponent(id)}/messages/stream`,
   stopMessage: (id: string, messageId: string) =>
     `/api/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/stop`,
+  sseResume: (id: string) => `/api/sse/resume?conversationId=${encodeURIComponent(id)}`,
   conversationShare: (id: string) => `/api/conversations/${encodeURIComponent(id)}/share`,
   sharedConversation: (token: string) => `/api/share/${encodeURIComponent(token)}`,
 
@@ -32,6 +29,9 @@ export const API_PATH = {
 
   aiModels: '/api/ai/models',
   uploadFile: '/api/uploads/files',
+
+  feedback: '/api/feedback',
+  report: '/api/report',
 
   analyticsSummary: (days: number) => `/api/analytics/summary?days=${days}`,
   analyticsTrend: (days: number) => `/api/analytics/trend?days=${days}`,

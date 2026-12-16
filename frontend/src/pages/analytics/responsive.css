@@ -14,6 +14,10 @@
     grid-template-columns: 1fr;
   }
 
+  .analytics-panel {
+    min-width: 0;
+  }
+
   .analytics-tools {
     width: 100%;
   }

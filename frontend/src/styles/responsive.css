@@ -8,11 +8,6 @@
     width: 232px;
   }
 
-  .messages-container {
-    padding-right: 22px;
-    padding-left: 22px;
-  }
-
   .suggestion-card {
     min-height: 196px;
     padding-right: 14px;
@@ -25,6 +20,11 @@
 }
 
 @media (max-width: 800px) {
+  /* 移动端恢复顶栏（品牌 + 抽屉入口）；桌面端为左侧边栏布局 */
+  .app-topbar {
+    display: flex;
+  }
+
   .app-desktop-sidebar {
     display: none;
   }
@@ -58,20 +58,8 @@
     padding: 0 14px;
   }
 
-  .app-workspace {
-    height: calc(100vh - 58px);
-    height: calc(100dvh - 58px);
-  }
-
   .app-brand-area {
     gap: 8px;
-  }
-
-  .app-brand-logo {
-    width: 32px;
-    height: 32px;
-    font-size: var(--text-lg);
-    border-radius: 9px;
   }
 
   .app-brand-copy strong {
@@ -112,10 +100,6 @@
   .context-title h2 {
     max-width: 74vw;
     font-size: var(--text-sm);
-  }
-
-  .messages-container {
-    padding: 20px 14px 18px;
   }
 
   .welcome-page {
@@ -194,34 +178,110 @@
     margin-bottom: 21px;
   }
 
+  /* ── 用户消息：去掉左侧缩进，气泡占满可用宽度 ── */
   .user-message {
-    padding-left: 12%;
+    padding-left: 0;
+  }
+
+  .user-message .message-footer {
+    opacity: 1;
+  }
+
+  .user-message-main {
+    max-width: 100%;
+    min-width: 0;
   }
 
   .user-bubble {
-    padding: 10px 13px 7px;
+    max-width: 100%;
+    padding: 10px 13px;
+    border-radius: 14px 14px 4px 14px;
   }
 
   .user-message-content,
   .markdown-body {
-    font-size: var(--text-sm);
+    font-size: var(--text-base);
   }
 
+  .user-message-content {
+    line-height: 1.7;
+  }
+
+  .user-attachments {
+    gap: 6px;
+  }
+
+  .user-attachment {
+    width: 84px;
+    height: 84px;
+    border-radius: 10px;
+  }
+
+  .user-attachment-doc {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* 用户消息底部：时间与操作一起靠右，避免撑宽短气泡 */
+  .user-message-footer {
+    gap: 2px 8px;
+    min-height: 0;
+    margin-top: 2px;
+  }
+
+  .user-message-footer .message-metrics {
+    flex: 0 0 auto;
+    min-width: 0;
+    margin-right: 2px;
+  }
+
+  .user-message-footer .message-actions {
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 0;
+  }
+
+  .user-message-footer .message-action.ant-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    font-size: var(--text-xs);
+  }
+
+  /* 头像不再独占一列：与标题同行，正文/底部操作占满整行 */
   .assistant-message {
-    gap: 8px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 0;
+    align-items: center;
+  }
+
+  .assistant-body {
+    display: contents;
   }
 
   .assistant-avatar {
-    flex-basis: 28px;
-    width: 28px;
-    height: 28px;
+    grid-row: 1;
+    grid-column: 1;
+    width: 24px;
+    height: 24px;
+    margin-top: 0;
     font-size: var(--text-xs);
     border-radius: 8px;
   }
 
   .assistant-heading {
+    grid-row: 1;
+    grid-column: 2;
     min-height: 26px;
-    margin-bottom: 4px;
+  }
+
+  .assistant-body > .reasoning-panel,
+  .assistant-body > .assistant-content,
+  .assistant-body > .message-error,
+  .assistant-body > .message-footer {
+    grid-column: 1 / -1;
   }
 
   .model-tag.ant-tag {
@@ -230,15 +290,39 @@
 
   .assistant-content {
     padding: 11px 12px;
+    border-radius: 4px 14px 14px 14px;
   }
 
-  .message-metrics {
-    gap: 8px;
-    font-size: var(--text-2xs);
+  /* ── AI 回答底部：指标可折行，操作按钮靠右并放大点按区域 ── */
+  .assistant-message .message-footer {
+    flex-wrap: wrap;
+    gap: 0 6px;
+    min-height: 0;
+    margin-top: 2px;
+    opacity: 1;
   }
 
+  .assistant-message .message-metrics {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    min-width: 0;
+    gap: 2px 10px;
+    color: #8a94a7;
+  }
+
+  .assistant-message .message-actions {
+    flex: 0 0 auto;
+    gap: 1px;
+  }
+
+  .assistant-message .message-action.ant-btn {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    font-size: var(--text-sm);
+  }
   .composer-area {
-    padding: 8px 10px 9px;
+    padding: 0 10px 10px;
   }
 
   .composer-shell {
@@ -250,12 +334,17 @@
     font-size: var(--text-sm);
   }
 
+  /* 工具栏一行放不下：允许换行，放不下时“字数 + 发送”整体换到第二行右对齐，
+     避免被 composer-shell 的 overflow: hidden 裁切 */
   .composer-toolbar {
-    padding: 3px 7px 7px 11px;
+    flex-wrap: wrap;
+    row-gap: 5px;
+    padding: 3px 9px 8px 11px;
   }
 
   .composer-toolbar-left {
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
     min-width: 0;
   }
 
@@ -263,27 +352,14 @@
     max-width: 118px;
   }
 
+  /* 触屏设备没有实体键盘，快捷键提示占位无意义 */
   .keyboard-hint {
-    font-size: 0;
-  }
-
-  .keyboard-hint kbd {
-    font-size: var(--text-2xs);
-  }
-
-  .keyboard-hint kbd:first-child::after {
-    content: ' 发送';
-    font-size: var(--text-2xs);
-  }
-
-  .keyboard-hint kbd:nth-of-type(2),
-  .keyboard-hint kbd:nth-of-type(3),
-  .hint-divider {
     display: none;
   }
 
   .composer-actions {
     gap: 8px;
+    margin-left: auto;
   }
 
   .composer-disclaimer {

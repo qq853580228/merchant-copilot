@@ -17,7 +17,7 @@ public interface MessageMapper {
 
     String COLUMNS = """
             id, conversation_id, message_role AS role, content, message_status AS status,
-            model, created_at, duration_ms, ttft_ms, reasoning_ms, attachments, deleted
+            model, created_at, duration_ms, ttft_ms, reasoning_ms, reasoning, attachments, deleted
             """;
 
     @Select("SELECT " + COLUMNS + " FROM ai_message WHERE conversation_id = #{conversationId} "
@@ -31,6 +31,13 @@ public interface MessageMapper {
     @Select("SELECT " + COLUMNS + " FROM ai_message WHERE conversation_id = #{conversationId} "
             + "ORDER BY created_at DESC, message_role ASC, id DESC LIMIT #{limit}")
     List<Message> findLatestPage(@Param("conversationId") String conversationId, @Param("limit") int limit);
+
+    /** 指定时间点（含）之前的最近消息：重新生成时只取目标轮次及之前的内容，保留的后续消息不进上下文 */
+    @Select("SELECT " + COLUMNS + " FROM ai_message WHERE conversation_id = #{conversationId} "
+            + "AND deleted = 0 AND created_at <= #{createdAt} "
+            + "ORDER BY created_at DESC, message_role ASC, id DESC LIMIT #{limit}")
+    List<Message> findRecentUpTo(@Param("conversationId") String conversationId,
+            @Param("createdAt") Instant createdAt, @Param("limit") int limit);
 
     @Select("SELECT " + COLUMNS + " FROM ai_message WHERE conversation_id = #{conversationId} "
             + "AND (created_at < #{createdAt} OR (created_at = #{createdAt} AND id < #{id})) "
@@ -50,7 +57,7 @@ public interface MessageMapper {
             <script>
             UPDATE ai_message
             SET deleted = 1, content = '', attachments = NULL,
-                model = NULL, reasoning_ms = NULL, duration_ms = NULL, ttft_ms = NULL
+                model = NULL, reasoning = NULL, reasoning_ms = NULL, duration_ms = NULL, ttft_ms = NULL
             WHERE conversation_id = #{conversationId}
               AND id IN
               <foreach collection='ids' item='id' open='(' separator=',' close=')'>
@@ -75,9 +82,9 @@ public interface MessageMapper {
 
     @Insert("""
             INSERT INTO ai_message (id, conversation_id, message_role, content, message_status,
-                model, created_at, duration_ms, ttft_ms, reasoning_ms, attachments)
+                model, created_at, duration_ms, ttft_ms, reasoning_ms, reasoning, attachments)
             VALUES (#{id}, #{conversationId}, #{role}, #{content}, #{status},
-                #{model}, #{createdAt}, #{durationMs}, #{ttftMs}, #{reasoningMs}, #{attachments})
+                #{model}, #{createdAt}, #{durationMs}, #{ttftMs}, #{reasoningMs}, #{reasoning}, #{attachments})
             """)
     int insert(Message message);
 
@@ -90,25 +97,27 @@ public interface MessageMapper {
     int deleteAssistantTail(@Param("conversationId") String conversationId,
             @Param("createdAt") Instant createdAt);
 
-    /** 保留指定用户消息，删除其后的所有消息（含后续轮次） */
-    @Delete("""
-            DELETE FROM ai_message
-            WHERE conversation_id = #{conversationId}
-              AND id <> #{keepMessageId}
-              AND created_at >= #{createdAt}
+    /**
+     * 重新生成：原地清空目标助手消息的旧内容并回到生成中。
+     * 保留原 id 与 created_at，既不改动该轮之后的消息，也保证新回答仍排在原位置。
+     */
+    @Update("""
+            UPDATE ai_message
+            SET content = '', message_status = 'streaming', model = #{model},
+                duration_ms = NULL, ttft_ms = NULL, reasoning_ms = NULL, reasoning = NULL
+            WHERE id = #{id} AND message_role = 'ASSISTANT'
             """)
-    int deleteAfter(@Param("conversationId") String conversationId,
-            @Param("createdAt") Instant createdAt,
-            @Param("keepMessageId") String keepMessageId);
+    int resetForRegeneration(@Param("id") String id, @Param("model") String model);
 
     @Update("""
             UPDATE ai_message
             SET content = #{content}, message_status = #{status}, model = #{model},
-                duration_ms = #{durationMs}, ttft_ms = #{ttftMs}, reasoning_ms = #{reasoningMs}
+                duration_ms = #{durationMs}, ttft_ms = #{ttftMs}, reasoning_ms = #{reasoningMs},
+                reasoning = #{reasoning}
             WHERE id = #{id} AND message_role = 'ASSISTANT' AND message_status = 'streaming'
             """)
     int completeStreaming(@Param("id") String id, @Param("content") String content,
             @Param("status") MessageStatus status, @Param("model") String model,
             @Param("durationMs") Long durationMs, @Param("ttftMs") Long ttftMs,
-            @Param("reasoningMs") Long reasoningMs);
+            @Param("reasoningMs") Long reasoningMs, @Param("reasoning") String reasoning);
 }

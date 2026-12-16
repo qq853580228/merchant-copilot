@@ -3,7 +3,7 @@
 import axios, { type AxiosResponse } from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { http, plainHttp, unwrap } from './http';
+import { http, isRetryableError, plainHttp, unwrap } from './http';
 import { API_PATH } from '@/constants/api';
 
 // 用 vi.hoisted 避免 vi.mock 工厂在变量声明前引用导致 TDZ
@@ -73,25 +73,29 @@ describe('unwrap', () => {
   });
 });
 
-describe('失败重试 + 指数退避', () => {
-  it('幂等 GET 遇到 500 最多重试 MAX_RETRY 次后成功', async () => {
-    mock
-      .onGet('/api/retry')
-      .replyOnce(500)
-      .onGet('/api/retry')
-      .replyOnce(500)
-      .onGet('/api/retry')
-      .replyOnce(200, { ok: true });
-
-    const res = await http.get('/api/retry');
-    expect(res.data).toEqual({ ok: true });
-    expect(mock.history.get).toHaveLength(3);
+describe('失败不自动重试（交由 React Query 统一控制）', () => {
+  it('GET 遇到 500 不自动重试，仅发起一次请求', async () => {
+    mock.onGet('/api/retry').replyOnce(500);
+    await expect(http.get('/api/retry')).rejects.toBeDefined();
+    expect(mock.history.get).toHaveLength(1);
   });
 
-  it('非幂等 POST 遇到 500 不重试', async () => {
+  it('POST 遇到 500 不自动重试，仅发起一次请求', async () => {
     mock.onPost('/api/mutate').replyOnce(500);
     await expect(http.post('/api/mutate', {})).rejects.toBeDefined();
     expect(mock.history.post).toHaveLength(1);
+  });
+
+  it('isRetryableError：网络错误与 502/503/504 可重试，500/429 及其它不重试', () => {
+    expect(isRetryableError(undefined)).toBe(true);
+    expect(isRetryableError(null)).toBe(true);
+    expect(isRetryableError({})).toBe(true);
+    expect(isRetryableError({ response: { status: 502 } })).toBe(true);
+    expect(isRetryableError({ response: { status: 503 } })).toBe(true);
+    expect(isRetryableError({ response: { status: 504 } })).toBe(true);
+    expect(isRetryableError({ response: { status: 500 } })).toBe(false);
+    expect(isRetryableError({ response: { status: 429 } })).toBe(false);
+    expect(isRetryableError({ response: { status: 404 } })).toBe(false);
   });
 });
 

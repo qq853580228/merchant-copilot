@@ -29,6 +29,11 @@ if (typeof window !== 'undefined') {
   if (!('ResizeObserver' in window)) {
     (window as unknown as { ResizeObserver: typeof ResizeObserverStub }).ResizeObserver = ResizeObserverStub;
   }
+
+  // jsdom 未实现 Element.scrollTo，聊天页自动滚底会在 rAF 里抛未捕获异常
+  if (typeof Element !== 'undefined' && typeof Element.prototype.scrollTo !== 'function') {
+    Element.prototype.scrollTo = () => {};
+  }
 }
 
 // 使用非全局 afterEach 时 RTL 不会自动注册清理，显式清理避免同文件用例间 DOM 累积

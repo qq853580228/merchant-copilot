@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.merchantcopilot.sse.repository.mapper.StreamTaskMapper">
+
+  <insert id="insert" parameterType="com.merchantcopilot.sse.entity.StreamTask"
+          useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO sse_stream_task (conversation_id, status, buffer)
+    VALUES (#{conversationId}, #{status}, #{buffer})
+  </insert>
+
+  <select id="selectByConversationIdAndStatus" resultType="com.merchantcopilot.sse.entity.StreamTask">
+    SELECT id, conversation_id, status, buffer, create_time, update_time, deleted
+    FROM sse_stream_task
+    WHERE conversation_id = #{conversationId} AND status = #{status} AND deleted = 0
+    ORDER BY id DESC
+    LIMIT 1
+  </select>
+
+  <select id="selectLatestByConversationId" resultType="com.merchantcopilot.sse.entity.StreamTask">
+    SELECT id, conversation_id, status, buffer, create_time, update_time, deleted
+    FROM sse_stream_task
+    WHERE conversation_id = #{conversationId} AND deleted = 0
+    ORDER BY id DESC
+    LIMIT 1
+  </select>
+
+  <update id="updateBuffer">
+    UPDATE sse_stream_task SET buffer = #{buffer} WHERE id = #{id}
+  </update>
+
+  <update id="updateStatus">
+    UPDATE sse_stream_task SET status = #{status} WHERE id = #{id}
+  </update>
+
+  <update id="markDeletedBefore">
+    UPDATE sse_stream_task SET deleted = 1
+    WHERE deleted = 0 AND update_time &lt; #{cutoff}
+  </update>
+
+</mapper>

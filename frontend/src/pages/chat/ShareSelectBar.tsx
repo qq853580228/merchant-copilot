@@ -7,9 +7,9 @@ interface ShareSelectBarProps {
   selectedCount: number;
   allSelected: boolean;
   maxShareMessages: number;
-  exporting: boolean;
   sharing: boolean;
   onToggleAll: () => void;
+  /** 打开分享对话预览（普通 HTML），复制/下载图片时才转换 */
   onExportImage: () => void;
   onCopyLink: () => void;
   onDelete: () => void;
@@ -20,7 +20,6 @@ export function ShareSelectBar({
   selectedCount,
   allSelected,
   maxShareMessages,
-  exporting,
   sharing,
   onToggleAll,
   onExportImage,
@@ -46,7 +45,6 @@ export function ShareSelectBar({
           <Button
             icon={<PictureOutlined />}
             disabled={selectedCount === 0}
-            loading={exporting}
             onClick={onExportImage}
           >
             分享图片

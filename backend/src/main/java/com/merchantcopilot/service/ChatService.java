@@ -2,13 +2,23 @@ package com.merchantcopilot.service;
 
 import com.merchantcopilot.ai.ChatModelClient;
 import com.merchantcopilot.ai.ModelChunk;
+import com.merchantcopilot.ai.ModelMessage;
+import com.merchantcopilot.aitone.service.contract.ToneFilter;
 import com.merchantcopilot.config.AiProperties;
 import com.merchantcopilot.dto.ChatEventPayloads;
 import com.merchantcopilot.dto.StreamMessageRequest;
+import com.merchantcopilot.exception.ChatRequestException;
+import com.merchantcopilot.exception.ConversationNotFoundException;
+import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
+import com.merchantcopilot.rag.dto.RagSearchResult;
+import com.merchantcopilot.rag.service.contract.RagService;
 import com.merchantcopilot.security.CurrentUserService;
+import com.merchantcopilot.sse.service.contract.StreamTaskService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -43,6 +53,27 @@ public class ChatService {
     private final CurrentUserService currentUserService;
     private final AiProperties aiProperties;
     private final FileStorageService fileStorageService;
+    /** 可选 RAG 模块：app.ai.rag.enabled=true 时注入，用于生成前检索知识库 */
+    private ObjectProvider<RagService> ragServices;
+    /** 可选 SSE 续传模块：app.ai.sse.enabled=false 时不存在，聊天主链路不受影响 */
+    private ObjectProvider<StreamTaskService> streamTasks;
+    /** 可选 AI 降噪：app.ai.aitone.enabled=true 时过滤 chunk 级客套话 */
+    private ObjectProvider<ToneFilter> toneFilters;
+
+    @Autowired(required = false)
+    public void setRagServices(ObjectProvider<RagService> ragServices) {
+        this.ragServices = ragServices;
+    }
+
+    @Autowired(required = false)
+    public void setStreamTasks(ObjectProvider<StreamTaskService> streamTasks) {
+        this.streamTasks = streamTasks;
+    }
+
+    @Autowired(required = false)
+    public void setToneFilters(ObjectProvider<ToneFilter> toneFilters) {
+        this.toneFilters = toneFilters;
+    }
 
     public ChatService(ConversationService conversationService, ChatModelClient chatModelClient,
             ChatRateLimiter rateLimiter, CurrentUserService currentUserService, AiProperties aiProperties,
@@ -59,8 +90,54 @@ public class ChatService {
         String owner = String.valueOf(currentUserService.currentUserId());
         rateLimiter.check(owner);
         String model = resolveModel(request.model());
-        List<ResolvedAttachment> attachments = resolveAttachments(request.attachmentIds());
-        PreparedChat prepared = conversationService.prepareChat(conversationId, request, model, owner, attachments);
+        // 重新生成：附件不随请求上行，按目标轮次用户消息落库的附件重新加载文件内容（文件+文本组合提问）
+        List<ResolvedAttachment> attachments = request.regenerate()
+                ? resolveAttachments(conversationService.findRegenerateAttachmentIds(conversationId, request.messageId()))
+                : resolveAttachments(request.attachmentIds());
+        if (request.content().isBlank() && attachments.isEmpty()) {
+            throw new ChatRequestException("消息内容不能为空");
+        }
+
+        // RAG 知识库检索：生成前先搜相关文档，注入引用上下文（仅附件消息没有可检索的正文，跳过）。
+        // 检索结果只拼进模型输入，不改写 request——用户消息落库、标题生成都必须保持原始提问。
+        List<RagSearchResult> ragSearchResults = List.of();
+        String ragContext = "";
+        if (ragServices != null) {
+            RagService ragService = ragServices.getIfAvailable();
+            if (ragService != null && aiProperties.getRag().isEnabled() && !request.content().isBlank()) {
+                try {
+                    // 用原始用户消息内容做检索 query
+                    ragContext = ragService.buildContextWithCitations(request.content());
+                    if (!ragContext.isBlank()) {
+                        // 同时取出引用详情发给前端展示
+                        ragSearchResults = ragService.search(request.content());
+                    }
+                } catch (Exception e) {
+                    log.warn("RAG 检索失败，不影响主流程: {}", e.getMessage());
+                    ragContext = "";
+                }
+            }
+        }
+
+        PreparedChat prepared;
+        try {
+            prepared = conversationService.prepareChat(conversationId, request, model, owner, attachments);
+        } catch (ConversationNotFoundException exception) {
+            // 会话不存在/已删除：交给全局异常处理器返回 404，不能包装成 200 的 SSE 错误事件
+            throw exception;
+        } catch (Exception e) {
+            log.error("准备聊天失败: conversationId={}, error={}", conversationId, e.getMessage(), e);
+            String errorMessage;
+            boolean retryable = true;
+            if (e instanceof IllegalArgumentException) {
+                errorMessage = e.getMessage();
+                retryable = false; // 业务错误不可重试
+            } else {
+                errorMessage = "服务暂时不可用，请稍后重试";
+            }
+            return Flux.just(event("error", new ChatEventPayloads.Error(errorMessage, null, retryable)));
+        }
+
         String messageId = prepared.assistantMessageId();
 
         long startedNanos = System.nanoTime();
@@ -74,8 +151,13 @@ public class ChatService {
         AtomicBoolean finished = new AtomicBoolean();
 
         StringBuilder reasoningSent = new StringBuilder();
+        // meta 先进续传缓冲：刷新后 resume 的客户端靠它拿到 messageId/模型/RAG 引用
+        ServerSentEvent<Object> metaEvent = event("meta",
+                ChatEventPayloads.metaFrom(ragSearchResults, messageId, prepared.userMessageId(), model));
+        publishToStreamTask(conversationId, List.of(metaEvent));
         Flux<ServerSentEvent<Object>> modelEvents = chatModelClient
-                .stream(prepared.messages(), model, request.thinking())
+                .stream(withRagContext(prepared.messages(), ragContext), model, request.thinking())
+                .map(this::filterTone)
                 .doOnNext(chunk -> {
                     captureUsage(chunk, promptTokens, completionTokens);
                     if (chunk.reasoning() != null && !chunk.reasoning().isBlank()) {
@@ -100,32 +182,57 @@ public class ChatService {
                     }
                     return events;
                 })
+                .doOnNext(e -> publishToStreamTask(conversationId, List.of(e)))
                 .concatWith(Mono.fromSupplier(() -> {
                     long durationMs = elapsedMillis(startedNanos);
                     Long measuredTtft = nullableTtft(ttftMs.get());
                     Long measuredReasoning = measuredReasoningMs(reasoningSeen, reasoningMs, startedNanos);
                     finishOnce(finished, messageId, conversationId, answer.toString(), MessageStatus.DONE, model,
-                            durationMs, measuredTtft, measuredReasoning, owner);
-                    return event("done", new ChatEventPayloads.Done(messageId, MessageStatus.DONE.getValue(),
-                            durationMs, measuredTtft, measuredReasoning, promptTokens.get(),
-                            completionTokens.get()));
+                            durationMs, measuredTtft, measuredReasoning,
+                            persistedReasoning(reasoningSeen, reasoningSent), owner);
+                    // done 事件先进缓冲再关任务：resume 客户端需要终态事件判定生成结束
+                    ServerSentEvent<Object> doneEvent = event("done", new ChatEventPayloads.Done(messageId,
+                            MessageStatus.DONE.getValue(), durationMs, measuredTtft, measuredReasoning,
+                            promptTokens.get(), completionTokens.get()));
+                    publishToStreamTask(conversationId, List.of(doneEvent));
+                    completeStreamTask(conversationId);
+                    return doneEvent;
                 }));
 
-        Flux<ServerSentEvent<Object>> generation = Flux.concat(Mono.just(event("meta",
-                new ChatEventPayloads.Meta(messageId, prepared.userMessageId(), model))), modelEvents)
+        Flux<ServerSentEvent<Object>> generation = Flux.concat(Mono.just(metaEvent), modelEvents)
                 .onErrorResume(error -> {
                     long durationMs = elapsedMillis(startedNanos);
                     finishOnce(finished, messageId, conversationId, answer.toString(), MessageStatus.ERROR, model,
                             durationMs, nullableTtft(ttftMs.get()),
-                            measuredReasoningMs(reasoningSeen, reasoningMs, startedNanos), owner);
-                    log.warn("Chat stream failed for message {} ({})", messageId, error.getClass().getSimpleName());
-                    return Mono.just(event("error", new ChatEventPayloads.Error(
-                            "AI 服务暂时不可用，请稍后重试", messageId, true)));
+                            measuredReasoningMs(reasoningSeen, reasoningMs, startedNanos),
+                            persistedReasoning(reasoningSeen, reasoningSent), owner);
+                    log.warn("Chat stream failed for message {}: {}", messageId, error.getMessage(), error);
+
+                    // 根据错误类型返回不同的错误信息
+                    String errorMessage = "AI 服务暂时不可用，请稍后重试";
+                    boolean retryable = true;
+                    if (error instanceof IllegalArgumentException) {
+                        errorMessage = error.getMessage();
+                        retryable = false;
+                    } else if (error.getMessage() != null && error.getMessage().contains("429")) {
+                        errorMessage = "请求过于频繁，请稍后再试";
+                    } else if (error.getMessage() != null && error.getMessage().contains("timeout")) {
+                        errorMessage = "AI 服务响应超时，请稍后重试";
+                    }
+                    ServerSentEvent<Object> errorEvent =
+                            event("error", new ChatEventPayloads.Error(errorMessage, messageId, retryable));
+                    publishToStreamTask(conversationId, List.of(errorEvent));
+                    completeStreamTask(conversationId);
+                    return Mono.just(errorEvent);
                 })
-                .doOnCancel(() -> finishOnce(finished, messageId, conversationId, answer.toString(),
-                        stopRequested.contains(messageId) ? MessageStatus.STOPPED : MessageStatus.DONE, model,
-                        elapsedMillis(startedNanos), nullableTtft(ttftMs.get()),
-                        measuredReasoningMs(reasoningSeen, reasoningMs, startedNanos), owner))
+                .doOnCancel(() -> {
+                    finishOnce(finished, messageId, conversationId, answer.toString(),
+                            stopRequested.contains(messageId) ? MessageStatus.STOPPED : MessageStatus.DONE, model,
+                            elapsedMillis(startedNanos), nullableTtft(ttftMs.get()),
+                            measuredReasoningMs(reasoningSeen, reasoningMs, startedNanos),
+                            persistedReasoning(reasoningSeen, reasoningSent), owner);
+                    completeStreamTask(conversationId);
+                })
                 .doFinally(signal -> {
                     runningGenerations.remove(messageId);
                     stopRequested.remove(messageId);
@@ -189,12 +296,18 @@ public class ChatService {
     }
 
     private void finishOnce(AtomicBoolean finished, String messageId, String conversationId, String content,
-            MessageStatus status, String model, Long durationMs, Long ttftMs, Long reasoningMs, String owner) {
+            MessageStatus status, String model, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning,
+            String owner) {
         if (finished.compareAndSet(false, true)) {
             stopRequested.remove(messageId);
             conversationService.completeMessage(messageId, conversationId, content, status, model, durationMs, ttftMs,
-                    reasoningMs, owner);
+                    reasoningMs, reasoning, owner);
         }
+    }
+
+    /** 思考过程全文：reasoningSent 累计了所有已发送的推理片段，无推理内容时落 NULL */
+    private static String persistedReasoning(AtomicBoolean reasoningSeen, StringBuilder reasoningSent) {
+        return reasoningSeen.get() ? reasoningSent.toString() : null;
     }
 
     /** 没有推理内容时返回 null；推理已开始但没有正文（中断）时按当前耗时计算 */
@@ -240,6 +353,66 @@ public class ChatService {
 
     private static Long nullableTtft(long value) {
         return value < 0 ? null : value;
+    }
+
+    /** chunk 级客套话过滤：仅移除模板话术，不动业务数字/引用/工具数据 */
+    private ModelChunk filterTone(ModelChunk chunk) {
+        if (toneFilters == null || chunk.content() == null || chunk.content().isEmpty()) {
+            return chunk;
+        }
+        ToneFilter filter = toneFilters.getIfAvailable();
+        if (filter == null) {
+            return chunk;
+        }
+        String filtered = filter.filterChunk(chunk.content());
+        if (filtered.equals(chunk.content())) {
+            return chunk;
+        }
+        return new ModelChunk(filtered, chunk.promptTokens(), chunk.completionTokens(), chunk.reasoning());
+    }
+
+    /**
+     * 把 RAG 检索上下文拼到模型输入的最后一条用户消息上（与附件文档同样的拼接位置）。
+     * 只作用于发给模型的上下文，不落库——用户气泡与标题始终展示原始提问。
+     */
+    private static List<ModelMessage> withRagContext(List<ModelMessage> context, String ragContext) {
+        if (ragContext == null || ragContext.isBlank()) {
+            return context;
+        }
+        List<ModelMessage> updated = new ArrayList<>(context);
+        for (int index = updated.size() - 1; index >= 0; index--) {
+            ModelMessage message = updated.get(index);
+            if (message.role() == MessageRole.USER) {
+                String base = message.content() == null ? "" : message.content();
+                String content = base.isBlank() ? ragContext : base + "\n\n【参考文档】\n" + ragContext;
+                updated.set(index, new ModelMessage(message.role(), content, message.images()));
+                break;
+            }
+        }
+        return List.copyOf(updated);
+    }
+
+    /** SSE 续传埋点：模块关闭或缓冲区写入失败时静默降级，聊天主链路不受影响 */
+    private void publishToStreamTask(String conversationId, List<ServerSentEvent<Object>> events) {
+        if (streamTasks == null) {
+            return;
+        }
+        try {
+            streamTasks.ifAvailable(service -> service.publish(conversationId, events));
+        } catch (Exception e) {
+            log.warn("SSE 缓冲写入失败（不影响生成）: {}", e.getMessage());
+        }
+    }
+
+    private void completeStreamTask(String conversationId) {
+        if (streamTasks == null) {
+            return;
+        }
+        try {
+            streamTasks.ifAvailable(service -> service.complete(conversationId));
+        } catch (Exception e) {
+            log.warn("SSE 任务收尾失败（不影响生成）: {}", e.getMessage());
+        }
     }
 
     private static ServerSentEvent<Object> event(String name, Object data) {

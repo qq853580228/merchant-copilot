@@ -1,3 +1,5 @@
+/* ===== 分享只读页（复制链接后打开的页面） ===== */
+
 .share-page {
   height: 100vh;
   height: 100dvh;
@@ -50,8 +52,7 @@
 }
 
 .share-body {
-  max-width: 920px;
-  min-height: 260px;
+  max-width: 888px;
   margin: 0 auto;
   padding: 16px 30px 48px;
 }
@@ -83,85 +84,64 @@
   font-size: var(--text-xs);
 }
 
-/* 分享图片预览：内容较长时在弹窗内滚动 */
-.share-image-preview {
-  display: flex;
-  justify-content: center;
-  max-height: 64vh;
-  padding: 6px;
-  overflow-y: auto;
-  background: #f5f6fa;
-  border: 1px solid #e6eaf2;
-  border-radius: 10px;
-}
+/* ===== 分享对话预览弹窗（普通 HTML，点击复制/下载时才转换为图片） ===== */
 
-.share-image-preview img {
-  width: 100%;
-  height: auto;
-  border-radius: 6px;
-}
-
-.share-picker-tip {
-  margin: 0 0 12px;
-  color: #6b7690;
-  font-size: var(--text-xs);
-}
-
-.share-picker-list {
+.share-preview-content {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  max-height: 62vh;
-  padding-right: 4px;
+  /* 整列限高：预留弹窗标题栏与底部按钮的高度，避免内容过高压出页面滚动条 */
+  max-height: calc(100vh - 260px);
+  max-height: calc(100dvh - 260px);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+  color: #333;
+}
+
+.share-preview-header {
+  flex: 0 0 auto;
+  text-align: center;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.share-preview-header h3 {
+  margin: 0 0 8px 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #263147;
+}
+
+.share-preview-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: #647089;
+}
+
+.share-preview-subtitle span {
+  margin: 0 4px;
+}
+
+.share-preview-messages {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  padding: 16px 8px;
 }
 
-.share-picker-group {
-  position: relative;
-  padding: 12px 14px 12px 42px;
-  background: #fff;
-  border: 1px solid #e6eaf2;
-  border-radius: 12px;
-  transition:
-    background 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.share-picker-group.is-checked {
-  background: #f7f9ff;
-  border-color: #b9c9ff;
-}
-
-.share-picker-check {
-  position: absolute;
-  top: 14px;
-  left: 14px;
-}
-
-.share-picker-content .message-row {
-  margin-bottom: 12px;
-}
-
-.share-picker-content .message-row:last-child {
-  margin-bottom: 0;
-}
-
-.share-picker-content .message-footer,
-.share-picker-content .message-actions {
+/* 分享场景统一不展示气泡 footer（时间 / 耗时 / 操作按钮） */
+.share-preview-messages .message-footer {
   display: none;
 }
 
-.share-picker-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.share-preview-footer {
+  flex: 0 0 auto;
+  text-align: center;
+  border-top: 1px solid #e8e8e8;
+  color: #999;
+  font-size: 12px;
 }
 
-.share-picker-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
+/* ===== 离屏图片导出卡片：固定在视口外，避免导出瞬间影响页面布局 ===== */
 
 .share-export-capture {
   position: fixed;
@@ -262,6 +242,8 @@
 .share-select-row {
   display: flex;
   align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 10px;
   gap: 10px;
   box-sizing: border-box;
   width: 100%;

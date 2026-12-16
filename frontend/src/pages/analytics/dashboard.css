@@ -97,6 +97,9 @@
 .analytics-panel {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
   padding: 18px 20px 14px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -126,14 +129,14 @@
 
 .chart-grid-main {
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
   gap: 16px;
   margin-bottom: 16px;
 }
 
 .chart-grid-sub {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
 }
 

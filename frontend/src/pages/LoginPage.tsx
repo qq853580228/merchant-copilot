@@ -1,5 +1,6 @@
-import { LockOutlined, ThunderboltFilled, UserOutlined } from '@ant-design/icons';
+import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { fetchCaptcha, login } from '@/api/auth';
+import { BrandLogo } from '@/components/BrandLogo';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
 import type { CaptchaResponse, User } from '@/types/auth';
@@ -127,11 +128,9 @@ export function LoginPage() {
   return (
     <div className="login-page">
       <div className="login-brand">
-        <div className="login-brand-logo">
-          <ThunderboltFilled />
-        </div>
-        <h1>店策 Copilot</h1>
-        <p>让 AI 看懂你的经营数据，给出可执行的行动建议</p>
+        <BrandLogo size={60} className="login-brand-logo" />
+        <h1>掌柜</h1>
+        <p>看懂经营数据，给出可执行的行动建议</p>
       </div>
 
       <Card className="login-card" bordered={false}>

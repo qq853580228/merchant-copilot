@@ -1,0 +1,108 @@
+import { CopyOutlined, DownloadOutlined, ShareAltOutlined } from '@ant-design/icons';
+import { Button, Modal } from 'antd';
+import { useMemo, useState } from 'react';
+import type { Message } from '@/types';
+import { getConversationTitle } from '@/utils/chat';
+import { buildMessageDisplayItems } from '@/pages/chat/messages';
+import { MessageList } from '@/components/MessageList';
+import '@/styles/ai-widgets.css';
+
+interface SharePreviewModalProps {
+  open: boolean;
+  messages: Message[];
+  /** 点击「复制图片」时才把下方 HTML 预览转换为图片并写入剪贴板 */
+  onCopyImage: () => Promise<void>;
+  /** 点击「下载图片」时才转换并保存 PNG */
+  onDownloadImage: () => Promise<void>;
+  onClose: () => void;
+}
+
+/**
+ * 分享对话预览：未操作时展示普通 HTML（与聊天页一致的气泡渲染），
+ * 点击「复制图片 / 下载图片」才触发离屏转换；结果提示由 handler 统一 toast。
+ */
+export function SharePreviewModal({
+  open,
+  messages,
+  onCopyImage,
+  onDownloadImage,
+  onClose,
+}: SharePreviewModalProps) {
+  const [acting, setActing] = useState(false);
+
+  const run = async (action: () => Promise<void>) => {
+    if (acting) return;
+    setActing(true);
+    try {
+      await action();
+    } catch {
+      // 失败提示由 handler 统一 toast，这里不重复弹窗
+    } finally {
+      setActing(false);
+    }
+  };
+
+  // 分享内容排除已删除消息，再按聊天列表相同的展示项渲染
+  const visibleMessages = useMemo(
+    () => messages.filter((item) => !item.deleted),
+    [messages],
+  );
+  const displayItems = useMemo(
+    () => buildMessageDisplayItems(visibleMessages),
+    [visibleMessages],
+  );
+  const empty = visibleMessages.length === 0;
+
+  return (
+    <Modal
+      title={
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <ShareAltOutlined />
+          <span>分享对话预览</span>
+        </div>
+      }
+      open={open}
+      onCancel={onClose}
+      footer={[
+        <Button
+          key="copy"
+          type="primary"
+          icon={<CopyOutlined />}
+          loading={acting}
+          disabled={empty}
+          onClick={() => void run(onCopyImage)}
+        >
+          复制图片
+        </Button>,
+        <Button
+          key="download"
+          icon={<DownloadOutlined />}
+          loading={acting}
+          disabled={empty}
+          onClick={() => void run(onDownloadImage)}
+        >
+          下载图片
+        </Button>,
+      ]}
+      width={720}
+    >
+      <div className="share-preview-content">
+        <div className="share-preview-header">
+          <h3>掌柜 - 经营会话分享</h3>
+          <p className="share-preview-subtitle">
+            {getConversationTitle(visibleMessages[0]?.content || '分享的对话')}{' '}
+            <span>·</span>{' '}
+            {new Date(visibleMessages[0]?.createdAt || Date.now()).toLocaleString('zh-CN')}
+          </p>
+        </div>
+        <div className="share-preview-messages">
+          {/* 预览即分享出去的样子：不带时间/操作 footer */}
+          <MessageList displayItems={displayItems} footerMode="none" />
+        </div>
+        <div className="share-preview-footer">
+          <p>由掌柜 生成的经营分析内容</p>
+        </div>
+      </div>
+    </Modal>
+  );
+}

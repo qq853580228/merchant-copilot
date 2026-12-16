@@ -1,12 +1,14 @@
 import {
   EditOutlined,
+  FlagOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  EllipsisOutlined,
   ShareAltOutlined,
-  ThunderboltFilled,
 } from '@ant-design/icons';
-import { Button, Checkbox, Popover, Tooltip } from 'antd';
-import type { ReactNode } from 'react';
+import { Button, Checkbox, Dropdown, Popover, Tooltip } from 'antd';
+import { useState, type ReactNode } from 'react';
+import { ReportModal } from '@/components/report/ReportModal';
 import type { MessageSelectMode } from './messages';
 
 interface ChatHeaderProps {
@@ -19,11 +21,12 @@ interface ChatHeaderProps {
   /** 收起侧边栏后悬浮展示的会话列表 */
   sidebar: ReactNode;
   title: string;
+  activeConversationId: string | null;
   hasActiveConversation: boolean;
   shareEnabled: boolean;
   sharing: boolean;
   onToggleShare: (checked: boolean) => void;
-  onShowShareLink: () => void;
+  onOpenSharePreview: () => void;
 }
 
 export function ChatHeader({
@@ -35,12 +38,16 @@ export function ChatHeader({
   onCreateConversation,
   sidebar,
   title,
+  activeConversationId,
   hasActiveConversation,
   shareEnabled,
   sharing,
   onToggleShare,
-  onShowShareLink,
+  onOpenSharePreview,
 }: ChatHeaderProps) {
+  /** 对话级「反馈与举报」弹窗 */
+  const [reportOpen, setReportOpen] = useState(false);
+
   if (selectMode) {
     return (
       <div className="chat-context-bar is-selecting">
@@ -82,19 +89,19 @@ export function ChatHeader({
             />
           </Tooltip>
         )}
-        <Tooltip title="新建经营会话">
+        <Tooltip title="新建会话">
           <Button
             type="text"
             className="context-icon-button"
             icon={<EditOutlined />}
-            aria-label="新建经营会话"
+            aria-label="新建会话"
             onClick={onCreateConversation}
           />
         </Tooltip>
       </div>
       <div className="context-copy">
         <div className="context-title">
-          <ThunderboltFilled />
+          {/* <ThunderboltFilled /> */}
           <h2>{title}</h2>
         </div>
       </div>
@@ -113,16 +120,48 @@ export function ChatHeader({
               </span>
             </Tooltip>
             {shareEnabled && (
-              <Tooltip title="查看分享链接">
+              <Tooltip title="预览并分享对话">
                 <Button
                   type="text"
                   className="chat-share-button"
                   icon={<ShareAltOutlined />}
-                  aria-label="查看分享链接"
+                  aria-label="预览并分享对话"
                   loading={sharing}
-                  onClick={onShowShareLink}
+                  onClick={onOpenSharePreview}
                 />
               </Tooltip>
+            )}
+            <Dropdown
+              menu={{
+                items: [
+                  {
+                    key: 'report-conversation',
+                    icon: <FlagOutlined />,
+                    label: '反馈与举报',
+                  },
+                ],
+                onClick: ({ key }) => {
+                  if (key === 'report-conversation') setReportOpen(true);
+                },
+              }}
+              trigger={['click']}
+            >
+              <Button
+                type="text"
+                className="context-icon-button"
+                aria-label="更多操作"
+                title="更多"
+                icon={<EllipsisOutlined />}
+              />
+            </Dropdown>
+            {activeConversationId && (
+              <ReportModal
+                open={reportOpen}
+                onClose={() => setReportOpen(false)}
+                targetType="CONVERSATION"
+                targetId={activeConversationId}
+                title="反馈与举报"
+              />
             )}
           </>
         )}

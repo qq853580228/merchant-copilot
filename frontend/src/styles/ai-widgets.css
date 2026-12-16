@@ -1,0 +1,217 @@
+/* AI 相关小组件样式：聊天气泡加载骨架、RAG 引用、工具图表、反馈按钮。
+   复用项目现有 CSS 变量与气泡圆角语言，未引入 Tailwind。 */
+
+/* ---------- 气泡加载骨架 ---------- */
+.bubble-skeleton {
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+.bubble-skeleton-body {
+  flex: 1;
+  max-width: 560px;
+  padding: 13px 17px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid #e4e8f0;
+  border-radius: 4px 15px 15px 15px;
+}
+
+.bubble-skeleton.is-user {
+  justify-content: flex-end;
+}
+
+.bubble-skeleton.is-user .bubble-skeleton-body {
+  max-width: 380px;
+  background: #f3f4f6;
+  border-color: transparent;
+  border-radius: 15px 15px 4px 15px;
+}
+
+.bubble-skeleton .ant-skeleton-avatar-square {
+  border-radius: 10px;
+}
+
+.bubble-skeleton .ant-skeleton-paragraph {
+  margin-bottom: 0;
+}
+
+/* ---------- RAG 引用来源 ---------- */
+.rag-references {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.rag-references-label {
+  font-size: var(--text-2xs);
+  color: #8a94a7;
+}
+
+.rag-reference {
+  padding: 6px 10px;
+  font-size: var(--text-2xs);
+  color: #5d6b86;
+  background: #f8f9fd;
+  border: 1px solid #e6eaf4;
+  border-radius: 8px;
+}
+
+.rag-reference summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+
+.rag-reference summary::-webkit-details-marker {
+  display: none;
+}
+
+.rag-reference-arrow {
+  flex: none;
+  font-size: 10px;
+  color: #8a94a7;
+  transition: transform 0.15s ease;
+}
+
+.rag-reference[open] > summary .rag-reference-arrow {
+  transform: rotate(90deg);
+}
+
+.rag-reference-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rag-reference-score {
+  flex: none;
+  margin-left: auto;
+  color: #8a94a7;
+  font-variant-numeric: tabular-nums;
+}
+
+.rag-reference-content {
+  margin-top: 6px;
+  padding-top: 6px;
+  color: #6b7690;
+  border-top: 1px dashed #e6eaf4;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.rag-reference-content p {
+  margin: 0 0 4px;
+}
+
+.rag-reference-content p:last-child {
+  margin-bottom: 0;
+}
+
+.rag-reference-content h1,
+.rag-reference-content h2,
+.rag-reference-content h3,
+.rag-reference-content h4 {
+  margin: 6px 0 4px;
+  font-size: inherit;
+  font-weight: 600;
+  color: #4b5568;
+}
+
+.rag-reference-content ul,
+.rag-reference-content ol {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+.rag-reference-content pre {
+  margin: 4px 0;
+  padding: 6px 8px;
+  overflow: auto;
+  background: #f1f4fa;
+  border-radius: 6px;
+}
+
+.rag-reference-content code {
+  font-size: inherit;
+}
+
+/* ---------- 工具图表占位 ---------- */
+.tool-chart-raw {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  font-size: var(--text-2xs);
+  color: #5d6b86;
+  background: #f8f9fd;
+  border-radius: 8px;
+}
+
+/* ---------- 举报弹窗 ---------- */
+.report-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.report-category {
+  padding: 5px 12px;
+  font-size: var(--text-xs);
+  color: #4b5568;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid #e4e8f0;
+  border-radius: 16px;
+}
+
+.report-category:hover {
+  border-color: #b9c6e2;
+}
+
+.report-category.is-active {
+  color: #1d4ed8;
+  background: #eef4ff;
+  border-color: #93b4f5;
+}
+
+.report-detail textarea {
+  resize: none;
+}
+
+/* ---------- 消息反馈按钮 ---------- */
+.feedback-buttons {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.feedback-button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  font-size: var(--text-xs);
+  color: #8a94a7;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.feedback-button:hover {
+  background: #eaf0ff;
+}
+
+.feedback-button.is-active-like {
+  color: #0f766e;
+}
+
+.feedback-button.is-active-dislike {
+  color: #b42318;
+}

@@ -234,6 +234,7 @@ CREATE TABLE IF NOT EXISTS ai_message (
     duration_ms      BIGINT       DEFAULT NULL            COMMENT '总耗时(毫秒)',
     ttft_ms          BIGINT       DEFAULT NULL            COMMENT '首字耗时(毫秒)',
     reasoning_ms     BIGINT       DEFAULT NULL            COMMENT '思考耗时(毫秒)',
+    reasoning        TEXT         DEFAULT NULL            COMMENT '思考过程文本',
     PRIMARY KEY (id),
     KEY idx_message_conversation_created (conversation_id, created_at),
     CONSTRAINT fk_message_conversation FOREIGN KEY (conversation_id)
@@ -248,6 +249,12 @@ CALL _mc_add_column_if_not_exists('ai_message', 'feedback_comment',
     'VARCHAR(500) DEFAULT NULL COMMENT ''反馈备注缓存''');
 CALL _mc_add_column_if_not_exists('ai_message', 'reasoning_ms',
     'BIGINT DEFAULT NULL COMMENT ''思考耗时(毫秒)''');
+CALL _mc_add_column_if_not_exists('ai_message', 'reasoning',
+    'TEXT DEFAULT NULL COMMENT ''思考过程文本''');
+CALL _mc_add_column_if_not_exists('ai_message', 'attachments',
+    'TEXT DEFAULT NULL COMMENT ''附件元数据 JSON，仅用户消息使用''');
+CALL _mc_add_column_if_not_exists('ai_message', 'deleted',
+    'TINYINT NOT NULL DEFAULT 0 COMMENT ''是否已被用户删除（软删除，用于对话内展示删除痕迹）''');
 
 CREATE TABLE IF NOT EXISTS ai_tool_call (
     id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -280,6 +287,19 @@ CREATE TABLE IF NOT EXISTS ai_message_feedback (
     UNIQUE KEY uk_message_user (message_id, user_id),
     KEY idx_feedback_user (user_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'AI 消息反馈表';
+
+CREATE TABLE IF NOT EXISTS ai_report (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
+    target_type VARCHAR(16)     NOT NULL                COMMENT '举报对象 MESSAGE / CONVERSATION',
+    target_id   VARCHAR(36)     NOT NULL                COMMENT '目标消息或会话ID',
+    category    VARCHAR(64)     NOT NULL                COMMENT '举报分类',
+    detail      VARCHAR(500)    DEFAULT NULL            COMMENT '补充描述',
+    user_id     BIGINT UNSIGNED DEFAULT NULL            COMMENT '举报人ID，匿名分享页为空',
+    created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    PRIMARY KEY (id),
+    KEY idx_report_target (target_type, target_id),
+    KEY idx_report_user (user_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '用户举报表';
 
 CREATE TABLE IF NOT EXISTS ai_prompt_template (
     id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',

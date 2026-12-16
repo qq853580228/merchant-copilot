@@ -39,6 +39,81 @@ describe('<MessageBubble />', () => {
     expect(screen.getByText(/利润环比下降 8%/)).toBeInTheDocument();
   });
 
+  it('有 RAG 引用时渲染参考来源，无引用时不渲染', () => {
+    const { unmount } = render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '利润下滑主要来自华东区。',
+          status: 'done',
+          references: [
+            {
+              documentId: 1,
+              sourcePath: 'docs/q2-report.pdf',
+              chunkIndex: 3,
+              content: '华东区二季度利润环比下降 12%',
+              score: 0.87,
+            },
+          ],
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('参考来源')).toBeInTheDocument();
+    expect(screen.getByText(/docs\/q2-report\.pdf#片段3/)).toBeInTheDocument();
+    expect(screen.getByText('华东区二季度利润环比下降 12%')).toBeInTheDocument();
+    unmount();
+
+    render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '利润下滑主要来自华东区。', status: 'done' })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('参考来源')).not.toBeInTheDocument();
+  });
+
+  it('助手 footer 提供点赞点踩，更多菜单含删除与举报', async () => {
+    render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '利润下滑主要来自华东区。', status: 'done' })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('点赞')).toBeInTheDocument();
+    expect(screen.getByLabelText('点踩')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('更多操作'));
+    expect(await screen.findByText('删除')).toBeInTheDocument();
+    expect(await screen.findByText('反馈与举报')).toBeInTheDocument();
+    // 删除不再直接外露，收进「更多」
+    expect(screen.queryByLabelText('删除这条对话')).not.toBeInTheDocument();
+  });
+
+  it('report-only footer 仅展示举报入口', () => {
+    render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '利润下滑主要来自华东区。', status: 'done' })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+        footerMode="report-only"
+        reportCategories={['有害/不安全', '其他']}
+      />,
+    );
+    expect(screen.getByLabelText('举报这条消息')).toBeInTheDocument();
+    expect(screen.queryByLabelText('点赞')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('更多操作')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('删除这条对话')).not.toBeInTheDocument();
+  });
+
   it('渲染中文标点紧邻的加粗标记', () => {
     render(
       <MessageBubble
@@ -104,7 +179,8 @@ describe('<MessageBubble />', () => {
         onRegenerate={vi.fn()}
       />,
     );
-    expect(screen.getByText('思考过程')).toBeInTheDocument();
+    // 面板标题为动态标签：已完成 / 已思考 Xs / 正在思考
+    expect(screen.getByText('已完成')).toBeInTheDocument();
     expect(screen.getByText('先核对数据口径，再给出建议。')).toBeInTheDocument();
 
     render(
@@ -143,6 +219,45 @@ describe('<MessageBubble />', () => {
     expect(screen.getByLabelText('助手正在思考')).toBeInTheDocument();
   });
 
+  it('流式期间渐显只作用于尾部段落，代码块内不生成渐显字符', () => {
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '结论：\n```js\nconst x = 1;\n```\n后续说明文字',
+          status: 'streaming',
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    // pre 内不做渐显包装：rehype-highlight 随流式增长会回溯重新分词，
+    // 旧字符 span 被重挂载时若带动画就会反复重放（pre 闪烁）
+    expect(document.querySelectorAll('pre .stream-fade')).toHaveLength(0);
+    // 尾部段落仍逐字渐显
+    expect(document.querySelectorAll('.markdown-body .stream-fade').length).toBeGreaterThan(0);
+  });
+
+  it('流式增长时已渲染的渐显字符不被重挂载（动画不重放）', () => {
+    const content1 = '本月利润下滑，主要原因是华东区库存周转放慢，';
+    const props = { canRegenerate: false, onRetry: vi.fn(), onRegenerate: vi.fn() };
+    const { rerender } = render(
+      <MessageBubble message={msg({ role: 'assistant', content: content1, status: 'streaming' })} {...props} />,
+    );
+    const spansBefore = Array.from(document.querySelectorAll('.markdown-body .stream-fade'));
+    expect(spansBefore.length).toBeGreaterThan(0);
+
+    rerender(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: content1 + '建议先清理滞销 SKU。', status: 'streaming' })}
+        {...props}
+      />,
+    );
+    const disconnected = spansBefore.filter((span) => !document.contains(span));
+    expect(disconnected).toHaveLength(0);
+  });
+
   it('失败态展示重试按钮并触发 onRetry', () => {
     const onRetry = vi.fn();
     const message = msg({ role: 'assistant', content: '', status: 'error' });
@@ -158,6 +273,38 @@ describe('<MessageBubble />', () => {
     const retryBtn = screen.getByRole('button', { name: /重试/ });
     fireEvent.click(retryBtn);
     expect(onRetry).toHaveBeenCalledWith(message);
+  });
+
+  it('失败且无内容时不渲染空白助手气泡，仅展示错误与重试', () => {
+    const onRetry = vi.fn();
+    render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '', status: 'error' })}
+        error={{ message: '生成失败，请重试', retryable: true }}
+        canRegenerate={false}
+        onRetry={onRetry}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('生成失败，请重试')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /重试/ })).toBeInTheDocument();
+    // 不再渲染空白气泡的头像与标题
+    expect(screen.queryByText('掌柜')).not.toBeInTheDocument();
+  });
+
+  it('失败但有内容时仍渲染助手气泡正文', () => {
+    render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '已返回部分内容', status: 'error' })}
+        error={{ message: '生成中断', retryable: true }}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('掌柜')).toBeInTheDocument();
+    expect(screen.getByText('已返回部分内容')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /重试/ })).toBeInTheDocument();
   });
 
   it('canRegenerate 时展示「重新生成」按钮', () => {

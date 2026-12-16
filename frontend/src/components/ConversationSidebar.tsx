@@ -1,8 +1,11 @@
 import {
+  ThunderboltFilled,
   DeleteOutlined,
   EditOutlined,
+  LoadingOutlined,
+  LogoutOutlined,
   MessageOutlined,
-  MoreOutlined,
+  EllipsisOutlined,
   PlusOutlined,
   PushpinFilled,
   PushpinOutlined,
@@ -19,7 +22,10 @@ import {
   type MenuProps,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { BrandLogo } from '@/components/BrandLogo';
+import { UserAvatar } from '@/components/UserAvatar';
 import type { Conversation } from '@/types';
+import type { User } from '@/types/auth';
 import { formatConversationTime } from '@/utils/chat';
 
 interface ConversationSidebarProps {
@@ -30,11 +36,19 @@ interface ConversationSidebarProps {
   loadFailed: boolean;
   creating: boolean;
   deletingId: string | null;
+  /** 服务端正在生成回答的会话 id（含后台生成，刷新后由持久化恢复）：操作按钮展示 loading 转圈 */
+  generatingIds?: ReadonlySet<string>;
+  /** 生成完成但尚未查看的会话 id：列表项展示未读红点 */
+  unreadIds?: ReadonlySet<string>;
   hasMore: boolean;
   loadingMore: boolean;
-  /** 是否展示顶部「新建经营会话」大按钮（空白新会话页隐藏，避免与页头入口重复） */
-  showCreate?: boolean;
+  /** 当前登录用户：渲染侧边栏底部账号入口（头像 + 昵称） */
+  user?: User | null;
   onCreate: () => void;
+  /** 打开经营分析看板 */
+  onAnalytics: () => void;
+  /** 退出登录（由页面负责二次确认与本地清理） */
+  onLogout: () => void;
   onSelect: (id: string) => void;
   onDelete: (id: string) => void;
   onRename: (id: string, title: string) => Promise<boolean>;
@@ -52,10 +66,14 @@ export function ConversationSidebar({
   loadFailed,
   creating,
   deletingId,
+  generatingIds,
+  unreadIds,
   hasMore,
   loadingMore,
-  showCreate = true,
+  user,
   onCreate,
+  onAnalytics,
+  onLogout,
   onSelect,
   onDelete,
   onRename,
@@ -70,6 +88,7 @@ export function ConversationSidebar({
   const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [renaming, setRenaming] = useState(false);
+  const [hoverMenuId, setHoverMenuId] = useState<string | null>(null);
 
   // 滚动到底部时加载下一页
   useEffect(() => {
@@ -88,7 +107,7 @@ export function ConversationSidebar({
 
   function openRename(conversation: Conversation) {
     setRenameTarget(conversation);
-    setRenameValue(conversation.title || '新的经营会话');
+    setRenameValue(conversation.title || '新会话');
   }
 
   async function submitRename() {
@@ -143,22 +162,49 @@ export function ConversationSidebar({
     ];
   }
 
+  function handleMouseEnter(id: string) {
+    setHoverMenuId(id);
+  }
+
+  function handleMouseLeave() {
+    setHoverMenuId(null);
+  }
+
   return (
     <div className="sidebar-content">
-      {showCreate && (
-        <div className="new-chat-wrap">
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            block
-            size="large"
-            loading={creating}
-            onClick={onCreate}
-          >
-            新建经营会话
-          </Button>
+      {/* 品牌区：固定在侧边栏最上方 */}
+      <div className="app-brand-area sidebar-brand">
+        <BrandLogo />
+        <div className="app-brand-copy">
+          <div>
+            <strong>掌柜</strong>
+            <span>商家经营参谋</span>
+          </div>
+          <small>MERCHANT ADVISOR</small>
         </div>
-      )}
+      </div>
+
+      <nav className="sidebar-nav" aria-label="主导航">
+        <Button
+          type="text"
+          block
+          className="sidebar-nav-item"
+          icon={<PlusOutlined />}
+          loading={creating}
+          onClick={onCreate}
+        >
+          新建会话
+        </Button>
+        <Button
+          type="text"
+          block
+          className="sidebar-nav-item"
+          icon={<ThunderboltFilled />}
+          onClick={onAnalytics}
+        >
+          经营分析
+        </Button>
+      </nav>
 
       <div className="conversation-section-title">
         <span>最近会话</span>
@@ -192,49 +238,64 @@ export function ConversationSidebar({
 
         {!loading &&
           !loadFailed &&
-          conversations.map((conversation) => (
-            <div
-              className={`conversation-item ${activeId === conversation.id ? 'is-active' : ''}`}
-              key={conversation.id}
-            >
-              <button
-                type="button"
-                className="conversation-select"
-                onClick={() => onSelect(conversation.id)}
-                aria-current={activeId === conversation.id ? 'page' : undefined}
+          conversations.map((conversation) => {
+            const generating = generatingIds?.has(conversation.id) ?? false;
+            const unread = Boolean(unreadIds?.has(conversation.id));
+            /** 悬浮时一律展示省略号，优先级高于生成中转圈 */
+            const hovered = hoverMenuId === conversation.id;
+            return (
+              <div
+                key={conversation.id}
+                className={`conversation-item ${activeId === conversation.id ? 'is-active' : ''}`}
+                onMouseEnter={() => handleMouseEnter(conversation.id)}
+                onMouseLeave={() => handleMouseLeave()}
               >
-                <MessageOutlined className="conversation-icon" />
-                <span className="conversation-copy">
-                  <span className="conversation-title">
-                    {conversation.pinned && (
-                      <PushpinFilled className="conversation-pin" aria-label="已置顶" />
-                    )}
-                    <span className="conversation-title-text">
-                      {conversation.title || '新的经营会话'}
+                {/* 未读红点放在按钮外：属于会话状态而非操作，未悬浮时也要常亮、点击不误触菜单 */}
+                {unread && (
+                  <span className="conversation-unread-dot" aria-label="有未读内容" />
+                )}
+                <button
+                  type="button"
+                  className="conversation-select"
+                  onClick={() => onSelect(conversation.id)}
+                  aria-current={activeId === conversation.id ? 'page' : undefined}
+                >
+                  <MessageOutlined className="conversation-icon" />
+                  <span className="conversation-copy">
+                    <span className="conversation-title">
+                      {conversation.pinned && (
+                        <PushpinFilled className="conversation-pin" aria-label="已置顶" />
+                      )}
+                      <span className="conversation-title-text">
+                        {conversation.title || '新会话'}
+                      </span>
+                    </span>
+                    <span className="conversation-time">
+                      {formatConversationTime(conversation.updatedAt || conversation.createdAt)}
                     </span>
                   </span>
-                  <span className="conversation-time">
-                    {formatConversationTime(conversation.updatedAt || conversation.createdAt)}
-                  </span>
-                </span>
-              </button>
-              <Dropdown
-                menu={{ items: buildMenu(conversation) }}
-                trigger={['click']}
-                placement="bottomRight"
-              >
-                <Button
-                  type="text"
-                  size="small"
-                  className="conversation-delete"
-                  icon={<MoreOutlined />}
-                  loading={deletingId === conversation.id}
-                  aria-label={`会话操作 ${conversation.title}`}
-                  onClick={(event) => event.stopPropagation()}
-                />
-              </Dropdown>
-            </div>
-          ))}
+                </button>
+                {/* 消息生成中转圈、悬浮一律省略号；点击⋯ 打开操作菜单 */}
+                <Dropdown
+                  menu={{ items: buildMenu(conversation) }}
+                  trigger={['click']}
+                  placement="bottomRight"
+                >
+                  <Button
+                    type="text"
+                    size="small"
+                    className="conversation-delete"
+                    icon={
+                      generating && !hovered ? <LoadingOutlined spin /> : <EllipsisOutlined />
+                    }
+                    loading={deletingId === conversation.id}
+                    aria-label={`会话操作 ${conversation.title}`}
+                    title={generating ? '正在生成回答' : undefined}
+                  />
+                </Dropdown>
+              </div>
+            );
+          })}
 
         {!loading && !loadFailed && hasMore && (
           <div className="conversation-load-more" ref={sentinelRef}>
@@ -243,9 +304,27 @@ export function ConversationSidebar({
         )}
       </div>
 
-      <div className="sidebar-footnote">
-        <span className="footnote-dot" />
-        AI 建议仅供参考，请结合实际经营数据判断
+      {/* 底部账号入口：头像 + 昵称（超长省略），悬浮/点击展开含退出登录的菜单 */}
+      <div className="sidebar-user">
+        <Dropdown
+          trigger={['hover', 'click']}
+          placement="topLeft"
+          menu={{
+            items: [
+              { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', danger: true },
+            ],
+            onClick: ({ key }) => {
+              if (key === 'logout') onLogout();
+            },
+          }}
+        >
+          <button type="button" className="sidebar-user-trigger" aria-label="账号菜单">
+            <UserAvatar user={user} size={30} className="sidebar-user-avatar" />
+            <span className="sidebar-user-name" title={user?.username || '商家'}>
+              {user?.username || '商家'}
+            </span>
+          </button>
+        </Dropdown>
       </div>
 
       <Modal

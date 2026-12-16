@@ -5,20 +5,41 @@
   min-height: 0;
 }
 
-.new-chat-wrap {
-  padding: 18px 16px 14px;
+/* 品牌区：侧边栏最上方 */
+.sidebar-brand {
+  flex: none;
+  padding: 16px 16px 6px;
 }
 
-.new-chat-wrap .ant-btn {
-  height: 42px;
+/* 主导航：新建会话 / 经营分析，统一样式（图标 + 文字，行式按钮） */
+.sidebar-nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 10px 6px;
+}
+
+.sidebar-nav-item.ant-btn {
+  justify-content: flex-start;
+  height: 38px;
+  padding: 0 12px;
+  color: #3c4658;
   font-size: var(--text-sm);
-  background: linear-gradient(135deg, #3a66fa, #3155df);
-  border: 0;
-  box-shadow: 0 5px 13px rgba(49, 94, 251, 0.16);
+  font-weight: 500;
 }
 
-.new-chat-wrap .ant-btn:hover {
-  background: linear-gradient(135deg, #4a72fb, #3c5de2) !important;
+.sidebar-nav-item.ant-btn:hover {
+  color: #182238;
+  background: #f0f3f9;
+}
+
+.sidebar-nav-item.ant-btn .anticon {
+  color: #5e687a;
+}
+
+.sidebar-nav-item.ant-btn:hover .anticon {
+  color: var(--primary);
 }
 
 .conversation-section-title {
@@ -172,18 +193,31 @@
   place-items: center;
   color: #9099aa;
   font-size: var(--text-2xs);
-  opacity: 0;
+  display: none;
 }
 
 .conversation-item:hover .conversation-delete,
 .conversation-item:focus-within .conversation-delete,
 .conversation-item.is-active .conversation-delete {
-  opacity: 1;
+  display: block;
 }
 
 .conversation-delete:hover {
   color: #d4380d !important;
   background: rgba(255, 77, 79, 0.08) !important;
+}
+
+/* 未读红点：会话在后台继续生成/生成完成但用户尚未查看；置于右上角，避开操作按钮 */
+.conversation-unread-dot {
+  position: absolute;
+  top: 7px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  background: #ff4d4f;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+  pointer-events: none;
 }
 
 .conversation-skeleton {
@@ -217,26 +251,51 @@
   line-height: 1.8;
 }
 
-.sidebar-footnote {
-  display: flex;
-  gap: 7px;
-  align-items: flex-start;
-  margin: 0 16px 16px;
-  padding: 11px 10px;
-  color: #929aaa;
-  font-size: var(--text-2xs);
-  line-height: 1.6;
-  background: #f2f4f8;
-  border-radius: 8px;
+/* 底部账号入口：头像 + 昵称，昵称超长省略 */
+.sidebar-user {
+  flex: none;
+  margin: 0 10px 12px;
+  padding-top: 10px;
+  border-top: 1px solid #eef0f5;
 }
 
-.footnote-dot {
+.sidebar-user-trigger {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 9px 8px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+}
+
+.sidebar-user-trigger:hover {
+  background: #f0f3f9;
+}
+
+.sidebar-user-avatar.ant-avatar {
   flex: none;
-  width: 5px;
-  height: 5px;
-  margin-top: 5px;
-  background: #a2acbd;
-  border-radius: 50%;
+  color: #3150b9;
+  font-size: var(--text-sm);
+  font-weight: 650;
+  background: #eaf0ff;
+}
+
+.sidebar-user-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #3c4658;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .app-mobile-sidebar-drawer .sidebar-content {

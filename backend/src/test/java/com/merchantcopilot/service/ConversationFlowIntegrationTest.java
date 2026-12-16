@@ -129,6 +129,34 @@ class ConversationFlowIntegrationTest {
         assertThat(regeneratedAssistant.getStatus()).isEqualTo(MessageStatus.DONE);
         assertThat(regeneratedMessages).noneMatch(message -> message.getId().equals(originalAssistant.getId()));
 
+        // 第二轮提问：为「重新生成中间某条回答」准备必须保留的后续消息
+        HttpResponse<String> secondStreamResponse = httpClient.send(streamRequestBuilder(conversation.getId(),
+                "{\"content\":\"对比上周表现\"}"), HttpResponse.BodyHandlers.ofString());
+        assertThat(secondStreamResponse.statusCode()).isEqualTo(200);
+        List<Message> twoTurnMessages = conversationService.listMessages(conversation.getId());
+        assertThat(twoTurnMessages).hasSize(4);
+        Message secondUser = twoTurnMessages.get(2);
+        Message secondAssistant = twoTurnMessages.get(3);
+
+        // 带 messageId 重新生成第一条回答：原地覆盖目标回答，第二轮消息一条都不能少
+        List<ServerSentEvent<Object>> midRegenerateEvents = chatService.stream(conversation.getId(),
+                new StreamMessageRequest("重新生成", true, null, List.of(), false, regeneratedAssistant.getId()))
+                .collectList().block(Duration.ofSeconds(15));
+        assertThat(midRegenerateEvents).isNotNull();
+        ChatEventPayloads.Done midRegenerateDone =
+                (ChatEventPayloads.Done) midRegenerateEvents.get(midRegenerateEvents.size() - 1).data();
+        assertThat(midRegenerateDone.status()).isEqualTo("done");
+        // 原地重置：id 不变，不再产生新助手消息
+        assertThat(midRegenerateDone.messageId()).isEqualTo(regeneratedAssistant.getId());
+
+        List<Message> afterMidRegenerate = conversationService.listMessages(conversation.getId());
+        assertThat(afterMidRegenerate).hasSize(4);
+        assertThat(afterMidRegenerate.get(0).getId()).isEqualTo(originalUser.getId());
+        assertThat(afterMidRegenerate.get(1).getId()).isEqualTo(regeneratedAssistant.getId());
+        assertThat(afterMidRegenerate.get(1).getStatus()).isEqualTo(MessageStatus.DONE);
+        assertThat(afterMidRegenerate.get(2).getId()).isEqualTo(secondUser.getId());
+        assertThat(afterMidRegenerate.get(3).getId()).isEqualTo(secondAssistant.getId());
+
         HttpResponse<String> deleteResponse = httpClient.send(HttpRequest.newBuilder()
                         .uri(URI.create(apiUrl("/api/conversations/" + conversation.getId())))
                         .header("Authorization", "Bearer " + accessToken)
@@ -143,7 +171,8 @@ class ConversationFlowIntegrationTest {
         assertThat(validationError.statusCode()).isEqualTo(400);
         assertThat(validationError.headers().firstValue("Content-Type")).hasValueSatisfying(
                 value -> assertThat(value).startsWith("application/json"));
-        assertThat(validationError.body()).contains("\"code\":\"VALIDATION_FAILED\"");
+        assertThat(validationError.body()).contains("\"code\":\"INVALID_CHAT_REQUEST\"");
+        assertThat(validationError.body()).contains("消息内容不能为空");
 
         HttpResponse<String> notFoundError = httpClient.send(streamRequestBuilder(conversation.getId(),
                 "{\"content\":\"问题\"}"), HttpResponse.BodyHandlers.ofString());
@@ -151,6 +180,30 @@ class ConversationFlowIntegrationTest {
         assertThat(notFoundError.headers().firstValue("Content-Type")).hasValueSatisfying(
                 value -> assertThat(value).startsWith("application/json"));
         assertThat(notFoundError.body()).contains("\"code\":\"CONVERSATION_NOT_FOUND\"");
+    }
+
+    @Test
+    void sseResumeReplaysBufferedEventsAfterRefresh() throws Exception {
+        Conversation conversation = conversationService.createConversation(new CreateConversationRequest(null));
+        HttpResponse<String> streamResponse = httpClient.send(
+                streamRequestBuilder(conversation.getId(), "{\"content\":\"你能做什么\"}"),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(streamResponse.statusCode()).isEqualTo(200);
+        assertThat(streamResponse.body()).contains("event:done");
+
+        // 模拟刷新页面：重新携带 conversationId 拉取事件缓冲区，应重放 meta/delta/done 全量事件
+        HttpResponse<String> resumeResponse = httpClient.send(HttpRequest.newBuilder()
+                        .uri(URI.create(apiUrl("/api/sse/resume?conversationId=" + conversation.getId())))
+                        .header("Accept", "text/event-stream")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(resumeResponse.statusCode()).isEqualTo(200);
+        assertThat(resumeResponse.headers().firstValue("Content-Type")).hasValueSatisfying(
+                value -> assertThat(value).startsWith("text/event-stream"));
+        assertThat(resumeResponse.body())
+                .contains("event:meta", "event:delta", "event:done")
+                .contains("\"status\":\"done\"");
     }
 
     private HttpRequest streamRequestBuilder(String conversationId, String json) {
