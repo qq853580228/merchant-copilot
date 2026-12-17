@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.merchantcopilot.observability.ChatMetrics;
+
 @Service
 @ConditionalOnProperty(prefix = "app.ai.rag", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class RagServiceImpl implements RagService {
@@ -28,15 +30,17 @@ public class RagServiceImpl implements RagService {
     private final EmbeddingClient embeddingClient;
     private final VectorStoreClient vectorStoreClient;
     private final AiProperties.Rag config;
+    private final ChatMetrics chatMetrics;
 
     public RagServiceImpl(RagDocumentMapper documentMapper, RagChunkMapper chunkMapper,
                           EmbeddingClient embeddingClient, VectorStoreClient vectorStoreClient,
-                          AiProperties properties) {
+                          AiProperties properties, ChatMetrics chatMetrics) {
         this.documentMapper = documentMapper;
         this.chunkMapper = chunkMapper;
         this.embeddingClient = embeddingClient;
         this.vectorStoreClient = vectorStoreClient;
         this.config = properties.getRag();
+        this.chatMetrics = chatMetrics;
     }
 
     @Override
@@ -68,9 +72,11 @@ public class RagServiceImpl implements RagService {
     @Override
     public List<RagSearchResult> search(String query) {
         float[] queryVector = embeddingClient.embed(query);
-        return vectorStoreClient.search(queryVector, config.getTopK()).stream()
+        List<RagSearchResult> results = vectorStoreClient.search(queryVector, config.getTopK()).stream()
                 .map(this::toSearchResult)
                 .collect(Collectors.toList());
+        chatMetrics.countRagSearch(results.size());
+        return results;
     }
 
     @Override

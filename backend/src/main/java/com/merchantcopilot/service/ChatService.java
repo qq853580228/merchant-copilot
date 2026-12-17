@@ -1,5 +1,8 @@
 package com.merchantcopilot.service;
 
+import com.merchantcopilot.observability.ChatMetrics;
+import io.micrometer.core.instrument.Timer;
+
 import com.merchantcopilot.ai.ChatModelClient;
 import com.merchantcopilot.ai.ModelChunk;
 import com.merchantcopilot.ai.ModelMessage;
@@ -85,6 +88,14 @@ public class ChatService {
         this.analyticsTools = analyticsTools;
     }
 
+    /** 可选埋点：测试手动构造未注入时主链路不受影响 */
+    private ChatMetrics chatMetrics;
+
+    @Autowired(required = false)
+    public void setChatMetrics(ChatMetrics chatMetrics) {
+        this.chatMetrics = chatMetrics;
+    }
+
     public ChatService(ConversationService conversationService, ChatModelClient chatModelClient,
             ChatRateLimiter rateLimiter, CurrentUserService currentUserService, AiProperties aiProperties,
             FileStorageService fileStorageService) {
@@ -161,6 +172,7 @@ public class ChatService {
                 System.nanoTime(), SecurityContextHolder.getContext());
         List<ModelMessage> context = new ArrayList<>(withRagContext(prepared.messages(), ragContext));
 
+        Timer.Sample llmSample = chatMetrics != null ? chatMetrics.startLlmTimer() : null;
         Flux<ServerSentEvent<Object>> generation = Flux.concat(Mono.just(metaEvent),
                         Flux.defer(() -> streamRound(context, state, 0)))
                 .onErrorResume(error -> streamError(error, state))
@@ -170,6 +182,9 @@ public class ChatService {
                     completeStreamTask(conversationId);
                 })
                 .doFinally(signal -> {
+                    if (llmSample != null) {
+                        chatMetrics.stopLlmTimer(llmSample);
+                    }
                     runningGenerations.remove(state.messageId);
                     stopRequested.remove(state.messageId);
                 });

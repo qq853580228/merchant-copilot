@@ -1,5 +1,7 @@
 package com.merchantcopilot.sse.service.impl;
 
+import com.merchantcopilot.observability.ChatMetrics;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,14 +35,16 @@ public class StreamTaskServiceImpl implements StreamTaskService {
     private final Cache<String, StreamTask> cache;
     private final ObjectMapper objectMapper = JsonMapper.builder().findAndAddModules().build();
     private final AiProperties.Sse config;
+    private final ChatMetrics chatMetrics;
     /** 在线订阅的内存广播器：replay 全量历史，刷新重连不丢块 */
     private final Map<String, Sinks.Many<ServerSentEvent<Object>>> liveSinks = new ConcurrentHashMap<>();
 
     public StreamTaskServiceImpl(StreamTaskRepository repository, Cache<String, StreamTask> streamTaskCache,
-                                 AiProperties properties) {
+                                 AiProperties properties, ChatMetrics chatMetrics) {
         this.repository = repository;
         this.cache = streamTaskCache;
         this.config = properties.getSse();
+        this.chatMetrics = chatMetrics;
     }
 
     @Override
@@ -89,6 +93,7 @@ public class StreamTaskServiceImpl implements StreamTaskService {
 
     @Override
     public Flux<ServerSentEvent<Object>> resume(String conversationId) {
+        chatMetrics.countSseResume();
         Sinks.Many<ServerSentEvent<Object>> live = liveSinks.get(conversationId);
         if (live != null) {
             return live.asFlux();

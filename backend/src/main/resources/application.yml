@@ -117,7 +117,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,prometheus
+        include: health,metrics,prometheus
   endpoint:
     health:
       show-details: never

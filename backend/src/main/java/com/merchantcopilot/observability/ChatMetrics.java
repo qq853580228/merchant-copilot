@@ -24,21 +24,19 @@ public class ChatMetrics {
     }
 
     public void stopLlmTimer(Timer.Sample sample) {
-        // TODO: sample.stop(Timer.builder("llm.stream.duration").register(meterRegistry))
+        sample.stop(Timer.builder("llm.stream.duration").register(meterRegistry));
     }
 
     public void countRagSearch(int hits) {
-        // TODO: Counter rag.search.hits / Timer rag.search.duration
         Counter.builder("rag.search.calls").register(meterRegistry).increment();
+        Counter.builder("rag.search.hits").register(meterRegistry).increment(hits);
     }
 
     public void countSseResume() {
-        // TODO: sse.resume 计数、缓冲区命中率
         Counter.builder("sse.resume.calls").register(meterRegistry).increment();
     }
 
     public void countFeedback(boolean liked) {
-        // TODO: ai.feedback 计数（tag: liked）
         Counter.builder("ai.feedback").tag("liked", String.valueOf(liked)).register(meterRegistry).increment();
     }
 }
