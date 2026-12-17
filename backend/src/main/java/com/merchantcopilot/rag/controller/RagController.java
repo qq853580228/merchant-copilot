@@ -4,6 +4,7 @@ import com.merchantcopilot.rag.dto.IndexDocumentRequest;
 import com.merchantcopilot.rag.dto.RagSearchResult;
 import com.merchantcopilot.rag.service.contract.RagService;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,6 +18,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/rag")
+@PreAuthorize("hasAuthority('ai_assistant')")
 @ConditionalOnProperty(prefix = "app.ai.rag", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class RagController {
 

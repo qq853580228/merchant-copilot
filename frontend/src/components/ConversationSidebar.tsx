@@ -11,6 +11,7 @@ import {
   PushpinFilled,
   PushpinOutlined,
   ShareAltOutlined,
+  BookOutlined,
 } from '@ant-design/icons';
 import { App, Button, Dropdown, Empty, Skeleton, type MenuProps } from 'antd';
 import { useEffect, useRef, useState } from 'react';
@@ -42,6 +43,8 @@ interface ConversationSidebarProps {
   onCreate: () => void;
   /** 打开经营分析看板 */
   onAnalytics: () => void;
+  /** 知识库入口：跳转 /knowledge */
+  onKnowledge: () => void;
   /** 打开数据导入页 */
   onDataImport: () => void;
   /** 退出登录（由页面负责二次确认与本地清理） */
@@ -70,6 +73,7 @@ export function ConversationSidebar({
   user,
   onCreate,
   onAnalytics,
+  onKnowledge,
   onDataImport,
   onLogout,
   onSelect,
@@ -93,6 +97,7 @@ export function ConversationSidebar({
   }
   const analyticsActive = isNavActive(ROUTE_PATH.analytics);
   const importActive = isNavActive(ROUTE_PATH.dataImport);
+  const knowledgeActive = isNavActive(ROUTE_PATH.knowledge);
 
   // 滚动到底部时加载下一页
   useEffect(() => {
@@ -209,6 +214,16 @@ export function ConversationSidebar({
           onClick={onDataImport}
         >
           数据导入
+        </Button>
+        <Button
+          type="text"
+          block
+          className={`sidebar-nav-item${knowledgeActive ? ' is-active' : ''}`}
+          aria-current={knowledgeActive ? 'page' : undefined}
+          icon={<BookOutlined />}
+          onClick={onKnowledge}
+        >
+          知识库
         </Button>
       </nav>
 

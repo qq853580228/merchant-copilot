@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/auth';
 import { AlertPage } from '@/pages/AlertPage';
 import { ChatPage } from '@/pages/ChatPage';
 import { DataImportPage } from '@/pages/DataImportPage';
+import { KnowledgePage } from '@/pages/KnowledgePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RegisterPage } from '@/pages/RegisterPage';
@@ -81,6 +82,7 @@ export const router = createBrowserRouter([
       { path: 'import', element: <DataImportPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'alerts', element: <AlertPage /> },
+      { path: 'knowledge', element: <KnowledgePage /> },
       {
         path: 'admin/users',
         element: (

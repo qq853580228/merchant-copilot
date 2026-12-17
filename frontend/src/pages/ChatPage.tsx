@@ -456,6 +456,10 @@ export function ChatPage() {
         setDrawerOpen(false);
         navigate(ROUTE_PATH.dataImport);
       }}
+      onKnowledge={() => {
+        setDrawerOpen(false);
+        navigate(ROUTE_PATH.knowledge);
+      }}
       onLogout={confirmLogout}
     />
   );

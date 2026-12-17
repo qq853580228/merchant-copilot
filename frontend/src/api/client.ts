@@ -191,6 +191,33 @@ export function submitReport(input: {
 // 保留类型导出，避免外部 import 断裂
 export type { ApiResponse };
 
+/* ----------------------------- RAG 知识库 ----------------------------- */
+
+export interface RagSearchHit {
+  content: string;
+  documentId: number | null;
+  sourcePath: string | null;
+  chunkIndex: number;
+  score: number;
+}
+
+/** 文档入库：前端读取文件文本后以 JSON 提交（后端负责切片 + embedding） */
+export function indexRagDocument(payload: {
+  sourcePath: string;
+  content: string;
+}): Promise<{ documentId: number }> {
+  return http
+    .post<{ documentId: number }>('/api/rag/documents', payload)
+    .then(unwrap);
+}
+
+/** 向量检索：返回命中片段（原文 + 来源文档） */
+export function searchRag(query: string, signal?: AbortSignal): Promise<RagSearchHit[]> {
+  return http
+    .get<RagSearchHit[]>('/api/rag/search', { params: { q: query }, signal })
+    .then(unwrap);
+}
+
 /* ----------------------------- Excel 数据导入 ----------------------------- */
 
 /** 导入结果：合法行入库数 + 错误行（row 为 Excel 表头行=1 的行号） */
