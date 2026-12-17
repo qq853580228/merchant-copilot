@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
@@ -95,6 +95,28 @@ function renderChat(entry: string) {
           <Routes>
             <Route path={ROUTE_PATH.chat} element={<ChatPage />} />
             <Route path={ROUTE_PATH.chatDetail} element={<ChatPage />} />
+          </Routes>
+        </AntApp>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+/** 以基础布局结构渲染：ChatPage 为父路由，子路由（看板等）经 Outlet 进入内容区 */
+function renderLayout(entry: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  });
+  return render(
+    <MemoryRouter initialEntries={[entry]}>
+      <QueryClientProvider client={queryClient}>
+        <AntApp>
+          <Routes>
+            <Route path={ROUTE_PATH.root} element={<ChatPage />}>
+              <Route path="chat" element={null} />
+              <Route path="chat/:conversationId" element={null} />
+              <Route path="analytics" element={<div data-testid="analytics-stub" />} />
+            </Route>
           </Routes>
         </AntApp>
       </QueryClientProvider>
@@ -357,4 +379,121 @@ describe('后台生成完成才亮未读红点', () => {
     await userEvent.click(conversationButton('测试会话'));
     await waitFor(() => expect(screen.queryByLabelText('有未读内容')).not.toBeInTheDocument());
   }, 20000);
+});
+
+describe('阅读模式「回到底部」按钮', () => {
+  it('离开底部时出现，点击后贴底并隐藏', async () => {
+    mocks.listMessagePage.mockResolvedValue({
+      items: [
+        {
+          id: 'm1',
+          conversationId: 'c1',
+          role: 'user',
+          content: '转化率下降该先检查什么',
+          status: 'done',
+          createdAt: '2026-12-15T00:00:00.000Z',
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    });
+    renderChat(ROUTE_PATH.conversation('c1'));
+    await screen.findByLabelText('输入经营问题');
+    // 等消息数据落位（按钮显隐依赖 messages.length > 0）。
+    // jsdom 无布局、虚拟列表 range 为空，消息行本身不会渲染，改等虚拟列表容器
+    await waitFor(() => expect(document.querySelector('.virtual-message-list')).not.toBeNull());
+
+    const container = document.querySelector('.messages-scroll');
+    expect(container).not.toBeNull();
+    // jsdom 无布局：手工给出滚动几何（总高度 1000、视口 400）
+    Object.defineProperty(container!, 'scrollHeight', { value: 1000, configurable: true });
+    Object.defineProperty(container!, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(container!, 'scrollTop', {
+      value: 600,
+      writable: true,
+      configurable: true,
+    });
+
+    // 跟随态先贴着末尾（600 = 1000 - 400），按钮不出现
+    fireEvent.scroll(container!);
+    expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument();
+
+    // 上移离开底部（100，距末尾 500px）→ 进入阅读模式，按钮出现
+    (container as HTMLElement).scrollTop = 100;
+    fireEvent.scroll(container!);
+    const jumpButton = await screen.findByLabelText('回到底部');
+
+    const scrollToSpy = vi.spyOn(Element.prototype, 'scrollTo');
+    await userEvent.click(jumpButton);
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 1000, behavior: 'smooth' });
+    // 点击即恢复跟随 → 按钮隐藏
+    await waitFor(() => expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument());
+    scrollToSpy.mockRestore();
+  }, 15000);
+});
+
+describe('ChatPage 基础布局（顶栏/上下文栏跨页面常驻）', () => {
+  it('非对话路由渲染子页面：隐藏会话标题与消息区，保留上下文栏和顶栏', async () => {
+    renderLayout(ROUTE_PATH.analytics);
+    expect(await screen.findByTestId('analytics-stub')).toBeInTheDocument();
+    // context-copy 会话标题非对话页面不显示（顶栏与上下文栏均不渲染标题）
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    const contextBar = document.querySelector<HTMLElement>('.chat-context-bar');
+    const topbar = document.querySelector<HTMLElement>('.app-topbar');
+    expect(contextBar).not.toBeNull();
+    expect(topbar).not.toBeNull();
+    // ChatHeader 左侧操作保留在上下文栏；新建会话在上下文栏与移动端顶栏各一份（CSS 按端显隐）
+    expect(within(contextBar!).getByLabelText('收起侧边栏')).toBeInTheDocument();
+    expect(within(contextBar!).getByLabelText('新建会话')).toBeInTheDocument();
+    expect(within(topbar!).getByLabelText('新建会话')).toBeInTheDocument();
+    // 消息区与输入框不渲染
+    expect(screen.queryByLabelText('输入经营问题')).not.toBeInTheDocument();
+  });
+
+  it('对话路由渲染消息区并显示会话标题', async () => {
+    renderLayout(ROUTE_PATH.chat);
+    expect(await screen.findByLabelText('输入经营问题')).toBeInTheDocument();
+    const contextBar = document.querySelector<HTMLElement>('.chat-context-bar');
+    expect(contextBar).not.toBeNull();
+    expect(
+      within(contextBar!).getByRole('heading', { level: 2, name: '新会话' }),
+    ).toBeInTheDocument();
+    // 移动端顶栏同样持有会话标题（与上下文栏按端显隐）
+    expect(
+      within(document.querySelector<HTMLElement>('.app-topbar')!).getByRole('heading', {
+        level: 2,
+        name: '新会话',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('analytics-stub')).not.toBeInTheDocument();
+    // /chat 已是空白新会话态：新建会话入口在上下文栏与顶栏都隐藏
+    expect(within(contextBar!).queryByLabelText('新建会话')).not.toBeInTheDocument();
+    expect(
+      within(document.querySelector<HTMLElement>('.app-topbar')!).queryByLabelText('新建会话'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('会话详情保留新建会话入口', async () => {
+    renderLayout(ROUTE_PATH.conversation('c1'));
+    expect(await screen.findByLabelText('输入经营问题')).toBeInTheDocument();
+    const contextBar = document.querySelector<HTMLElement>('.chat-context-bar');
+    expect(within(contextBar!).getByLabelText('新建会话')).toBeInTheDocument();
+    expect(
+      within(document.querySelector<HTMLElement>('.app-topbar')!).getByLabelText('新建会话'),
+    ).toBeInTheDocument();
+  });
+
+  it('侧边栏导航高亮当前页面（背景同悬浮色由样式表实现）', async () => {
+    renderLayout(ROUTE_PATH.analytics);
+    // 按钮可访问名含图标标签（如 "thunderbolt 经营分析"），用子串正则匹配
+    const analyticsNav = await screen.findByRole('button', { name: /经营分析/ });
+    expect(analyticsNav).toHaveClass('is-active');
+    expect(analyticsNav).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: /数据导入/ })).not.toHaveClass('is-active');
+    // 新建会话是动作而非页面，不高亮（限侧边栏导航内，避免与顶栏/上下文栏同名按钮混淆）
+    const sidebarNav = document.querySelector<HTMLElement>('.sidebar-nav');
+    expect(
+      within(sidebarNav!).getByRole('button', { name: /新建会话/ }),
+    ).not.toHaveClass('is-active');
+  });
 });

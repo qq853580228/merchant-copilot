@@ -34,6 +34,17 @@
   background: #f0f3f9;
 }
 
+/* 当前所在页面的导航项：背景与悬浮色一致，悬浮时保持同样视觉 */
+.sidebar-nav-item.ant-btn.is-active,
+.sidebar-nav-item.ant-btn.is-active:hover {
+  color: #182238;
+  background: #f0f3f9;
+}
+
+.sidebar-nav-item.ant-btn.is-active .anticon {
+  color: var(--primary);
+}
+
 .sidebar-nav-item.ant-btn .anticon {
   color: #5e687a;
 }

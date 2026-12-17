@@ -192,7 +192,7 @@ export function buildMessageDisplayItems(list: Message[]): MessageDisplayItem[] 
   return items;
 }
 
-/** /chat/:conversationId 是会话详情；/ 与 /chat 都是新建会话的空白态 */
+/** /chat/:conversationId 是会话详情；/chat 是新建会话的空白态（/ 重定向到 /chat） */
 export function conversationIdFromPath(pathname: string): string | null {
   const match = /^\/chat\/([^/]+)\/?$/.exec(pathname);
   return match ? decodeURIComponent(match[1]) : null;

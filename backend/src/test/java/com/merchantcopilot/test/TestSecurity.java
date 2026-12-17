@@ -24,10 +24,15 @@ public final class TestSecurity {
     }
 
     public static void setCurrentUser(Long id, String username, String... authorities) {
+        setCurrentUser(id, username, null, authorities);
+    }
+
+    /** 指定 merchantId 的登录态：用于验证工具/查询的租户隔离（null = 平台管理员不过滤） */
+    public static void setCurrentUser(Long id, String username, Long merchantId, String... authorities) {
         List<SimpleGrantedAuthority> granted = Arrays.stream(authorities)
                 .map(SimpleGrantedAuthority::new)
                 .toList();
-        UserPrincipal principal = new UserPrincipal(id, username, granted);
+        UserPrincipal principal = new UserPrincipal(id, username, merchantId, granted);
         UsernamePasswordAuthenticationToken authentication =
                 new UsernamePasswordAuthenticationToken(principal, null, granted);
         SecurityContext context = SecurityContextHolder.createEmptyContext();

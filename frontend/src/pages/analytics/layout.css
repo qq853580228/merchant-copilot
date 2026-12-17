@@ -17,8 +17,8 @@
   --mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Consolas, 'Liberation Mono',
     monospace;
 
-  height: 100vh;
-  height: 100dvh;
+  /* 基础布局（ChatPage）内渲染：填满 ChatHeader 以下的内容区，而非整视口 */
+  height: 100%;
   overflow-y: auto;
   background: var(--canvas);
   color: var(--ink);

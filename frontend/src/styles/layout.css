@@ -137,6 +137,11 @@
   display: none;
 }
 
+/* 移动端顶栏专用（会话标题 + 新建会话）：桌面隐藏，由 ChatHeader 承担 */
+.app-topbar-context {
+  display: none;
+}
+
 .app-workspace {
   position: relative; /* 附件预览面板（移动端全屏覆盖）的定位锚点 */
   display: flex;

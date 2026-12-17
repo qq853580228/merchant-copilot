@@ -125,6 +125,23 @@
   font-size: var(--text-2xs);
 }
 
+/* 消息区包裹层：承接 chat-panel 的 flex 高度，并为「回到底部」浮层提供定位锚点 */
+.chat-messages-area {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* 非对话子页面（看板/导入）容器：占据 ChatHeader 以下剩余高度，内部自行滚动 */
+.chat-subpage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .messages-scroll {
   flex: 1;
   min-height: 0;
@@ -132,6 +149,22 @@
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: #d8deea transparent;
+}
+
+/* 阅读模式下的「回到底部」按钮：浮在消息区底部居中，贴回末尾即隐藏 */
+.chat-jump-bottom {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+}
+
+.chat-jump-bottom:hover {
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.2);
 }
 
 .messages-container {

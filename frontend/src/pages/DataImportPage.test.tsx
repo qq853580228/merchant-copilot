@@ -91,7 +91,7 @@ describe('<DataImportPage />', () => {
     });
 
     renderImportPage();
-    const input = document.querySelector('input[type="file"]');
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
     expect(input).not.toBeNull();
     const file = new File(['data'], 'sales.xlsx', {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

@@ -130,7 +130,8 @@ function ChecklistCard({ payload }: { payload: ChecklistPayload }) {
 
 export function GenerativeUi({ source, streaming }: { source: string; streaming?: boolean }) {
   const payload = parseGenerativeUi(source);
-
+  console.log('GenerativeUi');
+  
   if (!payload) {
     if (streaming) {
       return (

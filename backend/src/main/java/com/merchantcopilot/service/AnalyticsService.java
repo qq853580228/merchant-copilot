@@ -46,7 +46,16 @@ public class AnalyticsService {
     }
 
     public SalesSummary getSummary(int days, Long merchantId) {
-        Range current = currentRange(days);
+        Range range = currentRange(days);
+        return summaryInRange(range, merchantId);
+    }
+
+    /** 日期区间重载（PRODUCT_PLAN 1.4 工具调用）：环比上期为等长区间前置 */
+    public SalesSummary getSummary(LocalDate from, LocalDate to, Long merchantId) {
+        return summaryInRange(new Range(from, to), merchantId);
+    }
+
+    private SalesSummary summaryInRange(Range current, Long merchantId) {
         Range previous = previousRange(current);
         SalesAggregate cur = nonNull(mapper.summary(merchantId, current.start(), current.end()));
         SalesAggregate prev = nonNull(mapper.summary(merchantId, previous.start(), previous.end()));
@@ -75,14 +84,26 @@ public class AnalyticsService {
         return mapper.trend(merchantId, range.start(), range.end());
     }
 
+    public List<TrendPoint> getTrend(LocalDate from, LocalDate to, Long merchantId) {
+        return mapper.trend(merchantId, from, to);
+    }
+
     public List<StoreRankingItem> getStores(int days, int limit, Long merchantId) {
         Range range = currentRange(days);
         return mapper.stores(merchantId, range.start(), range.end(), limit);
     }
 
+    public List<StoreRankingItem> getStores(LocalDate from, LocalDate to, int limit, Long merchantId) {
+        return mapper.stores(merchantId, from, to, limit);
+    }
+
     public List<ProductRankingItem> getProducts(int days, int limit, Long merchantId) {
         Range range = currentRange(days);
         return mapper.products(merchantId, range.start(), range.end(), limit);
+    }
+
+    public List<ProductRankingItem> getProducts(LocalDate from, LocalDate to, int limit, Long merchantId) {
+        return mapper.products(merchantId, from, to, limit);
     }
 
     public List<RegionItem> getRegions(int days, Long merchantId) {

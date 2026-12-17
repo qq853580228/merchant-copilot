@@ -18,13 +18,16 @@ export function rehypeStreamFade(): (tree: Root) => void {
     if (!tail) return;
 
     const { parent, index, node } = tail;
-    const children = parent.children as Array<RootContent | ElementContent>;
     const chars = Array.from(node.value);
-    if (chars.length === 0) {
-      // 空文本占位成空 span：后续字符在其后追加，兄弟节点索引不移位
-      children[index] = { type: 'element', tagName: 'span', properties: {}, children: [] };
+    // 配置阈值，按需调
+    const MAX_FADE_TAIL = 40;
+    // 全是空白直接跳过
+    const isAllWhitespace = chars.every(c => /\s/.test(c));
+    if (chars.length === 0 || chars.length > MAX_FADE_TAIL || isAllWhitespace) {
       return;
     }
+
+    const children = parent.children as Array<RootContent | ElementContent>;
     children.splice(index, 1, ...chars.map(fadeChar));
   };
 }

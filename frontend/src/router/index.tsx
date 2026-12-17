@@ -1,6 +1,6 @@
 import { Spin } from 'antd';
 import { Suspense, lazy } from 'react';
-import { createBrowserRouter } from 'react-router-dom';
+import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { ROUTE_PATH } from '@/constants/route';
 import { ChatPage } from '@/pages/ChatPage';
 import { DataImportPage } from '@/pages/DataImportPage';
@@ -15,8 +15,9 @@ const AnalyticsPage = lazy(() =>
   import('@/pages/AnalyticsPage').then((module) => ({ default: module.AnalyticsPage })),
 );
 
+/** 看板懒加载占位：铺满 chat-panel 内容区（基础布局内不再是整视口） */
 const pageLoadingFallback = (
-  <div style={{ display: 'grid', height: '100vh', placeItems: 'center', background: '#f6f5f1' }}>
+  <div style={{ display: 'grid', height: '100%', placeItems: 'center', background: '#f6f5f1' }}>
     <Spin size="large" />
   </div>
 );
@@ -39,33 +40,31 @@ export const router = createBrowserRouter([
     ),
   },
   {
-    // ChatPage 作为布局常驻组件，/、/chat、/chat/:id 之间切换时不会重新挂载，
-    // 从而保证“首条消息创建会话后立即流式输出”不中断。
+    // ChatPage 作为基础布局常驻组件（顶栏/侧边栏/上下文栏）：对话、看板、导入之间
+    // 切换时不会重新挂载，保证“首条消息创建会话后立即流式输出”与后台生成不中断；
+    // 非对话子页面由 ChatPage 经 Outlet 渲染在内容区，会话标题（context-copy）不显示
     path: ROUTE_PATH.root,
     element: (
       <RequireAuth>
         <ChatPage />
       </RequireAuth>
     ),
-    children: [{ index: true }, { path: 'chat' }, { path: 'chat/:conversationId' }],
-  },
-  {
-    path: ROUTE_PATH.analytics,
-    element: (
-      <RequireAuth>
-        <Suspense fallback={pageLoadingFallback}>
-          <AnalyticsPage />
-        </Suspense>
-      </RequireAuth>
-    ),
-  },
-  {
-    path: ROUTE_PATH.dataImport,
-    element: (
-      <RequireAuth>
-        <DataImportPage />
-      </RequireAuth>
-    ),
+    children: [
+      // / 默认落地到 /chat（对话是产品首页）
+      { index: true, element: <Navigate to={ROUTE_PATH.chat} replace /> },
+      // element={null}：内容由 ChatPage 按路由自行渲染，仅用于声明分支（并消除空叶子路由告警）
+      { path: 'chat', element: null },
+      { path: 'chat/:conversationId', element: null },
+      {
+        path: 'analytics',
+        element: (
+          <Suspense fallback={pageLoadingFallback}>
+            <AnalyticsPage />
+          </Suspense>
+        ),
+      },
+      { path: 'import', element: <DataImportPage /> },
+    ],
   },
   {
     path: ROUTE_PATH.shareDetail,

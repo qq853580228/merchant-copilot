@@ -17,6 +17,8 @@ import {
 } from '@/api/client';
 import { ROUTE_PATH } from '@/constants/route';
 import { toast } from '@/utils/toast';
+// 复用看板设计语言（.analytics-page 等类名）；样式随本页入口打包，避免依赖看板懒加载 chunk
+import './analytics/index.css';
 
 const { Text } = Typography;
 

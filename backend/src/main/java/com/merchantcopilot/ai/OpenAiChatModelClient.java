@@ -5,12 +5,14 @@ import com.merchantcopilot.config.AiProperties;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.messages.part.ReasoningPart;
 import org.springframework.ai.content.Media;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -65,11 +67,17 @@ public class OpenAiChatModelClient implements ChatModelClient {
 
     @Override
     public Flux<ModelChunk> stream(List<ModelMessage> messages, String model) {
-        return stream(messages, model, false);
+        return stream(messages, model, false, List.of());
     }
 
     @Override
     public Flux<ModelChunk> stream(List<ModelMessage> messages, String model, boolean thinking) {
+        return stream(messages, model, thinking, List.of());
+    }
+
+    @Override
+    public Flux<ModelChunk> stream(List<ModelMessage> messages, String model, boolean thinking,
+            List<ToolCallback> tools) {
         // 检查模型是否支持 thinking 模式
         if (thinking && !aitone.isEnabled()) {
             throw new IllegalArgumentException("当前模型不支持深度思考模式，请关闭后重试");
@@ -89,7 +97,23 @@ public class OpenAiChatModelClient implements ChatModelClient {
                             .toList();
                     yield UserMessage.builder().text(message.content()).media(media).build();
                 }
-                case ASSISTANT -> new AssistantMessage(message.content());
+                case ASSISTANT -> {
+                    if (message.toolCalls().isEmpty()) {
+                        yield new AssistantMessage(message.content());
+                    }
+                    // 回灌模型发起的工具调用轮次：正文 + tool_calls 原样带回
+                    yield AssistantMessage.builder()
+                            .content(message.content())
+                            .toolCalls(message.toolCalls().stream()
+                                    .map(call -> new AssistantMessage.ToolCall(
+                                            call.id(), "function", call.name(), call.arguments()))
+                                    .toList())
+                            .build();
+                }
+                case TOOL -> ToolResponseMessage.builder()
+                        .responses(List.of(new ToolResponseMessage.ToolResponse(
+                                message.toolCallId(), message.toolName(), message.content())))
+                        .build();
             };
             return promptMessage;
         }).toList();
@@ -102,6 +126,10 @@ public class OpenAiChatModelClient implements ChatModelClient {
         if (thinking) {
             // 百炼 / Qwen3 等兼容服务通过 extra_body 打开深度思考，返回 reasoning_content
             options.extraBody(Map.of("enable_thinking", true));
+        }
+        if (!tools.isEmpty()) {
+            // 工具定义随请求下发；执行由 ChatService 驱动（需关闭 spring.ai.chat.client.tool-calling.enabled）
+            options.toolCallbacks(tools);
         }
 
         return chatClient.prompt()
@@ -118,8 +146,22 @@ public class OpenAiChatModelClient implements ChatModelClient {
                     String reasoning = output == null ? null : reasoningOf(output);
                     Usage usage = response.getMetadata().getUsage();
                     return new ModelChunk(content, usage == null ? null : usage.getPromptTokens(),
-                            usage == null ? null : usage.getCompletionTokens(), reasoning);
+                            usage == null ? null : usage.getCompletionTokens(), reasoning,
+                            toolCallsOf(output));
                 });
+    }
+
+    /**
+     * 提取模型发起的工具调用。流式过程中 Spring AI 只把完整（非 partial）的
+     * ToolCallPart 计入 getToolCalls()，中间增量与最终合并响应天然区分。
+     */
+    private static List<ModelToolCall> toolCallsOf(AssistantMessage output) {
+        if (output == null || !output.hasToolCalls()) {
+            return List.of();
+        }
+        return output.getToolCalls().stream()
+                .map(call -> new ModelToolCall(call.id(), call.name(), call.arguments()))
+                .toList();
     }
 
     /** Spring AI 会把百炼的 reasoning_content 放进消息元数据或 ReasoningPart */

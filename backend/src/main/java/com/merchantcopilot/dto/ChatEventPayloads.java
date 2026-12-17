@@ -41,6 +41,13 @@ public class ChatEventPayloads {
     public record Error(String message, String messageId, boolean retryable) {
     }
 
+    /** tool_call 事件载荷（PRODUCT_PLAN §1.4 冻结契约）：status 仅 start/done，error 为 null 或简短错误串 */
+    public record ToolCall(String type, String name, String status, String error) {
+        public static ToolCall of(String name, String status, String error) {
+            return new ToolCall("tool_call", name, status, error);
+        }
+    }
+
     /** RAG 知识库检索结果（来源文档+原文片段） */
     public record Reference(
             Long documentId,

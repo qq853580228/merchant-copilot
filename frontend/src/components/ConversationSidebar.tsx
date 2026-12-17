@@ -23,8 +23,10 @@ import {
   type MenuProps,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/components/BrandLogo';
 import { UserAvatar } from '@/components/UserAvatar';
+import { ROUTE_PATH } from '@/constants/route';
 import type { Conversation } from '@/types';
 import type { User } from '@/types/auth';
 import { formatConversationTime } from '@/utils/chat';
@@ -93,6 +95,14 @@ export function ConversationSidebar({
   const [renameValue, setRenameValue] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [hoverMenuId, setHoverMenuId] = useState<string | null>(null);
+  const location = useLocation();
+
+  /** 当前所在页面的导航项高亮（背景同悬浮色）；新建会话是动作不参与高亮 */
+  function isNavActive(path: string) {
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  }
+  const analyticsActive = isNavActive(ROUTE_PATH.analytics);
+  const importActive = isNavActive(ROUTE_PATH.dataImport);
 
   // 滚动到底部时加载下一页
   useEffect(() => {
@@ -202,7 +212,8 @@ export function ConversationSidebar({
         <Button
           type="text"
           block
-          className="sidebar-nav-item"
+          className={`sidebar-nav-item${analyticsActive ? ' is-active' : ''}`}
+          aria-current={analyticsActive ? 'page' : undefined}
           icon={<ThunderboltFilled />}
           onClick={onAnalytics}
         >
@@ -211,7 +222,8 @@ export function ConversationSidebar({
         <Button
           type="text"
           block
-          className="sidebar-nav-item"
+          className={`sidebar-nav-item${importActive ? ' is-active' : ''}`}
+          aria-current={importActive ? 'page' : undefined}
           icon={<UploadOutlined />}
           onClick={onDataImport}
         >

@@ -1,5 +1,4 @@
 import {
-  EditOutlined,
   FlagOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -10,6 +9,7 @@ import { Button, Checkbox, Dropdown, Popover, Tooltip } from 'antd';
 import { useState, type ReactNode } from 'react';
 import { ReportModal } from '@/components/report/ReportModal';
 import type { MessageSelectMode } from './messages';
+import { NewConversationButton } from './NewConversationButton';
 
 interface ChatHeaderProps {
   selectMode: MessageSelectMode | null;
@@ -18,9 +18,13 @@ interface ChatHeaderProps {
   onExpandSidebar: () => void;
   onCollapseSidebar: () => void;
   onCreateConversation: () => void;
+  /** 是否显示新建会话：/chat 空白新会话态隐藏，会话详情与看板/导入保留 */
+  showCreateConversation: boolean;
   /** 收起侧边栏后悬浮展示的会话列表 */
   sidebar: ReactNode;
   title: string;
+  /** 会话标题（context-copy）：仅对话路由显示，看板/导入等子页面隐藏 */
+  showContextCopy: boolean;
   activeConversationId: string | null;
   hasActiveConversation: boolean;
   shareEnabled: boolean;
@@ -36,8 +40,10 @@ export function ChatHeader({
   onExpandSidebar,
   onCollapseSidebar,
   onCreateConversation,
+  showCreateConversation,
   sidebar,
   title,
+  showContextCopy,
   activeConversationId,
   hasActiveConversation,
   shareEnabled,
@@ -89,21 +95,16 @@ export function ChatHeader({
             />
           </Tooltip>
         )}
-        <Tooltip title="新建会话">
-          <Button
-            type="text"
-            className="context-icon-button"
-            icon={<EditOutlined />}
-            aria-label="新建会话"
-            onClick={onCreateConversation}
-          />
-        </Tooltip>
+        {showCreateConversation && <NewConversationButton onClick={onCreateConversation} />}
       </div>
+      {/* 占位保留三列网格：隐藏标题时右侧操作仍贴右缘 */}
       <div className="context-copy">
-        <div className="context-title">
-          {/* <ThunderboltFilled /> */}
-          <h2>{title}</h2>
-        </div>
+        {showContextCopy && (
+          <div className="context-title">
+            {/* <ThunderboltFilled /> */}
+            <h2>{title}</h2>
+          </div>
+        )}
       </div>
       <div className="chat-context-actions">
         {hasActiveConversation && (

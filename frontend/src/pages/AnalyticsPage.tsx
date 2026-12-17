@@ -90,7 +90,8 @@ export function AnalyticsPage() {
 
   function handleAiAnalyze() {
     const prompt = `请帮我分析最近 ${days} 天的经营数据：结合销售额、利润趋势、大区与门店排行、商品热销情况，指出当前存在的问题，并给出 3 条可执行的优化建议。`;
-    navigate(`${ROUTE_PATH.root}?prompt=${encodeURIComponent(prompt)}`);
+    // 直接落到对话路由：/ 会重定向到 /chat，经中转会丢掉 prompt 查询参数
+    navigate(`${ROUTE_PATH.chat}?prompt=${encodeURIComponent(prompt)}`);
   }
 
   if (loadFailed) {
@@ -157,7 +158,7 @@ export function AnalyticsPage() {
               <Button
                 className="analytics-btn analytics-btn-ghost"
                 icon={<ArrowLeftOutlined />}
-                onClick={() => navigate(ROUTE_PATH.root)}
+                onClick={() => navigate(ROUTE_PATH.chat)}
               >
                 返回对话
               </Button>

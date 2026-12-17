@@ -3,7 +3,5 @@
         "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
         "https://checkstyle.org/dtds/suppressions_1_2.dtd">
 <suppressions>
-    <!-- ChatService.stream 163 行：T1.1 Tool Calling 将按 PRODUCT_PLAN 1.4 重写流式循环，
-         届时必须压回 MethodLength≤100；本豁免仅限该文件的该检查 -->
-    <suppress checks="MethodLength" files="ChatService\.java"/>
+    <!-- T1.1 重写流式循环后 ChatService.stream 已压回 MethodLength≤100，豁免已移除 -->
 </suppressions>

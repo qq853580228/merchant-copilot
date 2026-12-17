@@ -11,17 +11,21 @@ interface AssistantContentProps {
   isStreaming: boolean;
 }
 
+const remarkPlugins = [remarkGfm, remarkCjkFriendly];
+const rehypePluginsNormal = [rehypeHighlight];
+
 /** 助手正文：Markdown 渲染（ui 代码块 → 生成式 UI）与流式思考态 */
 export function AssistantContent({ content, isStreaming }: AssistantContentProps) {
+  const rehypePlugins = isStreaming
+    ? [rehypeHighlight, rehypeStreamFade]
+    : rehypePluginsNormal;
   return (
     <div className="assistant-content">
       {content ? (
         <div className="markdown-body">
           <ReactMarkdown
-            remarkPlugins={[remarkGfm, remarkCjkFriendly]}
-            rehypePlugins={
-              isStreaming ? [rehypeHighlight, rehypeStreamFade] : [rehypeHighlight]
-            }
+            remarkPlugins={remarkPlugins}
+            rehypePlugins={rehypePlugins}
             components={{
               a: ({ href, children }) => (
                 <a href={href} target="_blank" rel="noreferrer">

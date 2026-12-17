@@ -222,26 +222,6 @@
   font-weight: 550;
 }
 
-.keyboard-hint {
-  color: #a0a8b6;
-  font-size: var(--text-2xs);
-}
-
-.keyboard-hint kbd {
-  padding: 1px 4px;
-  color: #8993a6;
-  font-family: inherit;
-  font-size: var(--text-2xs);
-  background: #f4f5f8;
-  border: 1px solid #e8eaf0;
-  border-radius: 3px;
-}
-
-.hint-divider {
-  margin: 0 5px;
-  color: #c0c5cf;
-}
-
 .composer-actions {
   display: flex;
   gap: 12px;

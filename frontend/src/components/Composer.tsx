@@ -195,10 +195,6 @@ export function Composer({
                 <span>深度思考</span>
               </label>
             )}
-            <span className="keyboard-hint">
-              <kbd>Enter</kbd> 发送 <span className="hint-divider">·</span> <kbd>Shift</kbd> +{' '}
-              <kbd>Enter</kbd> 换行
-            </span>
           </div>
           <div className="composer-actions">
             <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>

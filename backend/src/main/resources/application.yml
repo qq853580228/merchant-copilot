@@ -30,13 +30,19 @@ spring:
       max-request-size: 60MB
   ai:
     model:
-      chat: ${AI_PROVIDER:none}
+      chat: ${AI_PROVIDER:openai}
+    chat:
+      client:
+        tool-calling:
+          # 关闭 ChatClient 自动执行工具：工具循环由 ChatService 手动驱动（PRODUCT_PLAN 1.4），
+          # 这样 tool_calls 才会透传到 ChatService，由其发 tool_call SSE 事件并回灌 role=tool 消息
+          enabled: false
     openai:
       api-key: ${AI_API_KEY:}
       # OpenAI 兼容服务根地址需包含版本段，例如百炼：https://.../compatible-mode/v1
-      base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+      base-url: ${AI_BASE_URL:https://open.bigmodel.cn/api/anthropic}
       chat:
-        model: ${AI_MODEL:qwen-plus}
+        model: ${AI_MODEL:GLM-4.7-Flash}
 
 mybatis:
   configuration:

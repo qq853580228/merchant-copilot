@@ -61,6 +61,10 @@ export function useChatStream({
   const queryClient = useQueryClient();
   const [activeStream, setActiveStream] = useState<ActiveStream | null>(null);
   const [failures, setFailures] = useState<Record<string, FailureInfo>>({});
+  /** 已收集的 tool_call 事件（按助手消息分组）：仅本地静默收集，不渲染进气泡（§1.4） */
+  const [toolCalls, setToolCalls] = useState<
+    Record<string, { name: string; status: 'start' | 'done'; error: string | null }[]>
+  >({});
   const activeStreamRef = useRef<ActiveStream | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   /** 尚未回写的流式正文/思考增量，按 STREAM_FLUSH_INTERVAL_MS 批量合并 */
@@ -187,6 +191,26 @@ export function useChatStream({
       onDelta: guardFor(assistantId, (delta: string) => {
         if (delta.length > 0) performance.mark('sse-first-chunk');
         enqueueStreamDelta(conversationId, assistantId, { content: delta });
+      }),
+      // tool_call：解析失败 catch 后静默跳过，只收集不渲染，不影响文本流（§1.4）
+      onToolCall: guardFor(assistantId, (raw: string) => {
+        try {
+          const parsed = JSON.parse(raw) as { name?: unknown; status?: unknown; error?: unknown };
+          if (
+            typeof parsed.name !== 'string' ||
+            (parsed.status !== 'start' && parsed.status !== 'done')
+          ) {
+            return;
+          }
+          const entry = {
+            name: parsed.name,
+            status: parsed.status as 'start' | 'done',
+            error: typeof parsed.error === 'string' ? parsed.error : null,
+          };
+          setToolCalls((prev) => ({ ...prev, [assistantId]: [...(prev[assistantId] ?? []), entry] }));
+        } catch {
+          // 畸形 JSON：静默忽略，文本流照常
+        }
       }),
     };
   }
@@ -504,5 +528,5 @@ export function useChatStream({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
-  return { activeStream, activeStreamRef, failures, startStream, resumeStream, stopStreaming };
+  return { activeStream, activeStreamRef, failures, toolCalls, startStream, resumeStream, stopStreaming };
 }

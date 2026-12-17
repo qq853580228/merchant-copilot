@@ -1,4 +1,4 @@
-import { useLayoutEffect, useEffect, useRef, type RefObject, type UIEvent } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState, type RefObject, type UIEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { listMessagePage } from '@/api/client';
 import { streamScrollHook } from '@/store/streamingMessage';
@@ -76,10 +76,30 @@ export function useMessageScroll({
   /** 首屏贴底阶段：期间不触发向上翻页，也不做平滑滚动 */
   const initialPinningRef = useRef(false);
   const loadingOlderRef = useRef(false);
+  /**
+   * 是否处于贴底跟随（驱动「回到底部」按钮显隐的 state）。
+   * 判定仍以 shouldAutoScrollRef 为准（滚动微任务同步读取），每次写 ref 处
+   * 同步一份到 state；同值更新 React 会跳过渲染，不会带来额外开销。
+   */
+  const [isFollowing, setIsFollowing] = useState(true);
 
   /** 发送新消息时调用：从「阅读模式」切回「贴底跟随」 */
   function resumeFollow() {
     shouldAutoScrollRef.current = true;
+    setIsFollowing(true);
+  }
+
+  /**
+   * 「回到底部」按钮：贴底并恢复跟随。
+   * 属于用户主动操作，允许接管滚动——平滑滚回末尾，期间的滚动事件会按
+   * 「贴合末尾」几何判定维持跟随；流式进行中下一个增量的贴底会立即对齐。
+   */
+  function jumpToBottom() {
+    const container = messageScrollRef.current;
+    if (!container) return;
+    shouldAutoScrollRef.current = true;
+    setIsFollowing(true);
+    container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
   }
 
   // 进入会话：首屏消息到达后直接贴底，不做平滑动画。
@@ -96,6 +116,7 @@ export function useMessageScroll({
     // 新会话从「贴底跟随」重新开始：清掉上一会话的阅读状态与过期滚动观测值，
     // 否则残留的 false 让本会话不再跟随，残留的旧 scrollTop 会把首帧误判成「用户上移」
     shouldAutoScrollRef.current = true;
+    setIsFollowing(true);
     lastKnownScrollTopRef.current = null;
 
     const pin = () => {
@@ -171,9 +192,11 @@ export function useMessageScroll({
     if (!activeStream) return;
 
     const container = messageScrollRef.current;
-    if (!container || !shouldPinToBottom(container, lastKnownScrollTopRef, shouldAutoScrollRef)) {
-      return;
-    }
+    if (!container) return;
+    const shouldPin = shouldPinToBottom(container, lastKnownScrollTopRef, shouldAutoScrollRef);
+    // 贴底闸门可能刚切入阅读模式（用户上移），同步给「回到底部」按钮
+    setIsFollowing(shouldAutoScrollRef.current);
+    if (!shouldPin) return;
     // 流式期间直接赋值贴底：每批增量都要同步跟上，走 scrollTo 对象参数没有收益
     container.scrollTop = container.scrollHeight;
     // 记录贴底后的实际位置，避免下次以贴底前的旧值为基准误判「用户上移」
@@ -190,9 +213,11 @@ export function useMessageScroll({
     // 按规则回答完成保持当前位置，不贴底、不回弹
     if (!activeStreamRef.current) return;
     const container = messageScrollRef.current;
-    if (!container || !shouldPinToBottom(container, lastKnownScrollTopRef, shouldAutoScrollRef)) {
-      return;
-    }
+    if (!container) return;
+    const shouldPin = shouldPinToBottom(container, lastKnownScrollTopRef, shouldAutoScrollRef);
+    // 贴底闸门可能刚切入阅读模式（用户上移），同步给「回到底部」按钮
+    setIsFollowing(shouldAutoScrollRef.current);
+    if (!shouldPin) return;
     container.scrollTop = container.scrollHeight;
     // 记录贴底后的实际位置，避免下次以贴底前的旧值为基准误判「用户上移」
     lastKnownScrollTopRef.current = container.scrollTop;
@@ -279,10 +304,12 @@ export function useMessageScroll({
     } else if (distanceToBottom <= FOLLOW_END_EPS_PX) {
       shouldAutoScrollRef.current = true;
     }
+    // 状态跃迁同步给「回到底部」按钮显隐（同值更新不触发渲染）
+    setIsFollowing(shouldAutoScrollRef.current);
     // 首屏贴底阶段忽略滚动事件，避免误触发向上翻页
     if (initialPinningRef.current) return;
     if (scrollTop <= 80) void loadOlderMessages();
   }
 
-  return { messageScrollRef, handleMessagesScroll, resumeFollow };
+  return { messageScrollRef, handleMessagesScroll, resumeFollow, isFollowing, jumpToBottom };
 }

@@ -1,4 +1,4 @@
-import { MenuOutlined } from '@ant-design/icons';
+import { DownOutlined, MenuOutlined } from '@ant-design/icons';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Drawer, Modal } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,11 +11,12 @@ import { ROUTE_PATH } from '@/constants/route';
 import type { MessageAttachment } from '@/types';
 import { getConversationTitle } from '@/utils/chat';
 import { toast } from '@/utils/toast';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AttachmentPreview } from './chat/AttachmentPreview';
 import { ChatHeader } from './chat/ChatHeader';
 import { ChatMessages } from './chat/ChatMessages';
 import { ChatShareModals } from './chat/ChatShareModals';
+import { NewConversationButton } from './chat/NewConversationButton';
 import { ShareSelectBar } from './chat/ShareSelectBar';
 import {
   MAX_SHARE_MESSAGES,
@@ -46,6 +47,11 @@ export function ChatPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeId = useMemo(() => conversationIdFromPath(location.pathname), [location.pathname]);
+  /** 对话路由（/chat、/chat/:id）：看板/导入等子页面隐藏会话标题与消息区，改渲染 Outlet */
+  const isChatRoute = useMemo(
+    () => /^\/chat(\/|$)/.test(location.pathname),
+    [location.pathname],
+  );
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
   const [previewAttachment, setPreviewAttachment] = useState<MessageAttachment | null>(null);
@@ -135,13 +141,14 @@ export function ChatPage() {
   );
 
   // 滚动跟随（贴底/阅读模式/向上翻页/流式微任务滚动）整体收进 hook
-  const { messageScrollRef, handleMessagesScroll, resumeFollow } = useMessageScroll({
-    activeId,
-    messages,
-    messagesQuery,
-    activeStream,
-    activeStreamRef,
-  });
+  const { messageScrollRef, handleMessagesScroll, resumeFollow, isFollowing, jumpToBottom } =
+    useMessageScroll({
+      activeId,
+      messages,
+      messagesQuery,
+      activeStream,
+      activeStreamRef,
+    });
 
   /** 已删除的消息只用于渲染删除痕迹，不参与分享、重新生成等逻辑 */
   const visibleMessages = useMemo(() => messages.filter((item) => !item.deleted), [messages]);
@@ -156,6 +163,10 @@ export function ChatPage() {
     return next;
   }, [messages]);
   const activeConversation = conversations.find((conversation) => conversation.id === activeId);
+  /** 会话标题：上下文栏（桌面）与顶栏（移动端）共用 */
+  const conversationTitle = activeConversation?.title || '新会话';
+  /** 新建会话入口显隐：/chat 已是空白新会话态无需再建；会话详情与看板/导入保留 */
+  const showCreateConversation = !isChatRoute || Boolean(activeId);
 
   /** 已尝试过续接的助手消息 id：防止续流失败后 refetch 仍为 streaming 时无限重连 */
   const resumedMessageIdsRef = useRef<Set<string>>(new Set());
@@ -265,6 +276,11 @@ export function ChatPage() {
     onShareEnabled: handleShareEnabled,
   });
 
+  // 切到看板/导入等非对话路由时退出分享勾选，避免回到对话页残留勾选态
+  useEffect(() => {
+    if (!isChatRoute) exitSelectMode();
+  }, [isChatRoute, exitSelectMode]);
+
   /** 分享预览展示的消息：分享勾选模式下为已勾选内容，否则为整段会话（与后端一致剔除生成失败的回答） */
   const sharePreviewMessages = useMemo(
     () =>
@@ -279,7 +295,8 @@ export function ChatPage() {
     [sharePreviewMessages],
   );
 
-  // 从看板「用 AI 分析」跳转过来时，预填提问草稿并清除 URL 参数
+  // 从看板「用 AI 分析」跳转过来时，预填提问草稿并清除 URL 参数。
+  // ChatPage 现在是常驻布局（跳转不再重新挂载），改为跟随 searchParams 变化触发
   useEffect(() => {
     const prompt = searchParams.get('prompt');
     if (prompt) {
@@ -287,8 +304,7 @@ export function ChatPage() {
       searchParams.delete('prompt');
       setSearchParams(searchParams, { replace: true });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [searchParams, setSearchParams]);
 
   async function handleSend(contentOverride?: string) {
     const sourceDraft = draft;
@@ -452,6 +468,19 @@ export function ChatPage() {
             </div>
             <small>MERCHANT ADVISOR</small>
           </div>
+          {/* 移动端顶栏专用（桌面隐藏）：布局对齐 PC 端上下文栏——新建会话靠左，会话标题整体居中 */}
+          <div className="app-topbar-context">
+            {showCreateConversation && (
+              <NewConversationButton onClick={handleCreateConversation} />
+            )}
+            <div className="context-copy">
+              {isChatRoute && (
+                <div className="context-title">
+                  <h2>{conversationTitle}</h2>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </header>
 
@@ -484,8 +513,10 @@ export function ChatPage() {
             onExpandSidebar={() => setSidebarCollapsed(false)}
             onCollapseSidebar={() => setSidebarCollapsed(true)}
             onCreateConversation={handleCreateConversation}
+            showCreateConversation={showCreateConversation}
             sidebar={sidebar}
-            title={activeConversation?.title || '新会话'}
+            title={conversationTitle}
+            showContextCopy={isChatRoute}
             activeConversationId={activeId}
             hasActiveConversation={Boolean(activeId)}
             shareEnabled={shareEnabled}
@@ -494,62 +525,84 @@ export function ChatPage() {
             onOpenSharePreview={() => setPreviewingShare(true)}
           />
 
-          <ChatMessages
-            scrollRef={messageScrollRef}
-            onScroll={handleMessagesScroll}
-            activeId={activeId}
-            messages={messages}
-            loading={messagesQuery.isLoading}
-            loadFailed={messagesQuery.isError}
-            onReload={() => void messagesQuery.refetch()}
-            displayItems={displayItems}
-            /* 分享勾选用可分享分组（剔除失败回答），删除勾选用完整分组 */
-            messageGroupMap={selectMode === 'share' ? shareGroupMap : messageGroupMap}
-            selectMode={selectMode}
-            selectedMessageIds={selectedMessageIds}
-            failures={failures}
-            activeStream={activeStream}
-            onRetry={handleRetry}
-            onRegenerate={handleRegenerate}
-            onShare={handleShareMessage}
-            onDelete={handleDeleteMessage}
-            onToggleSelect={toggleMessageSelection}
-            onSelectSuggestion={(question) => void handleSend(question)}
-            onPreviewAttachment={handlePreviewAttachment}
-          />
+          {isChatRoute ? (
+            <>
+              <div className="chat-messages-area">
+                <ChatMessages
+                  scrollRef={messageScrollRef}
+                  onScroll={handleMessagesScroll}
+                  activeId={activeId}
+                  messages={messages}
+                  loading={messagesQuery.isLoading}
+                  loadFailed={messagesQuery.isError}
+                  onReload={() => void messagesQuery.refetch()}
+                  displayItems={displayItems}
+                  /* 分享勾选用可分享分组（剔除失败回答），删除勾选用完整分组 */
+                  messageGroupMap={selectMode === 'share' ? shareGroupMap : messageGroupMap}
+                  selectMode={selectMode}
+                  selectedMessageIds={selectedMessageIds}
+                  failures={failures}
+                  activeStream={activeStream}
+                  onRetry={handleRetry}
+                  onRegenerate={handleRegenerate}
+                  onShare={handleShareMessage}
+                  onDelete={handleDeleteMessage}
+                  onToggleSelect={toggleMessageSelection}
+                  onSelectSuggestion={(question) => void handleSend(question)}
+                  onPreviewAttachment={handlePreviewAttachment}
+                />
 
-          {selectMode ? (
-            <ShareSelectBar
-              mode={selectMode}
-              selectedCount={selectedMessageIds.size}
-              allSelected={allShareSelected}
-              maxShareMessages={MAX_SHARE_MESSAGES}
-              sharing={sharing}
-              onToggleAll={toggleAllVisibleShare}
-              onExportImage={() => setPreviewingShare(true)}
-              onCopyLink={() => void handleCopySelectedShare()}
-              onDelete={() => void handleDeleteSelectedMessages()}
-            />
+                {/* 阅读模式浮层：贴回末尾即隐藏） */}
+                {!isFollowing && !selectMode && messages.length > 0 && (
+                  <Button
+                    className="chat-jump-bottom"
+                    shape="circle"
+                    icon={<DownOutlined />}
+                    aria-label="回到底部"
+                    onClick={jumpToBottom}
+                  />
+                )}
+              </div>
+
+              {selectMode ? (
+                <ShareSelectBar
+                  mode={selectMode}
+                  selectedCount={selectedMessageIds.size}
+                  allSelected={allShareSelected}
+                  maxShareMessages={MAX_SHARE_MESSAGES}
+                  sharing={sharing}
+                  onToggleAll={toggleAllVisibleShare}
+                  onExportImage={() => setPreviewingShare(true)}
+                  onCopyLink={() => void handleCopySelectedShare()}
+                  onDelete={() => void handleDeleteSelectedMessages()}
+                />
+              ) : (
+                <Composer
+                  value={draft}
+                  disabled={creating || messagesQuery.isLoading || uploading}
+                  isStreaming={Boolean(activeStream)}
+                  uploading={uploading}
+                  attachments={attachments}
+                  models={aiModels}
+                  model={selectedModel}
+                  showModelSelect={showModelSelect}
+                  thinking={thinking}
+                  onThinkingChange={setThinking}
+                  onChange={setDraft}
+                  onModelChange={onModelChange}
+                  onUpload={(file) => void handleUpload(file)}
+                  onRemoveAttachment={removeAttachment}
+                  onPreviewAttachment={handlePreviewAttachment}
+                  onSend={() => void handleSend()}
+                  onStop={stopStreaming}
+                />
+              )}
+            </>
           ) : (
-            <Composer
-              value={draft}
-              disabled={creating || messagesQuery.isLoading || uploading}
-              isStreaming={Boolean(activeStream)}
-              uploading={uploading}
-              attachments={attachments}
-              models={aiModels}
-              model={selectedModel}
-              showModelSelect={showModelSelect}
-              thinking={thinking}
-              onThinkingChange={setThinking}
-              onChange={setDraft}
-              onModelChange={onModelChange}
-              onUpload={(file) => void handleUpload(file)}
-              onRemoveAttachment={removeAttachment}
-              onPreviewAttachment={handlePreviewAttachment}
-              onSend={() => void handleSend()}
-              onStop={stopStreaming}
-            />
+            /* 看板/导入等子页面：占据 ChatHeader 以下的内容区 */
+            <div className="chat-subpage">
+              <Outlet />
+            </div>
           )}
 
         </main>

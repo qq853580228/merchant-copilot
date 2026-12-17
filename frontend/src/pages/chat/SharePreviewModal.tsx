@@ -100,7 +100,7 @@ export function SharePreviewModal({
           <MessageList displayItems={displayItems} footerMode="none" />
         </div>
         <div className="share-preview-footer">
-          <p>由掌柜 生成的经营分析内容</p>
+          <p>由掌柜生成的经营分析内容</p>
         </div>
       </div>
     </Modal>

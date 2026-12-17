@@ -5,6 +5,7 @@
   max-width: 850px;
   margin: clamp(10px, 4vh, 44px) auto 0;
   text-align: center;
+  animation: welcome-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .welcome-mark {
@@ -91,6 +92,20 @@
     transform 0.2s ease,
     border-color 0.2s ease,
     box-shadow 0.2s ease;
+  /* 逐张错落进场；backwards 让延迟期保持起始态、结束后交还 hover transform */
+  animation: welcome-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.suggestion-card:nth-child(1) {
+  animation-delay: 0.1s;
+}
+
+.suggestion-card:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.suggestion-card:nth-child(3) {
+  animation-delay: 0.26s;
 }
 
 .suggestion-card::after {

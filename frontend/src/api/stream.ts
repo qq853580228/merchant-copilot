@@ -46,6 +46,8 @@ interface StreamMessageOptions {
   onMeta: (meta: StreamMeta) => void;
   onReasoning: (content: string) => void;
   onDelta: (content: string) => void;
+  /** tool_call 原样透传（不做解析），由 useChatStream 收集并兜底解析失败 */
+  onToolCall?: (raw: string) => void;
 }
 
 function decodeEvent<T>(event: SseEvent): T {
@@ -88,12 +90,15 @@ interface StreamEventHandlers {
   onMeta: (meta: StreamMeta) => void;
   onReasoning: (reasoning: string) => void;
   onDelta: (content: string) => void;
+  /** tool_call 原样透传（不做解析），由 useChatStream 收集并兜底解析失败 */
+  onToolCall?: (raw: string) => void;
 }
 
 function createStreamEventHandler({
   onMeta,
   onReasoning,
   onDelta,
+  onToolCall,
 }: StreamEventHandlers): (event: SseEvent) => StreamDone | null {
   return (event) => {
     if (event.event === STREAM_EVENT.META) {
@@ -106,6 +111,10 @@ function createStreamEventHandler({
     }
     if (event.event === STREAM_EVENT.DELTA) {
       onDelta(decodeEvent<{ content: string }>(event).content);
+      return null;
+    }
+    if (event.event === 'tool_call') {
+      onToolCall?.(event.data);
       return null;
     }
     if (event.event === STREAM_EVENT.DONE) return decodeEvent<StreamDone>(event);
@@ -168,6 +177,7 @@ export async function streamConversationMessage({
   onMeta,
   onReasoning,
   onDelta,
+  onToolCall,
 }: StreamMessageOptions): Promise<StreamDone> {
   const response = await fetchWithAuth(apiUrl(API_PATH.streamMessage(conversationId)), {
     method: 'POST',
@@ -196,7 +206,7 @@ export async function streamConversationMessage({
 
   const result = await readSseStream(
     response,
-    createStreamEventHandler({ onMeta, onReasoning, onDelta }),
+    createStreamEventHandler({ onMeta, onReasoning, onDelta, onToolCall }),
   );
   if (result) return result;
   throw new StreamRequestError('连接在回答完成前中断，请重试。', undefined, true);
@@ -218,6 +228,7 @@ export async function resumeConversationStream({
   onMeta,
   onReasoning,
   onDelta,
+  onToolCall,
 }: ResumeStreamOptions): Promise<StreamDone | null> {
   const response = await fetchWithAuth(apiUrl(API_PATH.sseResume(conversationId)), {
     headers: { Accept: 'text/event-stream' },
@@ -232,5 +243,5 @@ export async function resumeConversationStream({
     );
   }
 
-  return readSseStream(response, createStreamEventHandler({ onMeta, onReasoning, onDelta }));
+  return readSseStream(response, createStreamEventHandler({ onMeta, onReasoning, onDelta, onToolCall }));
 }

@@ -34,6 +34,43 @@
     display: none;
   }
 
+  /* 移动端不显示上下文栏（勾选模式条保留“取消”入口）；标题与新建会话迁入顶栏 */
+  .chat-context-bar:not(.is-selecting) {
+    display: none;
+  }
+
+  /* 顶栏品牌让位给会话标题与新建会话（侧边栏抽屉内的品牌不受影响） */
+  .app-topbar .app-brand-logo,
+  .app-topbar .app-brand-copy {
+    display: none;
+  }
+
+  .app-topbar .app-brand-area {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .app-topbar-context {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  /* 会话标题相对整个顶栏居中（.app-topbar 是定位锚点），对齐 PC 端三列网格的中间列；
+     新建会话按钮留在左侧，紧随菜单按钮 */
+  .app-topbar-context .context-copy {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* 收紧标题上限，避免窄屏时与左侧菜单/新建会话按钮重叠 */
+  .app-topbar-context .context-title h2 {
+    max-width: 40vw;
+  }
+
   .app-mobile-menu-button.ant-btn {
     display: grid;
     width: 34px;
@@ -59,7 +96,7 @@
   }
 
   .app-brand-area {
-    gap: 8px;
+    gap: 0;
   }
 
   .app-brand-copy strong {
@@ -350,11 +387,6 @@
 
   .composer-model-select.ant-select {
     max-width: 118px;
-  }
-
-  /* 触屏设备没有实体键盘，快捷键提示占位无意义 */
-  .keyboard-hint {
-    display: none;
   }
 
   .composer-actions {

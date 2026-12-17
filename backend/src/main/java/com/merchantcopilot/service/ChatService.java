@@ -3,6 +3,8 @@ package com.merchantcopilot.service;
 import com.merchantcopilot.ai.ChatModelClient;
 import com.merchantcopilot.ai.ModelChunk;
 import com.merchantcopilot.ai.ModelMessage;
+import com.merchantcopilot.ai.ModelToolCall;
+import com.merchantcopilot.ai.tools.AnalyticsTools;
 import com.merchantcopilot.aitone.service.contract.ToneFilter;
 import com.merchantcopilot.config.AiProperties;
 import com.merchantcopilot.dto.ChatEventPayloads;
@@ -20,6 +22,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import reactor.core.Disposable;
@@ -32,15 +36,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 
 @Service
 public class ChatService {
 
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
+
+    /** 单次请求内工具调用的最大轮次，防止模型陷入死循环（PRODUCT_PLAN 1.4） */
+    private static final int MAX_TOOL_ROUNDS = 5;
 
     /** 用户主动点击「停止」的消息 id；页面刷新/关闭只中断连接，不会进入此集合 */
     private final Set<String> stopRequested = ConcurrentHashMap.newKeySet();
@@ -59,6 +62,8 @@ public class ChatService {
     private ObjectProvider<StreamTaskService> streamTasks;
     /** 可选 AI 降噪：app.ai.aitone.enabled=true 时过滤 chunk 级客套话 */
     private ObjectProvider<ToneFilter> toneFilters;
+    /** 经营分析工具集（PRODUCT_PLAN 1.4）：为模型提供 @Tool 定义并执行调用 */
+    private AnalyticsTools analyticsTools;
 
     @Autowired(required = false)
     public void setRagServices(ObjectProvider<RagService> ragServices) {
@@ -73,6 +78,11 @@ public class ChatService {
     @Autowired(required = false)
     public void setToneFilters(ObjectProvider<ToneFilter> toneFilters) {
         this.toneFilters = toneFilters;
+    }
+
+    @Autowired(required = false)
+    public void setAnalyticsTools(AnalyticsTools analyticsTools) {
+        this.analyticsTools = analyticsTools;
     }
 
     public ChatService(ConversationService conversationService, ChatModelClient chatModelClient,
@@ -140,102 +150,28 @@ public class ChatService {
 
         String messageId = prepared.assistantMessageId();
 
-        long startedNanos = System.nanoTime();
-        StringBuilder answer = new StringBuilder();
-        AtomicLong ttftMs = new AtomicLong(-1);
-        /** 推理结束时间（首个正文片段到达），-1 表示尚未结束 */
-        AtomicLong reasoningMs = new AtomicLong(-1);
-        AtomicBoolean reasoningSeen = new AtomicBoolean();
-        AtomicReference<Integer> promptTokens = new AtomicReference<>();
-        AtomicReference<Integer> completionTokens = new AtomicReference<>();
-        AtomicBoolean finished = new AtomicBoolean();
-
-        StringBuilder reasoningSent = new StringBuilder();
         // meta 先进续传缓冲：刷新后 resume 的客户端靠它拿到 messageId/模型/RAG 引用
         ServerSentEvent<Object> metaEvent = event("meta",
                 ChatEventPayloads.metaFrom(ragSearchResults, messageId, prepared.userMessageId(), model));
         publishToStreamTask(conversationId, List.of(metaEvent));
-        Flux<ServerSentEvent<Object>> modelEvents = chatModelClient
-                .stream(withRagContext(prepared.messages(), ragContext), model, request.thinking())
-                .map(this::filterTone)
-                .doOnNext(chunk -> {
-                    captureUsage(chunk, promptTokens, completionTokens);
-                    if (chunk.reasoning() != null && !chunk.reasoning().isBlank()) {
-                        reasoningSeen.set(true);
-                    }
-                    if (chunk.content() != null && !chunk.content().isEmpty()) {
-                        if (reasoningSeen.get()) {
-                            reasoningMs.compareAndSet(-1, elapsedMillis(startedNanos));
-                        }
-                        ttftMs.compareAndSet(-1, elapsedMillis(startedNanos));
-                        answer.append(chunk.content());
-                    }
-                })
-                .flatMapIterable(chunk -> {
-                    List<ServerSentEvent<Object>> events = new ArrayList<>(2);
-                    String reasoning = reasoningDelta(chunk.reasoning(), reasoningSent);
-                    if (reasoning != null) {
-                        events.add(event("reasoning", new ChatEventPayloads.Reasoning(reasoning)));
-                    }
-                    if (chunk.content() != null && !chunk.content().isEmpty()) {
-                        events.add(event("delta", new ChatEventPayloads.Delta(chunk.content())));
-                    }
-                    return events;
-                })
-                .doOnNext(e -> publishToStreamTask(conversationId, List.of(e)))
-                .concatWith(Mono.fromSupplier(() -> {
-                    long durationMs = elapsedMillis(startedNanos);
-                    Long measuredTtft = nullableTtft(ttftMs.get());
-                    Long measuredReasoning = measuredReasoningMs(reasoningSeen, reasoningMs, startedNanos);
-                    finishOnce(finished, messageId, conversationId, answer.toString(), MessageStatus.DONE, model,
-                            durationMs, measuredTtft, measuredReasoning,
-                            persistedReasoning(reasoningSeen, reasoningSent), owner);
-                    // done 事件先进缓冲再关任务：resume 客户端需要终态事件判定生成结束
-                    ServerSentEvent<Object> doneEvent = event("done", new ChatEventPayloads.Done(messageId,
-                            MessageStatus.DONE.getValue(), durationMs, measuredTtft, measuredReasoning,
-                            promptTokens.get(), completionTokens.get()));
-                    publishToStreamTask(conversationId, List.of(doneEvent));
-                    completeStreamTask(conversationId);
-                    return doneEvent;
-                }));
 
-        Flux<ServerSentEvent<Object>> generation = Flux.concat(Mono.just(metaEvent), modelEvents)
-                .onErrorResume(error -> {
-                    long durationMs = elapsedMillis(startedNanos);
-                    finishOnce(finished, messageId, conversationId, answer.toString(), MessageStatus.ERROR, model,
-                            durationMs, nullableTtft(ttftMs.get()),
-                            measuredReasoningMs(reasoningSeen, reasoningMs, startedNanos),
-                            persistedReasoning(reasoningSeen, reasoningSent), owner);
-                    log.warn("Chat stream failed for message {}: {}", messageId, error.getMessage(), error);
+        // 跨轮次共享状态：正文/推理/token 累计、工具轮次计数、入口线程登录上下文（工具执行时回填）
+        ChatStreamState state = new ChatStreamState(conversationId, messageId, model, owner,
+                request.thinking(), analyticsTools == null ? List.of() : analyticsTools.callbacks(),
+                System.nanoTime(), SecurityContextHolder.getContext());
+        List<ModelMessage> context = new ArrayList<>(withRagContext(prepared.messages(), ragContext));
 
-                    // 根据错误类型返回不同的错误信息
-                    String errorMessage = "AI 服务暂时不可用，请稍后重试";
-                    boolean retryable = true;
-                    if (error instanceof IllegalArgumentException) {
-                        errorMessage = error.getMessage();
-                        retryable = false;
-                    } else if (error.getMessage() != null && error.getMessage().contains("429")) {
-                        errorMessage = "请求过于频繁，请稍后再试";
-                    } else if (error.getMessage() != null && error.getMessage().contains("timeout")) {
-                        errorMessage = "AI 服务响应超时，请稍后重试";
-                    }
-                    ServerSentEvent<Object> errorEvent =
-                            event("error", new ChatEventPayloads.Error(errorMessage, messageId, retryable));
-                    publishToStreamTask(conversationId, List.of(errorEvent));
-                    completeStreamTask(conversationId);
-                    return Mono.just(errorEvent);
-                })
+        Flux<ServerSentEvent<Object>> generation = Flux.concat(Mono.just(metaEvent),
+                        Flux.defer(() -> streamRound(context, state, 0)))
+                .onErrorResume(error -> streamError(error, state))
                 .doOnCancel(() -> {
-                    finishOnce(finished, messageId, conversationId, answer.toString(),
-                            stopRequested.contains(messageId) ? MessageStatus.STOPPED : MessageStatus.DONE, model,
-                            elapsedMillis(startedNanos), nullableTtft(ttftMs.get()),
-                            measuredReasoningMs(reasoningSeen, reasoningMs, startedNanos),
-                            persistedReasoning(reasoningSeen, reasoningSent), owner);
+                    finishOnce(state, stopRequested.contains(state.messageId)
+                            ? MessageStatus.STOPPED : MessageStatus.DONE);
                     completeStreamTask(conversationId);
                 })
                 .doFinally(signal -> {
-                    runningGenerations.remove(messageId);
-                    stopRequested.remove(messageId);
+                    runningGenerations.remove(state.messageId);
+                    stopRequested.remove(state.messageId);
                 });
 
         // 生成任务与 HTTP 连接解耦：SSE 断开（刷新/关闭页面）只会取消当前订阅，
@@ -295,64 +231,107 @@ public class ChatService {
         return resolved;
     }
 
-    private void finishOnce(AtomicBoolean finished, String messageId, String conversationId, String content,
-            MessageStatus status, String model, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning,
-            String owner) {
-        if (finished.compareAndSet(false, true)) {
-            stopRequested.remove(messageId);
-            conversationService.completeMessage(messageId, conversationId, content, status, model, durationMs, ttftMs,
-                    reasoningMs, reasoning, owner);
+    /** 幂等落库：done/error/stop 三条路径竞争时只有首个生效 */
+    private void finishOnce(ChatStreamState state, MessageStatus status) {
+        if (state.finished.compareAndSet(false, true)) {
+            stopRequested.remove(state.messageId);
+            conversationService.completeMessage(state.messageId, state.conversationId, state.answer.toString(),
+                    status, state.model, state.durationMs(), state.ttftOrNull(), state.measuredReasoningOrNull(),
+                    state.persistedReasoning(), state.owner);
         }
-    }
-
-    /** 思考过程全文：reasoningSent 累计了所有已发送的推理片段，无推理内容时落 NULL */
-    private static String persistedReasoning(AtomicBoolean reasoningSeen, StringBuilder reasoningSent) {
-        return reasoningSeen.get() ? reasoningSent.toString() : null;
-    }
-
-    /** 没有推理内容时返回 null；推理已开始但没有正文（中断）时按当前耗时计算 */
-    private static Long measuredReasoningMs(AtomicBoolean reasoningSeen, AtomicLong reasoningMs,
-            long startedNanos) {
-        if (!reasoningSeen.get()) {
-            return null;
-        }
-        long value = reasoningMs.get();
-        return value < 0 ? elapsedMillis(startedNanos) : value;
     }
 
     /**
-     * 兼容两种推理流：累计式（每块都是完整思考内容）与增量式。
-     * 累计式通过已发送前缀去重，避免前端重复展示。
+     * 单轮模型流：采集 chunk → 转 SSE 事件 → 轮末决定下一步（PRODUCT_PLAN 1.4）。
+     * 有待执行工具且未超轮次上限 → 执行工具并追加消息后递归下一轮；否则收尾发 done。
      */
-    private static String reasoningDelta(String reasoning, StringBuilder sent) {
-        if (reasoning == null || reasoning.isBlank()) {
-            return null;
-        }
-        String previous = sent.toString();
-        String delta = reasoning.startsWith(previous) ? reasoning.substring(previous.length()) : reasoning;
-        if (delta.isEmpty()) {
-            return null;
-        }
-        sent.append(delta);
-        return delta;
+    private Flux<ServerSentEvent<Object>> streamRound(List<ModelMessage> context, ChatStreamState state, int round) {
+        return chatModelClient.stream(context, state.model, state.thinking, state.toolCallbacks)
+                .map(this::filterTone)
+                .doOnNext(state::capture)
+                .flatMapIterable(chunk -> {
+                    List<ServerSentEvent<Object>> events = new ArrayList<>(2);
+                    String reasoning = state.reasoningDelta(chunk.reasoning());
+                    if (reasoning != null) {
+                        events.add(event("reasoning", new ChatEventPayloads.Reasoning(reasoning)));
+                    }
+                    if (chunk.content() != null && !chunk.content().isEmpty()) {
+                        events.add(event("delta", new ChatEventPayloads.Delta(chunk.content())));
+                    }
+                    return events;
+                })
+                .doOnNext(e -> publishToStreamTask(state.conversationId, List.of(e)))
+                .concatWith(Flux.defer(() -> nextStep(context, state, round)));
     }
 
-    private static void captureUsage(ModelChunk chunk, AtomicReference<Integer> promptTokens,
-            AtomicReference<Integer> completionTokens) {
-        if (chunk.promptTokens() != null) {
-            promptTokens.set(chunk.promptTokens());
+    /** 轮次结束分支：执行工具进入下一轮，或收尾（done 事件 + 终态落库） */
+    private Flux<ServerSentEvent<Object>> nextStep(List<ModelMessage> context, ChatStreamState state, int round) {
+        state.foldRoundUsage();
+        if (!state.pendingToolCalls.isEmpty()) {
+            if (round >= MAX_TOOL_ROUNDS) {
+                log.warn("工具调用轮次达到上限 {}，中止工具循环: messageId={}", MAX_TOOL_ROUNDS, state.messageId);
+                state.pendingToolCalls.clear();
+            } else {
+                return executeToolRound(context, state, round);
+            }
         }
-        if (chunk.completionTokens() != null) {
-            completionTokens.set(chunk.completionTokens());
-        }
+        finishOnce(state, MessageStatus.DONE);
+        ServerSentEvent<Object> doneEvent = state.doneEvent();
+        // done 事件先进缓冲再关任务：resume 客户端需要终态事件判定生成结束
+        publishToStreamTask(state.conversationId, List.of(doneEvent));
+        completeStreamTask(state.conversationId);
+        return Flux.just(doneEvent);
     }
 
-    private static long elapsedMillis(long startedNanos) {
-        return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+    /**
+     * 执行本轮工具调用：发 tool_call SSE 事件 → 同步执行 → 追加助手(tool_calls)与工具结果消息 → 递归下一轮。
+     * 工具方法读 MerchantContext（ThreadLocal），而此段跑在模型流的反应式线程上，
+     * 故先回填 stream() 入口捕获的登录上下文，执行完恢复原状。
+     */
+    private Flux<ServerSentEvent<Object>> executeToolRound(List<ModelMessage> context, ChatStreamState state,
+            int round) {
+        List<ModelToolCall> calls = state.drainToolCalls();
+        List<ServerSentEvent<Object>> toolEvents = new ArrayList<>(calls.size());
+        List<ModelMessage> next = new ArrayList<>(context);
+        next.add(ModelMessage.assistantToolCalls(state.roundContent.toString(), calls));
+        state.roundContent.setLength(0);
+
+        SecurityContext previous = SecurityContextHolder.getContext();
+        SecurityContextHolder.setContext(state.securityContext);
+        try {
+            for (ModelToolCall call : calls) {
+                toolEvents.add(state.toolCallEvent(call, "start"));
+                next.add(ModelMessage.toolResult(call, analyticsTools.execute(call.name(), call.arguments())));
+                toolEvents.add(state.toolCallEvent(call, "done"));
+            }
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
+        toolEvents.forEach(e -> publishToStreamTask(state.conversationId, List.of(e)));
+        return Flux.concat(Flux.fromIterable(toolEvents),
+                Flux.defer(() -> streamRound(next, state, round + 1)));
     }
 
-    private static Long nullableTtft(long value) {
-        return value < 0 ? null : value;
+    /** 流式异常统一收尾：落库 ERROR 终态 → 发 error 事件 → 关续传任务 */
+    private Flux<ServerSentEvent<Object>> streamError(Throwable error, ChatStreamState state) {
+        finishOnce(state, MessageStatus.ERROR);
+        log.warn("Chat stream failed for message {}: {}", state.messageId, error.getMessage(), error);
+
+        // 根据错误类型返回不同的错误信息
+        String errorMessage = "AI 服务暂时不可用，请稍后重试";
+        boolean retryable = true;
+        if (error instanceof IllegalArgumentException) {
+            errorMessage = error.getMessage();
+            retryable = false;
+        } else if (error.getMessage() != null && error.getMessage().contains("429")) {
+            errorMessage = "请求过于频繁，请稍后再试";
+        } else if (error.getMessage() != null && error.getMessage().contains("timeout")) {
+            errorMessage = "AI 服务响应超时，请稍后重试";
+        }
+        ServerSentEvent<Object> errorEvent = state.errorEvent(errorMessage, retryable);
+        publishToStreamTask(state.conversationId, List.of(errorEvent));
+        completeStreamTask(state.conversationId);
+        return Flux.just(errorEvent);
     }
 
     /** chunk 级客套话过滤：仅移除模板话术，不动业务数字/引用/工具数据 */
@@ -368,7 +347,8 @@ public class ChatService {
         if (filtered.equals(chunk.content())) {
             return chunk;
         }
-        return new ModelChunk(filtered, chunk.promptTokens(), chunk.completionTokens(), chunk.reasoning());
+        return new ModelChunk(filtered, chunk.promptTokens(), chunk.completionTokens(), chunk.reasoning(),
+                chunk.toolCalls());
     }
 
     /**
