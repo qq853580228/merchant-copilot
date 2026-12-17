@@ -1,6 +1,6 @@
 # Merchant Copilot · 商户经营 AI 副驾
 
-> 一个面向「AI 前端 / AI 全栈」面试展示的企业级全栈项目：把商户的经营数据与 AI 对话能力结合起来 —— 登录后既能在**经营分析看板**看销售额 / 利润 / 订单 / 门店 / 商品的实时趋势，也能在 **AI 对话**里让模型基于这些数据给出经营建议。
+> 面向商户经营场景的全栈 AI 应用：登录后既能在**经营分析看板**看销售额 / 利润 / 订单 / 门店 / 商品趋势，也能在 **AI 对话**里让模型基于经营数据给出建议，还配备知识库、经营预警、数据导入与后台管理。
 
 [![CI](https://github.com/qq853580228/merchant-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/qq853580228/merchant-copilot/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk)
@@ -9,7 +9,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> 截图占位：看板 / 对话 / 登录 三张图，运行项目后可替换 `docs/screenshots/*.png`。
+> 截图尚未收录；本地运行后可将看板 / 对话 / 登录等页面截图存入 `docs/screenshots/`。
 
 ---
 
@@ -17,11 +17,15 @@
 
 | 维度 | 能力 |
 | --- | --- |
-| **真实鉴权** | JWT（access 30m / refresh 7d）+ 图片验证码 + RBAC（`@PreAuthorize` 细粒度权限），刷新令牌防重放、401 自动刷新重放不循环 |
-| **AI 全栈** | SSE 流式对话、会话上下文（按字符 codePoint 截断避免切坏 emoji）、令牌桶限流、可插拔模型（OpenAI 兼容 / 内置演示模型零配置开箱） |
+| **真实鉴权** | JWT（access 30m / refresh 7d）+ 图片验证码 + RBAC（`@PreAuthorize` 细粒度权限），刷新令牌防重放、401 自动刷新重放不循环；登录失败 5 次 Redis 锁定 10 分钟，审计日志落库（`sys_audit_log`） |
+| **AI 全栈** | SSE 流式对话 + tool_calls 工具调用循环（工具事件独立下发）、SSE 断点续传、会话上下文按 codePoint 截断、令牌桶限流、可插拔模型（OpenAI 兼容 / 内置演示模型零配置开箱） |
+| **RAG 知识库** | 文档上传 + 向量检索，对话可检索注入；知识库前端支持上传与搜索 |
 | **经营看板** | 后端聚合 SQL（同比环比 / 客单价 / 趋势 / 门店 / 商品 / 地域排行）+ 前端 ECharts 可视化，受 `biz_analytics` 权限保护 |
-| **前端工程化** | Vite 5 + TS 严格模式 + ESLint + Prettier + Husky + lint-staged + Vitest（31 个单测/组件测试）+ manualChunks 拆包 |
-| **企业规范** | 多环境配置（dev / prod）、统一异常处理、全局 401/403 处理、请求信号量并发控制、失败重试退避、同 requestKey 竞态 abort |
+| **经营周边** | 经营预警（Alert）、通知中心、商户数据导入、会话分享页、消息附件与 AI 回复反馈 |
+| **可观测性** | ChatMetrics 真实埋点（对话耗时 / 令牌统计）+ Spring Boot actuator 暴露 metrics |
+| **前端工程化** | Vite 5 + TS 严格模式 + ESLint + Prettier + Husky + lint-staged + Vitest + Testing Library + manualChunks 拆包 |
+| **企业规范** | 多环境配置（dev / local / prod）、统一异常处理、全局 401/403 处理、请求信号量并发控制、失败重试退避、同 requestKey 竞态 abort |
+| **移动端适配** | `responsive.css` 三档断点（960 / 800 / 600px）：小屏自动切换顶栏 + 抽屉侧边栏，欢迎页 / 消息流 / 输入区逐档收紧 |
 | **可部署** | Docker Compose 一键起 MySQL + Redis + 后端 + 前端（nginx SPA 回退），GitHub Actions CI 跑前后端测试与构建 |
 
 ---
@@ -30,20 +34,21 @@
 
 **前端**
 - React 18 + TypeScript 5.6 + Vite 5
-- Ant Design 5 + ECharts 6（`echarts-for-react`）
+- Ant Design 5 + ECharts（`echarts-for-react`）
 - React Router 6（`createBrowserRouter`）+ Zustand 5 + TanStack Query 5
 - axios（自定义拦截器：鉴权 / 重试 / 信号量 / 竞态取消 / 401 刷新重放）
 - Vitest + Testing Library + jsdom
 
 **后端**
-- Spring Boot 4.2 + Java 21 + Spring AI 2.1
-- Spring Security + JWT（jjwt）+ MyBatis + Flyway
+- Spring Boot 4.2 + Java 21
+- Spring Security + JWT（jjwt）+ MyBatis + Flyway（迁移至 V14）
 - Spring AI（OpenAI 兼容 ChatModel，`AI_PROVIDER=none` 时降级内置演示模型）
-- Redis（会话 / 限流）、MySQL 8
+- Redis（会话 / 限流 / 登录失败锁定）、MySQL 8、H2（local profile 内存库）
 
 **基础设施**
 - Docker / Docker Compose、nginx（前端 SPA 托管 + `/api` 反代）
 - GitHub Actions CI（前端 lint/test/build + 后端 test）
+- Spring Boot actuator（metrics 可观测）
 
 ---
 
@@ -59,9 +64,9 @@ flowchart LR
         PROXY["/api 反代"]
     end
     subgraph Server["Spring Boot :8080"]
-        SEC[Security 过滤器链<br/>JWT / RBAC / 验证码]
-        CTRL[Controller<br/>auth / analytics / conversation]
-        SVC[Service<br/>聚合 / 限流 / 上下文]
+        SEC[Security 过滤器链<br/>JWT / RBAC / 验证码 / 登录锁定]
+        CTRL[Controller<br/>auth / conversation / ai / analytics<br/>alert / share / admin / import]
+        SVC[Service<br/>聚合 / 限流 / 上下文 / 审计]
         AI[AI 适配层<br/>Spring AI / 演示模型]
     end
     subgraph Data["数据层"]
@@ -80,7 +85,7 @@ flowchart LR
     AI -. SSE 流式 .-> CTRL
 ```
 
-请求链路：浏览器 → nginx（同源 `/api`）→ Spring Security 过滤链（JWT 解析 + 权限加载）→ Controller → Service → MySQL/Redis/AI；AI 回复通过 SSE 流式回推前端，前端按事件增量渲染。
+请求链路：浏览器 → nginx（同源 `/api`）→ Spring Security 过滤链（JWT 解析 + 权限加载）→ Controller → Service → MySQL/Redis/AI；AI 回复通过 SSE 流式回推前端（含 tool_calls 工具事件），前端按事件增量渲染。
 
 ---
 
@@ -92,29 +97,36 @@ merchant-copilot/
 │   ├── src/
 │   │   ├── api/               # http 客户端（拦截器/刷新/重试）、auth/analytics/sse
 │   │   ├── components/        # Can（权限）、MessageBubble、Composer、Sidebar…
-│   │   ├── pages/             # Login / Register / Chat / Analytics / NotFound
+│   │   ├── pages/             # Login / Register / Chat / Knowledge / Analytics
+│   │   │                      # Alert / DataImport / Settings / Shared / admin…
 │   │   ├── router/            # createBrowserRouter + 路由守卫
 │   │   ├── store/             # Zustand：auth 全局态
+│   │   ├── styles/            # tokens / layout / sidebar / responsive（960/800/600 断点）等
 │   │   ├── types/ constants/ utils/
 │   │   └── test/              # vitest setup（jest-dom + jsdom polyfill）
 │   ├── .env.development       # dev：Vite 代理 /api → :8080，真实鉴权
 │   └── .env.production        # prod：同源 /api
 ├── backend/                   # Spring Boot 4.2 + Java 21
 │   ├── src/main/java/com/merchantcopilot/
-│   │   ├── controller/        # AuthController / AnalyticsController / ConversationController
-│   │   ├── service/           # 鉴权 / 看板聚合 / 对话 / 验证码 / 限流
+│   │   ├── controller/        # Auth / Conversation / Ai / Analytics / Alert
+│   │   │                      # Notification / Share / FileUpload / MerchantImport
+│   │   │                      # AdminUser / AdminAuditLog / ApiExceptionHandler
+│   │   ├── service/           # 鉴权 / 看板聚合 / 对话 / RAG / 审计 / 限流
 │   │   ├── security/          # JwtAuthFilter / JwtTokenProvider / 401-403 处理器
 │   │   ├── ai/                # ChatModelClient 抽象 + OpenAI / 演示模型实现
+│   │   ├── observability/     # ChatMetrics 对话埋点
 │   │   ├── persistence/       # MyBatis Mapper
 │   │   └── dto/ model/ exception/ config/
 │   ├── src/main/resources/
 │   │   ├── application.yml    # 基础配置 + 默认值
-│   │   ├── application-dev.yml / application-prod.yml
-│   │   └── db/migration/      # Flyway 迁移脚本
+│   │   ├── application-dev.yml / application-local.yml / application-prod.yml
+│   │   └── db/migration/      # Flyway 迁移脚本（至 V14，含 sys_audit_log）
 │   └── sql/init.sql           # 全量 schema + 演示数据（MySQL initdb / 手动导入）
-├── compose.yml                # 当前：MySQL + Redis（见部署章节扩展为全栈）
+├── docs/                      # 产品计划 / 任务卡 / 性能笔记
+├── compose.yml                # MySQL + Redis + 后端 + 前端 全栈
 ├── .github/workflows/ci.yml   # CI
-└── .env.example               # 环境变量范本
+├── .env.example               # Compose / 后端环境变量范本
+└── frontend/.env.example      # 前端 VITE_ 变量范本
 ```
 
 ---
@@ -198,70 +210,74 @@ docker compose up -d --build
 | 生产验证码 | 真实图片验证码 | `prod` 下 `dev-verification-code` 置空，走 `/api/auth/captcha` 返回的图片 |
 
 > 全栈 Docker 演示（`docker compose up`）走 `prod` profile：账号统一为 `admin / 666666`，验证码为**真实图片**（看图填写，展示验证码特性）。
-> 前端 `VITE_DEMO_AUTH=false`（默认）走真实后端鉴权；设为 `true` 可跳过后端做纯前端联调，**生产必须为 false**。
+> 登录失败 5 次触发账号锁定 10 分钟（Redis 计数），全部登录动作写入 `sys_audit_log` 审计表，可在后台管理页查询。
 
 ---
 
 ## 🧪 测试与质量
 
 ```bash
-# 前端
-cd frontend
-npm run lint        # ESLint，--max-warnings 0
-npm run test        # vitest watch
-npm run test -- --run   # 单次运行（CI 用）
-npm run build       # tsc 类型检查 + vite 构建
-
 # 后端
-cd backend
-./mvnw test         # 11 个集成/单元测试（鉴权 + 看板聚合 + 对话流）
-```
+cd backend && ./mvnw test              # 全量测试（阶段收官时人工跑）
+cd backend && ./mvnw -q -o compile     # 离线快速编译
 
-当前覆盖率：前端 **31** 个测试（http 层拦截器全场景 + 3 个组件），后端 **11** 个测试。CI 在每个 push / PR 上跑全量。
+# 前端
+cd frontend && npm run lint            # ESLint，--max-warnings 0
+cd frontend && npx tsc --noEmit        # 类型检查
+cd frontend && npm run test -- --run   # Vitest 全量
+cd frontend && npm run build           # tsc + vite（收尾时人工跑）
+```
 
 ---
 
 ## ⚙️ 环境变量
 
-完整范本见 [`.env.example`](.env.example)。关键项：
+**根目录 `.env.example`（Compose + 后端）**
 
-| 变量 | 默认 | 说明 |
-| --- | --- | --- |
-| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | localhost 3306 / merchant | 后端数据源 |
-| `REDIS_HOST` / `REDIS_PORT` | localhost / 6379 | 后端 Redis |
-| `AI_PROVIDER` | `none` | `none`=内置演示模型（零配置）；`openai`=走 OpenAI 兼容接口 |
-| `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | — | 仅 `AI_PROVIDER=openai` 时需要 |
-| `JWT_SECRET` | dev 弱密钥 | **全栈 compose / 生产必填**：≥64 字符随机串，缺失则启动失败 |
-| `DEV_VERIFICATION_CODE` | dev=6666 | 开发固定图形验证码（4 位），prod 留空走真实随机验证码 |
-| `VITE_API_BASE_URL` | dev 空 / prod `/api` | 前端 API 基址，浏览器只读 `VITE_` 前缀 |
-| `VITE_DEMO_AUTH` | `false` | 是否跳过真实鉴权 |
+| 变量 | 说明 |
+| --- | --- |
+| `MYSQL_*` / `REDIS_PORT` / `FRONTEND_PORT` | Compose 拓扑与端口 |
+| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | 后端数据源（Compose 内指向 mysql 容器） |
+| `JWT_SECRET` | JWT 签名密钥，全栈 compose / 生产必填（≥64 字符） |
+| `SEED_ADMIN_ENABLED` / `SEED_ADMIN_PASSWORD` | 演示管理员播种开关与密码 |
+| `AI_PROVIDER` / `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | 模型接入：`none`（演示模型）/ `openai`（OpenAI 兼容） |
+| `VITE_API_BASE_URL` | 前端 API 地址，通常留空走代理/同源 |
+
+**`frontend/.env.example`（浏览器可读）**
+
+| 变量 | 说明 |
+| --- | --- |
+| `VITE_API_BASE_URL` | API 基础地址；dev 留空走 Vite 代理，勿重复写 `/api` 前缀 |
+| `VITE_DEMO_AUTH` | `true` 时前端登录不调后端，直接写模拟登录态（独立联调用），默认 `false` |
+
+> 浏览器只能读取 `VITE_` 前缀配置，**禁止**在前端环境变量里放模型 Key。
 
 ---
 
 ## 🌐 关键 API
 
-| 方法 | 路径 | 权限 | 说明 |
-| --- | --- | --- | --- |
-| GET | `/api/auth/captcha` | 公开 | 获取验证码图片 |
-| POST | `/api/auth/login` | 公开 | 登录，返回 access/refresh token |
-| POST | `/api/auth/refresh` | 公开 | 刷新 access token |
-| POST | `/api/auth/register` | 公开 | 注册 |
-| GET | `/api/auth/me` | 登录 | 当前用户信息 + 权限 |
-| GET | `/api/analytics/**` | `biz_analytics` | 销售额 / 利润 / 订单 / 趋势 / 排行聚合 |
-| GET/POST | `/api/conversations/**` | 登录 | 会话与消息 |
-| POST | `/api/chat/stream` | 登录 | SSE 流式对话 |
+按 Controller 分组（路径详见各 Controller 源码）：
 
-未登录访问受保护接口 → `401`；已登录但无权限 → `403`（由 `RestAuthenticationEntryPoint` / `RestAccessDeniedHandler` 统一返回 JSON，而非 500）。
+| 领域 | Controller | 能力 |
+| --- | --- | --- |
+| 认证 | `AuthController` | 登录（验证码 + 失败锁定）、刷新令牌、登出、注册 |
+| 对话 | `ConversationController` | SSE 流式对话（含 tool_calls 事件）、历史会话、断点续传 |
+| AI | `AiController`（`/api/ai`） | 模型调用入口 |
+| 知识库 | `rag.controller.RagController`（`/api/rag`） | 知识库上传 / 检索（RAG） |
+| 分析 | `AnalyticsController` | 看板聚合查询（`biz_analytics` 权限） |
+| 预警 / 通知 | `AlertController` / `NotificationController` | 经营预警与通知 |
+| 分享 | `ShareController` | 会话公开分享页 |
+| 上传 | `FileUploadController` | 消息附件 / 知识库文件上传 |
+| 导入 | `MerchantImportController` | 商户经营数据导入 |
+| 后台 | `AdminUserController` / `AdminAuditLogController` | 用户管理、审计日志查询 |
+| 可观测 | Spring Boot actuator | `/actuator/metrics` 暴露 ChatMetrics 等指标 |
 
 ---
 
-## 🖼 设计
+## 📱 移动端适配
 
-看板与对话页遵循统一的企业级设计语言（颜色 / 字体 / 间距 / 图表风格），设计方案见 `docs/design/`（Task 19/20 产出）。截图占位：
-
-- `docs/screenshots/dashboard.png` — 经营分析看板
-- `docs/screenshots/chat.png` — AI 对话
-- `docs/screenshots/login.png` — 登录页
+- `frontend/src/styles/responsive.css` 三档断点：**960px**（收紧侧边栏）→ **800px**（桌面侧边栏隐藏，切换顶栏 + 抽屉）→ **600px**（顶栏、欢迎页、消息流、输入区逐档收紧）。
+- 人工验收基准：375px 宽下聊天 / 知识库 / 分析三页可正常浏览与操作。
 
 ---
 
