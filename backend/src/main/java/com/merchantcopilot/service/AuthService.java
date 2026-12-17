@@ -24,12 +24,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
+
+import java.time.Duration;
 import java.time.Instant;
 
 @Service
 public class AuthService {
 
     private static final String DEFAULT_ROLE_CODE = "operator";
+    private static final String LOGIN_FAIL_KEY = "merchant-copilot:login-fail:";
+    private static final String LOGIN_LOCK_KEY = "merchant-copilot:login-lock:";
+    private static final long LOGIN_FAIL_LIMIT = 5;
+    private static final Duration LOCK_WINDOW = Duration.ofSeconds(600);
 
     private final SysUserMapper userMapper;
     private final SysMerchantMapper merchantMapper;
@@ -43,6 +52,8 @@ public class AuthService {
     private final CurrentUserService currentUserService;
     private final AuthProperties authProperties;
     private final AlertService alertService;
+    private final StringRedisTemplate redisTemplate;
+    private final AuditLogService auditLogService;
 
     public AuthService(SysUserMapper userMapper,
                        SysMerchantMapper merchantMapper,
@@ -55,7 +66,9 @@ public class AuthService {
                        CaptchaService captchaService,
                        CurrentUserService currentUserService,
                        AuthProperties authProperties,
-                       AlertService alertService) {
+                       AlertService alertService,
+                       StringRedisTemplate redisTemplate,
+                       AuditLogService auditLogService) {
         this.userMapper = userMapper;
         this.merchantMapper = merchantMapper;
         this.roleMapper = roleMapper;
@@ -68,21 +81,63 @@ public class AuthService {
         this.currentUserService = currentUserService;
         this.authProperties = authProperties;
         this.alertService = alertService;
+        this.redisTemplate = redisTemplate;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
     public LoginResponse login(LoginRequest request) {
         captchaService.verify(request.captchaId(), request.captchaCode());
+        if (isLoginLocked(request.username())) {
+            throw new AuthException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
+                    "连续错误次数过多，账号已锁定 10 分钟");
+        }
         SysUser user = userMapper.findByUsername(request.username());
         if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            recordLoginFailure(request.username());
+            auditLogService.record(null, null, request.username(), "LOGIN_FAILED", null);
             throw AuthException.unauthorized("INVALID_CREDENTIALS", "用户名或密码错误");
         }
+        clearLoginFailure(request.username());
         if (user.getStatus() == null || user.getStatus() != 1) {
             throw AuthException.forbidden("USER_DISABLED", "账号已被禁用");
         }
+        auditLogService.record(user.getMerchantId(), user.getId(), user.getUsername(), "LOGIN", null);
         userMapper.updateLastLogin(user.getId(), Instant.now());
         alertService.checkAndNotify(user.getMerchantId());
         return issueTokenPair(user);
+    }
+
+    private boolean isLoginLocked(String username) {
+        try {
+            return Boolean.TRUE.equals(redisTemplate.hasKey(LOGIN_LOCK_KEY + username));
+        } catch (DataAccessException | IllegalStateException e) {
+            return false;
+        }
+    }
+
+    private void recordLoginFailure(String username) {
+        try {
+            String failKey = LOGIN_FAIL_KEY + username;
+            Long count = redisTemplate.opsForValue().increment(failKey);
+            if (count != null && count == 1L) {
+                redisTemplate.expire(failKey, LOCK_WINDOW);
+            }
+            if (count != null && count >= LOGIN_FAIL_LIMIT) {
+                redisTemplate.opsForValue().set(LOGIN_LOCK_KEY + username, "1", LOCK_WINDOW);
+                redisTemplate.delete(failKey);
+            }
+        } catch (DataAccessException | IllegalStateException e) {
+            // Redis 不可用时降级放行，保证登录主流程可用（与 ChatRateLimiter 一致）
+        }
+    }
+
+    private void clearLoginFailure(String username) {
+        try {
+            redisTemplate.delete(LOGIN_FAIL_KEY + username);
+        } catch (DataAccessException | IllegalStateException e) {
+            // 降级：清理失败不影响登录
+        }
     }
 
     @Transactional
@@ -170,6 +225,7 @@ public class AuthService {
             throw AuthException.unauthorized("INVALID_OLD_PASSWORD", "旧密码错误");
         }
         userMapper.updatePassword(user.getId(), passwordEncoder.encode(newPassword), Instant.now());
+        auditLogService.record(user.getMerchantId(), user.getId(), user.getUsername(), "CHANGE_PASSWORD", null);
     }
 
     @Transactional

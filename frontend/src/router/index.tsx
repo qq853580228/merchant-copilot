@@ -21,6 +21,9 @@ const AnalyticsPage = lazy(() =>
 const UsersPage = lazy(() =>
   import('@/pages/admin/UsersPage').then((module) => ({ default: module.UsersPage })),
 );
+const AuditLogPage = lazy(() =>
+  import('@/pages/admin/AuditLogPage').then((module) => ({ default: module.AuditLogPage })),
+);
 
 /** 权限守卫：无 sys_user 权限时回首页（对应后端 @PreAuthorize("hasAuthority('sys_user')")） */
 function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
@@ -89,6 +92,16 @@ export const router = createBrowserRouter([
           <RequirePermission permission="sys_user">
             <Suspense fallback={pageLoadingFallback}>
               <UsersPage />
+            </Suspense>
+          </RequirePermission>
+        ),
+      },
+      {
+        path: 'admin/audit-logs',
+        element: (
+          <RequirePermission permission="sys_user">
+            <Suspense fallback={pageLoadingFallback}>
+              <AuditLogPage />
             </Suspense>
           </RequirePermission>
         ),

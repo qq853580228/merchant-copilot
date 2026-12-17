@@ -37,10 +37,12 @@ public class ImportService {
 
     private final ImportMapper importMapper;
     private final AlertService alertService;
+    private final AuditLogService auditLogService;
 
-    public ImportService(ImportMapper importMapper, AlertService alertService) {
+    public ImportService(ImportMapper importMapper, AlertService alertService, AuditLogService auditLogService) {
         this.importMapper = importMapper;
         this.alertService = alertService;
+        this.auditLogService = auditLogService;
     }
 
     /** 模板：空工作簿 + 固定表头行 */
@@ -65,6 +67,8 @@ public class ImportService {
         errors.sort(Comparator.comparingInt(ImportResult.RowError::row));
         recordBatch(merchantId, sanitizeFilename(file.getOriginalFilename()), inserted, errors, createdBy);
         alertService.checkAndNotify(merchantId);
+        auditLogService.record(merchantId, createdBy, null, "IMPORT",
+                sanitizeFilename(file.getOriginalFilename()) + "：成功 " + inserted + " 行，失败 " + errors.size() + " 行");
         return new ImportResult(inserted, errors);
     }
 
