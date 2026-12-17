@@ -337,7 +337,7 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - [x] T1.3 管理接口 + 真实 @PreAuthorize
 - [x] T1.4 管理后台前端 + 看板导出
 - [x] T2.1 预警规则 + 站内通知
-- [ ] T2.2 RAG 知识库前端
+- [x] T2.2 RAG 知识库前端
 - [ ] T3.1 可观测性接通
 - [ ] T3.2 登录锁定 + 审计日志
 - [ ] T3.3 移动端适配 + 收尾
