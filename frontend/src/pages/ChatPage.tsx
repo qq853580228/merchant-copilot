@@ -7,6 +7,7 @@ import { logout } from '@/api/auth';
 import { Composer } from '@/components/Composer';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ConversationSidebar } from '@/components/ConversationSidebar';
+import { RenameConversationModal } from '@/components/RenameConversationModal';
 import { ROUTE_PATH } from '@/constants/route';
 import type { MessageAttachment } from '@/types';
 import { getConversationTitle } from '@/utils/chat';
@@ -57,6 +58,8 @@ export function ChatPage() {
   const [previewAttachment, setPreviewAttachment] = useState<MessageAttachment | null>(null);
   const [thinking, setThinking] = useState(false);
   const [sharing, setSharing] = useState(false);
+  /** 点击会话标题弹出的重命名窗 */
+  const [renameOpen, setRenameOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -185,9 +188,10 @@ export function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId, activeStream, messages]);
 
-  // 切换会话时关闭正在预览的附件
+  // 切换会话时关闭正在预览的附件与重命名弹窗
   useEffect(() => {
     setPreviewAttachment(null);
+    setRenameOpen(false);
   }, [activeId]);
 
   // 进入会话即视为已读：清除后台生成留下的未读红点
@@ -475,7 +479,20 @@ export function ChatPage() {
             )}
             <div className="context-copy">
               {isChatRoute && (
-                <div className="context-title">
+                <div
+                  className="context-title"
+                  onClick={activeId ? () => setRenameOpen(true) : undefined}
+                  role={activeId ? 'button' : undefined}
+                  tabIndex={activeId ? 0 : undefined}
+                  onKeyDown={
+                    activeId
+                      ? (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') setRenameOpen(true);
+                        }
+                      : undefined
+                  }
+                  title={activeId ? '重命名会话' : undefined}
+                >
                   <h2>{conversationTitle}</h2>
                 </div>
               )}
@@ -517,6 +534,7 @@ export function ChatPage() {
             sidebar={sidebar}
             title={conversationTitle}
             showContextCopy={isChatRoute}
+            onOpenRename={() => setRenameOpen(true)}
             activeConversationId={activeId}
             hasActiveConversation={Boolean(activeId)}
             shareEnabled={shareEnabled}
@@ -620,6 +638,15 @@ export function ChatPage() {
           />
         )}
       </div>
+
+      <RenameConversationModal
+        open={renameOpen}
+        initialTitle={conversationTitle}
+        onSubmit={(title) =>
+          activeId ? handleRenameConversation(activeId, title) : Promise.resolve(false)
+        }
+        onClose={() => setRenameOpen(false)}
+      />
 
       <ChatShareModals
         previewingShare={previewingShare}

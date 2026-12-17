@@ -67,6 +67,11 @@
   min-width: 0;
 }
 
+/* 可点击的会话标题（弹出重命名） */
+.context-title[role='button'] {
+  cursor: pointer;
+}
+
 .context-title > span {
   color: #5872df;
   font-size: var(--text-sm);

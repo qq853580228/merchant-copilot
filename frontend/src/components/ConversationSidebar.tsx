@@ -12,19 +12,11 @@ import {
   PushpinOutlined,
   ShareAltOutlined,
 } from '@ant-design/icons';
-import {
-  App,
-  Button,
-  Dropdown,
-  Empty,
-  Input,
-  Modal,
-  Skeleton,
-  type MenuProps,
-} from 'antd';
+import { App, Button, Dropdown, Empty, Skeleton, type MenuProps } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/components/BrandLogo';
+import { RenameConversationModal } from '@/components/RenameConversationModal';
 import { UserAvatar } from '@/components/UserAvatar';
 import { ROUTE_PATH } from '@/constants/route';
 import type { Conversation } from '@/types';
@@ -92,8 +84,6 @@ export function ConversationSidebar({
   const listRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
-  const [renameValue, setRenameValue] = useState('');
-  const [renaming, setRenaming] = useState(false);
   const [hoverMenuId, setHoverMenuId] = useState<string | null>(null);
   const location = useLocation();
 
@@ -121,15 +111,6 @@ export function ConversationSidebar({
 
   function openRename(conversation: Conversation) {
     setRenameTarget(conversation);
-    setRenameValue(conversation.title || '新会话');
-  }
-
-  async function submitRename() {
-    if (!renameTarget || renaming) return;
-    setRenaming(true);
-    const saved = await onRename(renameTarget.id, renameValue);
-    setRenaming(false);
-    if (saved) setRenameTarget(null);
   }
 
   function buildMenu(conversation: Conversation): MenuProps['items'] {
@@ -352,26 +333,12 @@ export function ConversationSidebar({
         </Dropdown>
       </div>
 
-      <Modal
-        title="重命名会话"
+      <RenameConversationModal
         open={Boolean(renameTarget)}
-        okText="保存"
-        cancelText="取消"
-        confirmLoading={renaming}
-        onOk={() => void submitRename()}
-        onCancel={() => setRenameTarget(null)}
-        destroyOnClose
-      >
-        <Input
-          value={renameValue}
-          onChange={(event) => setRenameValue(event.target.value)}
-          onPressEnter={() => void submitRename()}
-          maxLength={100}
-          showCount
-          autoFocus
-          placeholder="输入会话标题"
-        />
-      </Modal>
+        initialTitle={renameTarget?.title || '新会话'}
+        onSubmit={(title) => onRename(renameTarget!.id, title)}
+        onClose={() => setRenameTarget(null)}
+      />
     </div>
   );
 }

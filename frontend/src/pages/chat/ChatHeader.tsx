@@ -25,6 +25,8 @@ interface ChatHeaderProps {
   title: string;
   /** 会话标题（context-copy）：仅对话路由显示，看板/导入等子页面隐藏 */
   showContextCopy: boolean;
+  /** 点击会话标题打开重命名弹窗 */
+  onOpenRename: () => void;
   activeConversationId: string | null;
   hasActiveConversation: boolean;
   shareEnabled: boolean;
@@ -44,6 +46,7 @@ export function ChatHeader({
   sidebar,
   title,
   showContextCopy,
+  onOpenRename,
   activeConversationId,
   hasActiveConversation,
   shareEnabled,
@@ -100,7 +103,20 @@ export function ChatHeader({
       {/* 占位保留三列网格：隐藏标题时右侧操作仍贴右缘 */}
       <div className="context-copy">
         {showContextCopy && (
-          <div className="context-title">
+          <div
+            className="context-title"
+            onClick={hasActiveConversation ? onOpenRename : undefined}
+            role={hasActiveConversation ? 'button' : undefined}
+            tabIndex={hasActiveConversation ? 0 : undefined}
+            onKeyDown={
+              hasActiveConversation
+                ? (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') onOpenRename();
+                  }
+                : undefined
+            }
+            title={hasActiveConversation ? '重命名会话' : undefined}
+          >
             {/* <ThunderboltFilled /> */}
             <h2>{title}</h2>
           </div>
