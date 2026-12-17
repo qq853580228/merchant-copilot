@@ -331,7 +331,7 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - [x] T0.5 导入前端页
 - [x] T1.1a 工具层独立可测
 - [x] T1.1b 流式 tool_calls 循环（后端）
-- [ ] T1.1c SSE 事件 + 前端静默
+- [x] T1.1c SSE 事件 + 前端静默
 - [x] T1.1d 删空壳 + 收尾
 - [ ] T1.2 改密 + 个人设置页
 - [x] T1.3 管理接口 + 真实 @PreAuthorize
