@@ -335,7 +335,7 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - [x] T1.1d 删空壳 + 收尾
 - [ ] T1.2 改密 + 个人设置页
 - [x] T1.3 管理接口 + 真实 @PreAuthorize
-- [ ] T1.4 管理后台前端 + 看板导出
+- [x] T1.4 管理后台前端 + 看板导出
 - [ ] T2.1 预警规则 + 站内通知
 - [ ] T2.2 RAG 知识库前端
 - [ ] T3.1 可观测性接通

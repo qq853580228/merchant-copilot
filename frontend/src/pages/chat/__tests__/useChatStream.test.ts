@@ -41,7 +41,15 @@ describe('useChatStream：tool_call 静默收集', () => {
         '{"type":"tool_call","name":"get_sales_summary","status":"done","error":null}',
       );
       options.onDelta(' world');
-      return { messageId: 'srv-1', status: 'done', durationMs: 12, ttftMs: 5, reasoningMs: null };
+      return {
+        messageId: 'srv-1',
+        status: 'done',
+        durationMs: 12,
+        ttftMs: 5,
+        reasoningMs: null,
+        promptTokens: 0,
+        completionTokens: 0,
+      };
     });
   });
 
