@@ -43,7 +43,7 @@ public class ChatService {
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
     /** 单次请求内工具调用的最大轮次，防止模型陷入死循环（PRODUCT_PLAN 1.4） */
-    private static final int MAX_TOOL_ROUNDS = 5;
+    private static final int MAX_TOOL_ROUNDS = 3;
 
     /** 用户主动点击「停止」的消息 id；页面刷新/关闭只中断连接，不会进入此集合 */
     private final Set<String> stopRequested = ConcurrentHashMap.newKeySet();
