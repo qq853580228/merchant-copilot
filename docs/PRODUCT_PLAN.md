@@ -336,7 +336,7 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - [x] T1.2 改密 + 个人设置页
 - [x] T1.3 管理接口 + 真实 @PreAuthorize
 - [x] T1.4 管理后台前端 + 看板导出
-- [ ] T2.1 预警规则 + 站内通知
+- [x] T2.1 预警规则 + 站内通知
 - [ ] T2.2 RAG 知识库前端
 - [ ] T3.1 可观测性接通
 - [ ] T3.2 登录锁定 + 审计日志
@@ -350,5 +350,3 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 2. 建 `docs/tasks/` 目录，把 §2 的每张卡剪出去，存成 `T1.1a.md`、`T1.1b.md`……（一对一，卡内不要带别的任务的上下文）。
 3. 从 `T1.1a.md` 开始：新开会话 → 只发 `读 CLAUDE.md 和 docs/tasks/T1.1a.md，按开工卡流程执行。`
 4. T1.1 之前被暂停的半成品，先跑 `git status` 看是否已产生未提交改动；有则 `git stash` 或直接丢弃重做（T1.1a 是从零新增文件，重做成本低于修复混杂状态）。
-
-> （注：部分内容由豆包 AI 生成）
