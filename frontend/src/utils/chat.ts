@@ -7,7 +7,7 @@ export function createClientMessageId(): string {
   return `local-${Date.now()}-${localMessageSequence}`;
 }
 
-export function getConversationTitle(content: string, maxLength = 20): string {
+export function getConversationTitle(content: string, maxLength = 30): string {
   const normalized = content.trim().replace(/\s+/g, ' ');
   if (!normalized) return '新会话';
 

@@ -10,7 +10,7 @@ interface RenameConversationModalProps {
   onClose: () => void;
 }
 
-/** 重命名会话弹窗：标题最多 20 字，允许空格但不允许纯空格 */
+/** 重命名会话弹窗：标题最多 30 字，允许空格但不允许纯空格 */
 export function RenameConversationModal({
   open,
   initialTitle,
@@ -50,7 +50,7 @@ export function RenameConversationModal({
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onPressEnter={() => void handleOk()}
-        maxLength={20}
+        maxLength={30}
         showCount
         autoFocus
         placeholder="输入会话标题"

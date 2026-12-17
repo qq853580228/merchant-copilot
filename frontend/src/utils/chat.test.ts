@@ -10,7 +10,7 @@ describe('chat utilities', () => {
     expect(getConversationTitle('')).toBe('新会话');
 
     const title = getConversationTitle('这是一个特别长的经营问题🙂'.repeat(5));
-    expect(Array.from(title)).toHaveLength(21);
+    expect(Array.from(title)).toHaveLength(31);
     expect(title.endsWith('…')).toBe(true);
   });
 
