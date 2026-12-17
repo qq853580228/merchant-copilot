@@ -1,0 +1,58 @@
+package com.merchantcopilot.controller;
+
+import com.merchantcopilot.service.AdminUserService;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 平台用户管理接口（契约见 PRODUCT_PLAN §1.5）。
+ * 类级要求 sys_user 权限；/roles 单独要求 sys_role。
+ */
+@RestController
+@RequestMapping("/api/admin")
+@PreAuthorize("hasAuthority('sys_user')")
+public class AdminUserController {
+
+    private final AdminUserService adminUserService;
+
+    public AdminUserController(AdminUserService adminUserService) {
+        this.adminUserService = adminUserService;
+    }
+
+    @GetMapping("/users")
+    public AdminUserService.PageResult users(@RequestParam(defaultValue = "1") int page,
+                                             @RequestParam(defaultValue = "20") int size) {
+        return adminUserService.page(page, size);
+    }
+
+    @PutMapping("/users/{id}/roles")
+    public void updateRoles(@PathVariable Long id, @RequestBody RolesRequest request) {
+        adminUserService.updateRoles(id, request.roleCodes());
+    }
+
+    @PutMapping("/users/{id}/status")
+    public void updateStatus(@PathVariable Long id, @RequestBody StatusRequest request) {
+        adminUserService.updateStatus(id, request.enabled());
+    }
+
+    @GetMapping("/roles")
+    @PreAuthorize("hasAuthority('sys_role')")
+    public List<Map<String, Object>> roles() {
+        return adminUserService.listRoles();
+    }
+
+    public record RolesRequest(List<String> roleCodes) {
+    }
+
+    public record StatusRequest(boolean enabled) {
+    }
+}

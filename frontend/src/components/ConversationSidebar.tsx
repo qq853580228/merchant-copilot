@@ -291,8 +291,8 @@ export function ConversationSidebar({
                       {conversation.pinned && (
                         <PushpinFilled className="conversation-pin" aria-label="已置顶" />
                       )}
-                      <span className="conversation-title-text">
-                        {conversation.title || '新会话'}
+                      <span className="conversation-title-text" title={conversation.title}>
+                        {conversation.title}
                       </span>
                     </span>
                     <span className="conversation-time">

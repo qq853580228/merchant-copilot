@@ -6,7 +6,7 @@ import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/compon
 import * as echarts from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import ReactEChartsCore from 'echarts-for-react/lib/core';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   fetchProductRanking,
@@ -16,6 +16,7 @@ import {
   fetchStoreRanking,
 } from '@/api/analytics';
 import { ROUTE_PATH } from '@/constants/route';
+import { downloadDataUrl, downloadFile, toCsv } from '@/utils/exportCsv';
 import './analytics/index.css';
 import { KpiCard } from './analytics/AnalyticsKpi';
 import { buildRegionOption, buildStoreOption, buildTrendOption } from './analytics/chartOptions';
@@ -35,6 +36,7 @@ echarts.use([
 export function AnalyticsPage() {
   const navigate = useNavigate();
   const [days, setDays] = useState(30);
+  const trendChartRef = useRef<ReactEChartsCore>(null);
 
   const summaryQuery = useQuery({
     queryKey: ['analytics', 'summary', days],
@@ -94,6 +96,36 @@ export function AnalyticsPage() {
     navigate(`${ROUTE_PATH.chat}?prompt=${encodeURIComponent(prompt)}`);
   }
 
+  function handleExportCsv() {
+    const trend = trendQuery.data ?? [];
+    const stores = storesQuery.data ?? [];
+    const csv = [
+      '趋势',
+      toCsv(
+        ['日期', '销售额', '利润', '订单数'],
+        trend.map((point) => [point.date, point.salesAmount, point.profit, point.orderCount]),
+      ),
+      '',
+      '门店排行',
+      toCsv(
+        ['门店', '大区', '销售额', '利润', '订单数'],
+        stores.map((item) => [
+          item.storeName,
+          item.region,
+          item.salesAmount,
+          item.profit,
+          item.orderCount,
+        ]),
+      ),
+    ].join('\r\n');
+    downloadFile(`经营分析_近${days}天.csv`, String.fromCharCode(0xfeff) + csv);
+  }
+
+  function handleExportPng() {
+    const dataUrl = trendChartRef.current?.getEchartsInstance().getDataURL();
+    if (dataUrl) downloadDataUrl(`趋势图_近${days}天.png`, dataUrl);
+  }
+
   if (loadFailed) {
     return (
       <div className="analytics-page">
@@ -147,6 +179,18 @@ export function AnalyticsPage() {
                   </button>
                 ))}
               </div>
+              <Button
+                className="analytics-btn analytics-btn-ghost"
+                onClick={handleExportCsv}
+              >
+                导出 CSV
+              </Button>
+              <Button
+                className="analytics-btn analytics-btn-ghost"
+                onClick={handleExportPng}
+              >
+                导出 PNG
+              </Button>
               <Button
                 type="primary"
                 className="analytics-btn analytics-btn-primary"
@@ -207,7 +251,13 @@ export function AnalyticsPage() {
                 <span className="analytics-panel-title">销售 / 利润趋势</span>
                 <span className="analytics-panel-hint">近 {days} 天 · 日粒度</span>
               </div>
-              <ReactEChartsCore echarts={echarts} option={trendOption} style={{ height: 318 }} notMerge />
+              <ReactEChartsCore
+                echarts={echarts}
+                option={trendOption}
+                style={{ height: 318 }}
+                notMerge
+                ref={trendChartRef}
+              />
             </div>
             <div className="analytics-panel">
               <div className="analytics-panel-head">

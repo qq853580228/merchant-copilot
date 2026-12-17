@@ -1,12 +1,14 @@
 import { Spin } from 'antd';
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, type ReactNode } from 'react';
 import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { ROUTE_PATH } from '@/constants/route';
+import { useAuthStore } from '@/store/auth';
 import { ChatPage } from '@/pages/ChatPage';
 import { DataImportPage } from '@/pages/DataImportPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RegisterPage } from '@/pages/RegisterPage';
+import { SettingsPage } from '@/pages/SettingsPage';
 import { SharedConversationPage } from '@/pages/SharedConversationPage';
 import { RedirectIfAuthed, RequireAuth } from './guards';
 
@@ -14,6 +16,18 @@ import { RedirectIfAuthed, RequireAuth } from './guards';
 const AnalyticsPage = lazy(() =>
   import('@/pages/AnalyticsPage').then((module) => ({ default: module.AnalyticsPage })),
 );
+const UsersPage = lazy(() =>
+  import('@/pages/admin/UsersPage').then((module) => ({ default: module.UsersPage })),
+);
+
+/** 权限守卫：无 sys_user 权限时回首页（对应后端 @PreAuthorize("hasAuthority('sys_user')")） */
+function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
+  const hasPermission = useAuthStore((state) => state.hasPermission);
+  if (!hasPermission(permission)) {
+    return <Navigate to={ROUTE_PATH.root} replace />;
+  }
+  return <>{children}</>;
+}
 
 /** 看板懒加载占位：铺满 chat-panel 内容区（基础布局内不再是整视口） */
 const pageLoadingFallback = (
@@ -64,6 +78,17 @@ export const router = createBrowserRouter([
         ),
       },
       { path: 'import', element: <DataImportPage /> },
+      { path: 'settings', element: <SettingsPage /> },
+      {
+        path: 'admin/users',
+        element: (
+          <RequirePermission permission="sys_user">
+            <Suspense fallback={pageLoadingFallback}>
+              <UsersPage />
+            </Suspense>
+          </RequirePermission>
+        ),
+      },
     ],
   },
   {

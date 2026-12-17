@@ -4,6 +4,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
+import java.util.Map;
 
 @Mapper
 public interface SysRoleMapper {
@@ -18,4 +19,7 @@ public interface SysRoleMapper {
 
     @Select("SELECT id FROM sys_role WHERE role_code = #{roleCode} AND deleted = 0")
     Long findIdByCode(String roleCode);
+
+    @Select("SELECT id, role_code AS code, role_name AS name FROM sys_role WHERE deleted = 0 ORDER BY id")
+    List<Map<String, Object>> findAllRoles();
 }

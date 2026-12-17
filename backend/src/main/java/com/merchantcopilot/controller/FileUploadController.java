@@ -9,6 +9,7 @@ import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,12 +36,14 @@ public class FileUploadController {
 
     /** 通用附件上传：图片、PDF、Word、Excel、CSV */
     @PostMapping(path = "/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('ai_conversation')")
     public MessageAttachment uploadFile(@RequestParam("file") MultipartFile file) {
         return fileStorageService.store(file);
     }
 
     /** 兼容旧版图片上传入口 */
     @PostMapping(path = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('ai_conversation')")
     public MessageAttachment uploadImage(@RequestParam("file") MultipartFile file) {
         return fileStorageService.store(file);
     }

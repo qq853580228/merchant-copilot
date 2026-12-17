@@ -157,6 +157,30 @@ public class AuthService {
     }
 
     @Transactional
+    public void changePassword(String oldPassword, String newPassword) {
+        SysUser user = userMapper.findById(currentUserService.currentUserId());
+        if (user == null) {
+            throw AuthException.unauthorized("USER_NOT_FOUND", "用户不存在");
+        }
+        if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
+            throw AuthException.unauthorized("INVALID_OLD_PASSWORD", "旧密码错误");
+        }
+        userMapper.updatePassword(user.getId(), passwordEncoder.encode(newPassword), Instant.now());
+    }
+
+    @Transactional
+    public UserInfo updateProfile(String displayName) {
+        SysUser user = userMapper.findById(currentUserService.currentUserId());
+        if (user == null) {
+            throw AuthException.unauthorized("USER_NOT_FOUND", "用户不存在");
+        }
+        String nickname = displayName.trim();
+        userMapper.updateNickname(user.getId(), nickname, Instant.now());
+        user.setNickname(nickname);
+        return buildUserInfo(user);
+    }
+
+    @Transactional
     public void logout(String refreshToken) {
         Long userId = currentUserService.currentUserId();
         if (StringUtils.hasText(refreshToken)) {

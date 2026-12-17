@@ -1,8 +1,10 @@
 package com.merchantcopilot.controller;
 
 import com.merchantcopilot.dto.CaptchaResponse;
+import com.merchantcopilot.dto.ChangePasswordRequest;
 import com.merchantcopilot.dto.LoginRequest;
 import com.merchantcopilot.dto.LoginResponse;
+import com.merchantcopilot.dto.ProfileRequest;
 import com.merchantcopilot.dto.RefreshRequest;
 import com.merchantcopilot.dto.RegisterRequest;
 import com.merchantcopilot.dto.UserInfo;
@@ -12,6 +14,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -57,5 +60,21 @@ public class AuthController {
     public ResponseEntity<Void> logout(@RequestBody(required = false) RefreshRequest request) {
         authService.logout(request == null ? null : request.refreshToken());
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/password")
+    public ResponseEntity<Void> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        authService.changePassword(request.oldPassword(), request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/profile")
+    public ResponseEntity<UserInfo> profile() {
+        return ResponseEntity.ok(authService.me());
+    }
+
+    @PutMapping("/profile")
+    public ResponseEntity<UserInfo> updateProfile(@Valid @RequestBody ProfileRequest request) {
+        return ResponseEntity.ok(authService.updateProfile(request.displayName()));
     }
 }

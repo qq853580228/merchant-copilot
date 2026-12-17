@@ -56,6 +56,20 @@ export function disableConversationShare(id: string): Promise<void> {
   return http.delete(API_PATH.conversationShare(id)).then(() => undefined);
 }
 
+export function changePassword(payload: { oldPassword: string; newPassword: string }): Promise<void> {
+  return http.put('/api/auth/password', payload).then(() => undefined);
+}
+
+export function fetchProfile(): Promise<{ username: string; nickname: string | null }> {
+  return http.get<{ username: string; nickname: string | null }>('/api/auth/profile').then(unwrap);
+}
+
+export function updateProfile(displayName: string): Promise<{ username: string; nickname: string | null }> {
+  return http
+    .put<{ username: string; nickname: string | null }>('/api/auth/profile', { displayName })
+    .then(unwrap);
+}
+
 /** 公开只读分享内容：不注入登录态，也不走 401 跳转 */
 export function getSharedConversation(
   token: string,
