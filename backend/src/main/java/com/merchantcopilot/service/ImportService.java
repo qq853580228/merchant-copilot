@@ -36,9 +36,11 @@ public class ImportService {
     private static final ObjectMapper MAPPER = JsonMapper.builder().findAndAddModules().build();
 
     private final ImportMapper importMapper;
+    private final AlertService alertService;
 
-    public ImportService(ImportMapper importMapper) {
+    public ImportService(ImportMapper importMapper, AlertService alertService) {
         this.importMapper = importMapper;
+        this.alertService = alertService;
     }
 
     /** 模板：空工作簿 + 固定表头行 */
@@ -62,6 +64,7 @@ public class ImportService {
         int inserted = insertValidRows(parsed.rows(), merchantId, errors);
         errors.sort(Comparator.comparingInt(ImportResult.RowError::row));
         recordBatch(merchantId, sanitizeFilename(file.getOriginalFilename()), inserted, errors, createdBy);
+        alertService.checkAndNotify(merchantId);
         return new ImportResult(inserted, errors);
     }
 

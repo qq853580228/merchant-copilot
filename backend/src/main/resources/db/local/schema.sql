@@ -171,6 +171,25 @@ CREATE TABLE biz_import_batch (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 告警规则与站内通知（T2.1，PRODUCT_PLAN 1.5；与 V11/init.sql 同构，H2 兼容）
+CREATE TABLE biz_alert_rule (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    merchant_id BIGINT NOT NULL,
+    metric VARCHAR(32) NOT NULL,
+    threshold DECIMAL(14,2) NOT NULL,
+    direction VARCHAR(8) NOT NULL,
+    enabled TINYINT NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE biz_notification (
+    id BIGINT NOT NULL PRIMARY KEY AUTO_INCREMENT,
+    merchant_id BIGINT NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    body VARCHAR(1024) NOT NULL,
+    read TINYINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 角色 / 权限种子（与 init.sql 编码对齐）：admin 全部、operator 含分析、viewer 不含分析
 INSERT INTO sys_role (id, role_code, role_name) VALUES
  (1, 'admin', '超级管理员'),

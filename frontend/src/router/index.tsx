@@ -3,6 +3,7 @@ import { Suspense, lazy, type ReactNode } from 'react';
 import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
+import { AlertPage } from '@/pages/AlertPage';
 import { ChatPage } from '@/pages/ChatPage';
 import { DataImportPage } from '@/pages/DataImportPage';
 import { LoginPage } from '@/pages/LoginPage';
@@ -79,6 +80,7 @@ export const router = createBrowserRouter([
       },
       { path: 'import', element: <DataImportPage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'alerts', element: <AlertPage /> },
       {
         path: 'admin/users',
         element: (

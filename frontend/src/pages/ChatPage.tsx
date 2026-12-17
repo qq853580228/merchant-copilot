@@ -1,13 +1,14 @@
-import { DownOutlined, MenuOutlined } from '@ant-design/icons';
+import { BellOutlined, DownOutlined, MenuOutlined } from '@ant-design/icons';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Drawer, Modal } from 'antd';
+import { Badge, Button, Drawer, Modal } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createConversation, listConversations, listMessagePage } from '@/api/client';
+import { createConversation, listConversations, listMessagePage, listNotifications } from '@/api/client';
 import { logout } from '@/api/auth';
 import { Composer } from '@/components/Composer';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ConversationSidebar } from '@/components/ConversationSidebar';
 import { RenameConversationModal } from '@/components/RenameConversationModal';
+import { REQUEST_KEY } from '@/constants/api';
 import { ROUTE_PATH } from '@/constants/route';
 import type { MessageAttachment } from '@/types';
 import { getConversationTitle } from '@/utils/chat';
@@ -48,6 +49,12 @@ export function ChatPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeId = useMemo(() => conversationIdFromPath(location.pathname), [location.pathname]);
+  /** 未读站内通知数（顶栏铃铛角标） */
+  const notificationsQuery = useQuery({
+    queryKey: [REQUEST_KEY.notifications],
+    queryFn: ({ signal }) => listNotifications(signal),
+    select: (items) => items.filter((item) => !item.read).length,
+  });
   /** 对话路由（/chat、/chat/:id）：看板/导入等子页面隐藏会话标题与消息区，改渲染 Outlet */
   const isChatRoute = useMemo(
     () => /^\/chat(\/|$)/.test(location.pathname),
@@ -498,6 +505,16 @@ export function ChatPage() {
               )}
             </div>
           </div>
+        </div>
+        <div className="app-topbar-bell">
+          <Badge count={notificationsQuery.data ?? 0} size="small">
+            <Button
+              type="text"
+              icon={<BellOutlined />}
+              onClick={() => navigate(ROUTE_PATH.alerts)}
+              aria-label="通知"
+            />
+          </Badge>
         </div>
       </header>
 

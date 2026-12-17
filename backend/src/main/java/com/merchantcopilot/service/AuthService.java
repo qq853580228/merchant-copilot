@@ -42,6 +42,7 @@ public class AuthService {
     private final CaptchaService captchaService;
     private final CurrentUserService currentUserService;
     private final AuthProperties authProperties;
+    private final AlertService alertService;
 
     public AuthService(SysUserMapper userMapper,
                        SysMerchantMapper merchantMapper,
@@ -53,7 +54,8 @@ public class AuthService {
                        JwtTokenProvider tokenProvider,
                        CaptchaService captchaService,
                        CurrentUserService currentUserService,
-                       AuthProperties authProperties) {
+                       AuthProperties authProperties,
+                       AlertService alertService) {
         this.userMapper = userMapper;
         this.merchantMapper = merchantMapper;
         this.roleMapper = roleMapper;
@@ -65,6 +67,7 @@ public class AuthService {
         this.captchaService = captchaService;
         this.currentUserService = currentUserService;
         this.authProperties = authProperties;
+        this.alertService = alertService;
     }
 
     @Transactional
@@ -78,6 +81,7 @@ public class AuthService {
             throw AuthException.forbidden("USER_DISABLED", "账号已被禁用");
         }
         userMapper.updateLastLogin(user.getId(), Instant.now());
+        alertService.checkAndNotify(user.getMerchantId());
         return issueTokenPair(user);
     }
 

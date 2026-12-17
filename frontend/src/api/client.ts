@@ -242,3 +242,56 @@ export function listImportBatches(
     .get<ImportBatchPage>(API_PATH.imports, { params: query, signal })
     .then(unwrap);
 }
+
+/* ----------------------------- 预警规则与通知 ----------------------------- */
+
+/** 预警规则；metric：summary=近30天销售额，trend=趋势（占位） */
+export interface AlertRule {
+  id: number;
+  merchantId: number;
+  metric: 'summary' | 'trend';
+  threshold: number;
+  direction: 'lt' | 'gt';
+  enabled: boolean;
+  createdAt: string;
+}
+
+/** 站内通知（最多 100 条，按 id 倒序） */
+export interface NotificationItem {
+  id: number;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export function listAlerts(signal?: AbortSignal): Promise<AlertRule[]> {
+  return http.get<AlertRule[]>(API_PATH.alerts, { signal }).then(unwrap);
+}
+
+/** 新建预警规则（201 空体） */
+export function createAlert(payload: Omit<AlertRule, 'id' | 'merchantId' | 'createdAt'>): Promise<void> {
+  return http.post(API_PATH.alerts, payload).then(() => undefined);
+}
+
+/** 更新预警规则（200 空体） */
+export function updateAlert(
+  id: number,
+  payload: Omit<AlertRule, 'id' | 'merchantId' | 'createdAt'>,
+): Promise<void> {
+  return http.put(API_PATH.alert(id), payload).then(() => undefined);
+}
+
+export function deleteAlert(id: number): Promise<void> {
+  return http.delete(API_PATH.alert(id)).then(() => undefined);
+}
+
+export function listNotifications(signal?: AbortSignal): Promise<NotificationItem[]> {
+  return http
+    .get<NotificationItem[]>(API_PATH.notifications, { requestKey: REQUEST_KEY.notifications, signal })
+    .then(unwrap);
+}
+
+export function markAllNotificationsRead(): Promise<void> {
+  return http.post(API_PATH.notificationsReadAll).then(() => undefined);
+}

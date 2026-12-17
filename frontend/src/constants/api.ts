@@ -44,6 +44,11 @@ export const API_PATH = {
   importTemplate: '/api/merchant/import/template',
   importFile: '/api/merchant/import',
   imports: '/api/merchant/imports',
+
+  alerts: '/api/merchant/alerts',
+  alert: (id: number) => `/api/merchant/alerts/${id}`,
+  notifications: '/api/merchant/notifications',
+  notificationsReadAll: '/api/merchant/notifications/read-all',
 } as const;
 
 /** 竞态取消用的请求 key：同 key 的新请求会取消未完成的旧请求 */
@@ -56,4 +61,6 @@ export const REQUEST_KEY = {
   analyticsStores: 'analytics:stores',
   analyticsProducts: 'analytics:products',
   analyticsRegions: 'analytics:regions',
+  alerts: 'alerts',
+  notifications: 'notifications',
 } as const;

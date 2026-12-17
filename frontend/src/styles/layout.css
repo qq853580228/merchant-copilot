@@ -91,6 +91,14 @@
   box-shadow: 0 0 0 3px rgba(36, 180, 126, 0.12);
 }
 
+/* 顶栏通知铃铛：位于品牌区右侧（.app-topbar 为 flex space-between） */
+.app-topbar-bell {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-left: auto;
+}
+
 .app-topbar-divider {
   width: 1px;
   height: 20px;

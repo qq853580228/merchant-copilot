@@ -10,6 +10,7 @@ export const ROUTE_PATH = {
   analytics: '/analytics',
   dataImport: '/import',
   settings: '/settings',
+  alerts: '/alerts',
   shareDetail: '/share/:token',
   share: (token: string) => `/share/${encodeURIComponent(token)}`,
   notFound: '/404',
