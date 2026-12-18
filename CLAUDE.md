@@ -80,6 +80,7 @@ git diff -- path/to/File.java
 - 禁止顺手做：调整格式/缩进、补注释、重命名、提取公共方法、加日志、加配置开关、加异常包装、预留扩展点、写"以后可能用到"的抽象。
 - 禁止改测试断言、加 `@Disabled`、改测试数据来让测试变绿；测试与实现冲突 → 停下问。
 - 只实现任务卡写明的接口/字段/分支，不新增卡外的任何东西。
+- 前端样式轻约束：`style={{}}` 只用于动态值（props/state 算出的尺寸、位置、颜色）；静态样式写进 `styles/*.css`（复用 CSS token），hover/媒体查询必须用 CSS，禁止在 JSX 堆静态内联样式。
 - 解释文字：每处改动前 ≤1 句。不写原理、不做教学、不复述需求。
 
 ---
@@ -118,5 +119,3 @@ cd frontend && npm run test -- --run                    # 全量前端测试（�
 cd frontend && npm run build                            # tsc + vite（仅收尾时人工跑）
 docker compose up -d mysql redis                        # 仅首次
 ```
-
-> （注：部分内容由豆包 AI 生成）
