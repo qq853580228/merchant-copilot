@@ -121,7 +121,17 @@ export function KnowledgePage() {
               ]}
             >
               <List.Item.Meta
-                title={doc.sourcePath}
+                title={
+                  <a
+                    href={`/knowledge/doc/${doc.documentId}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      window.open(`/knowledge/doc/${doc.documentId}`, '_blank');
+                    }}
+                  >
+                    {doc.sourcePath}
+                  </a>
+                }
                 description={`入库时间：${doc.createTime.replace('T', ' ').slice(0, 16)}`}
               />
             </List.Item>

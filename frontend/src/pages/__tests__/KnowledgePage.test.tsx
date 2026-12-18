@@ -92,6 +92,19 @@ describe('KnowledgePage', () => {
     expect(mocks.listRagDocuments).toHaveBeenCalledTimes(1);
   });
 
+  it('文档标题：点击后 window.open 新页签打开预览', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+    mocks.listRagDocuments.mockResolvedValue([
+      { documentId: 7, sourcePath: 'demo.txt', createTime: '2026-12-18T10:00:00' },
+    ]);
+    renderPage();
+
+    fireEvent.click(await screen.findByText('demo.txt'));
+
+    expect(openSpy).toHaveBeenCalledWith('/knowledge/doc/7', '_blank');
+    openSpy.mockRestore();
+  });
+
   it('删除文档：确认后调 deleteRagDocument 并刷新列表', async () => {
     // 首次加载有 1 条，删除后刷新为空
     mocks.listRagDocuments

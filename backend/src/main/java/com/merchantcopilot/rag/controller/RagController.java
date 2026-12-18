@@ -52,6 +52,16 @@ public class RagController {
         return ResponseEntity.noContent().build();
     }
 
+    /** 文档预览：分块拼接原文；不存在或已删直接 404，不进异常兜底 */
+    @GetMapping("/documents/{id}/content")
+    public ResponseEntity<Map<String, String>> content(@PathVariable("id") Long id) {
+        Map<String, String> body = ragService.getDocumentContent(id);
+        if (body == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(body);
+    }
+
     /** 向量检索：返回来源文档 + 原文片段，供前端引用展示 */
     @GetMapping("/search")
     public List<RagSearchResult> search(@RequestParam("q") String query) {

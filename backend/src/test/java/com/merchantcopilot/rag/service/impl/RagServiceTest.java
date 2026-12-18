@@ -5,6 +5,7 @@ import com.merchantcopilot.observability.ChatMetrics;
 import com.merchantcopilot.rag.client.EmbeddingClient;
 import com.merchantcopilot.rag.client.VectorStoreClient;
 import com.merchantcopilot.rag.dto.RagDocumentInfo;
+import com.merchantcopilot.rag.entity.RagChunk;
 import com.merchantcopilot.rag.entity.RagDocument;
 import com.merchantcopilot.rag.repository.mapper.RagChunkMapper;
 import com.merchantcopilot.rag.repository.mapper.RagDocumentMapper;
@@ -16,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
@@ -63,6 +65,24 @@ class RagServiceTest {
         assertThat(result.get(0).sourcePath()).isEqualTo("b.md");
         assertThat(result.get(0).createTime()).isEqualTo(LocalDateTime.of(2026, 12, 18, 10, 0));
         assertThat(result.get(1).sourcePath()).isEqualTo("a.txt");
+    }
+
+    @Test
+    void getDocumentContent_dedupesOverlapAndNullWhenMissing() {
+        when(documentMapper.selectById(99L)).thenReturn(null);
+        assertThat(ragService.getDocumentContent(99L)).isNull();
+
+        RagChunk first = new RagChunk();
+        first.setContent("你好世界");
+        RagChunk second = new RagChunk();
+        second.setContent("世界这是第二段");
+        when(documentMapper.selectById(7L)).thenReturn(doc(7, "a.txt"));
+        when(chunkMapper.selectByDocumentId(7L)).thenReturn(List.of(first, second));
+
+        Map<String, String> result = ragService.getDocumentContent(7L);
+
+        assertThat(result.get("sourcePath")).isEqualTo("a.txt");
+        assertThat(result.get("content")).isEqualTo("你好世界这是第二段");
     }
 
     @Test

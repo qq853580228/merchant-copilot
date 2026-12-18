@@ -78,6 +78,35 @@ public class RagServiceImpl implements RagService {
     }
 
     @Override
+    public Map<String, String> getDocumentContent(Long documentId) {
+        RagDocument document = documentMapper.selectById(documentId);
+        if (document == null) {
+            return null;
+        }
+        List<RagChunk> chunks = chunkMapper.selectByDocumentId(documentId);
+        StringBuilder sb = new StringBuilder();
+        String prev = null;
+        for (RagChunk chunk : chunks) {
+            String piece = chunk.getContent();
+            if (prev == null) {
+                sb.append(piece);
+            } else {
+                int limit = Math.min(config.getChunkOverlap(), Math.min(prev.length(), piece.length()));
+                int k = 0;
+                for (int j = limit; j > 0; j--) {
+                    if (prev.endsWith(piece.substring(0, j))) {
+                        k = j;
+                        break;
+                    }
+                }
+                sb.append(piece, k, piece.length());
+            }
+            prev = piece;
+        }
+        return Map.of("sourcePath", document.getSourcePath(), "content", sb.toString());
+    }
+
+    @Override
     public void deleteDocument(Long documentId) {
         chunkMapper.softDeleteByDocumentId(documentId);
         documentMapper.softDeleteById(documentId);

@@ -7,6 +7,7 @@ import { AlertPage } from '@/pages/AlertPage';
 import { ChatPage } from '@/pages/ChatPage';
 import { DataImportPage } from '@/pages/DataImportPage';
 import { KnowledgePage } from '@/pages/KnowledgePage';
+import { KnowledgeDocPreviewPage } from '@/pages/KnowledgeDocPreviewPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RegisterPage } from '@/pages/RegisterPage';
@@ -86,6 +87,7 @@ export const router = createBrowserRouter([
       { path: 'settings', element: <SettingsPage /> },
       { path: 'alerts', element: <AlertPage /> },
       { path: 'knowledge', element: <KnowledgePage /> },
+      { path: 'knowledge/doc/:id', element: <KnowledgeDocPreviewPage /> },
       {
         path: 'admin/users',
         element: (

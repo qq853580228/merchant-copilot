@@ -4,6 +4,7 @@ import com.merchantcopilot.rag.dto.RagDocumentInfo;
 import com.merchantcopilot.rag.dto.RagSearchResult;
 
 import java.util.List;
+import java.util.Map;
 
 /** RAG 知识库闭环契约：切片入库 → 向量检索 → 带溯源的上下文 */
 public interface RagService {
@@ -13,6 +14,9 @@ public interface RagService {
 
     /** 未删除文档列表，按 id 倒序 */
     List<RagDocumentInfo> listDocuments();
+
+    /** 文档原文预览：按 chunk_index 拼接去重；文档不存在或已删返回 null */
+    Map<String, String> getDocumentContent(Long documentId);
 
     /** 软删文档及其分块，并删除 Qdrant 向量点；id 不存在时静默成功 */
     void deleteDocument(Long documentId);

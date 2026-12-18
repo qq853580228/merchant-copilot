@@ -243,6 +243,15 @@ export function deleteRagDocument(documentId: number): Promise<void> {
   return http.delete(`/api/rag/documents/${documentId}`).then(() => undefined);
 }
 
+/** 文档预览内容：分块拼接原文；404/失败由预览页展示「文档不存在或已删除」 */
+export function getRagDocumentContent(
+  documentId: number,
+): Promise<{ sourcePath: string; content: string }> {
+  return http
+    .get<{ sourcePath: string; content: string }>(`/api/rag/documents/${documentId}/content`)
+    .then(unwrap);
+}
+
 /* ----------------------------- Excel 数据导入 ----------------------------- */
 
 /** 导入结果：合法行入库数 + 错误行（row 为 Excel 表头行=1 的行号） */
