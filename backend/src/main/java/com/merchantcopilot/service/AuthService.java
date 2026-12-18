@@ -229,7 +229,7 @@ public class AuthService {
     }
 
     @Transactional
-    public UserInfo updateProfile(String displayName) {
+    public UserInfo updateProfile(String displayName, String avatar) {
         SysUser user = userMapper.findById(currentUserService.currentUserId());
         if (user == null) {
             throw AuthException.unauthorized("USER_NOT_FOUND", "用户不存在");
@@ -237,6 +237,10 @@ public class AuthService {
         String nickname = displayName.trim();
         userMapper.updateNickname(user.getId(), nickname, Instant.now());
         user.setNickname(nickname);
+        if (avatar != null) {
+            userMapper.updateAvatar(user.getId(), avatar, Instant.now());
+            user.setAvatar(avatar);
+        }
         return buildUserInfo(user);
     }
 

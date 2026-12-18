@@ -57,6 +57,11 @@ public interface SysUserMapper {
                        @Param("nickname") String nickname,
                        @Param("updatedAt") Instant updatedAt);
 
+    @Update("UPDATE sys_user SET avatar = #{avatar}, updated_at = #{updatedAt} WHERE id = #{id}")
+    int updateAvatar(@Param("id") Long id,
+                     @Param("avatar") String avatar,
+                     @Param("updatedAt") Instant updatedAt);
+
     @Select("""
             SELECT id, merchant_id, username, password_hash, nickname, avatar, phone, email, status,
                    last_login_at, created_at, updated_at, deleted

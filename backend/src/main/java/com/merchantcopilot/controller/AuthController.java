@@ -75,6 +75,6 @@ public class AuthController {
 
     @PutMapping("/profile")
     public ResponseEntity<UserInfo> updateProfile(@Valid @RequestBody ProfileRequest request) {
-        return ResponseEntity.ok(authService.updateProfile(request.displayName()));
+        return ResponseEntity.ok(authService.updateProfile(request.displayName(), request.avatar()));
     }
 }

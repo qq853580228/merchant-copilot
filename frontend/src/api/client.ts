@@ -60,13 +60,21 @@ export function changePassword(payload: { oldPassword: string; newPassword: stri
   return http.put('/api/auth/password', payload).then(() => undefined);
 }
 
-export function fetchProfile(): Promise<{ username: string; nickname: string | null }> {
-  return http.get<{ username: string; nickname: string | null }>('/api/auth/profile').then(unwrap);
+export function fetchProfile(): Promise<{ username: string; nickname: string | null; avatar: string | null }> {
+  return http
+    .get<{ username: string; nickname: string | null; avatar: string | null }>('/api/auth/profile')
+    .then(unwrap);
 }
 
-export function updateProfile(displayName: string): Promise<{ username: string; nickname: string | null }> {
+export function updateProfile(
+  displayName: string,
+  avatar?: string | null,
+): Promise<{ username: string; nickname: string | null; avatar: string | null }> {
   return http
-    .put<{ username: string; nickname: string | null }>('/api/auth/profile', { displayName })
+    .put<{ username: string; nickname: string | null; avatar: string | null }>('/api/auth/profile', {
+      displayName,
+      ...(avatar !== undefined ? { avatar } : {}),
+    })
     .then(unwrap);
 }
 

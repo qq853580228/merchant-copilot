@@ -68,7 +68,7 @@ CREATE TABLE sys_user (
     username VARCHAR(64) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     nickname VARCHAR(64),
-    avatar VARCHAR(255),
+    avatar TEXT,
     phone VARCHAR(32),
     email VARCHAR(128),
     status TINYINT DEFAULT 1,

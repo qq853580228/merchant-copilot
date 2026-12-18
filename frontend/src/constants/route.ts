@@ -14,5 +14,7 @@ export const ROUTE_PATH = {
   knowledge: '/knowledge',
   shareDetail: '/share/:token',
   share: (token: string) => `/share/${encodeURIComponent(token)}`,
+  adminUsers: '/admin/users',
+  adminAuditLogs: '/admin/audit-logs',
   notFound: '/404',
 } as const;

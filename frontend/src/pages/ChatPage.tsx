@@ -460,6 +460,18 @@ export function ChatPage() {
         setDrawerOpen(false);
         navigate(ROUTE_PATH.knowledge);
       }}
+      onSettings={() => {
+        setDrawerOpen(false);
+        navigate(ROUTE_PATH.settings);
+      }}
+      onAdminUsers={() => {
+        setDrawerOpen(false);
+        navigate(ROUTE_PATH.adminUsers);
+      }}
+      onAdminAuditLogs={() => {
+        setDrawerOpen(false);
+        navigate(ROUTE_PATH.adminAuditLogs);
+      }}
       onLogout={confirmLogout}
     />
   );

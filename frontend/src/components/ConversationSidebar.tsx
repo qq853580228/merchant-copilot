@@ -12,6 +12,9 @@ import {
   PushpinOutlined,
   ShareAltOutlined,
   BookOutlined,
+  SettingOutlined,
+  UserOutlined,
+  AuditOutlined,
 } from '@ant-design/icons';
 import { App, Button, Dropdown, Empty, Skeleton, type MenuProps } from 'antd';
 import { useEffect, useRef, useState } from 'react';
@@ -20,9 +23,10 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { RenameConversationModal } from '@/components/RenameConversationModal';
 import { UserAvatar } from '@/components/UserAvatar';
 import { ROUTE_PATH } from '@/constants/route';
+import { useAuthStore } from '@/store/auth';
 import type { Conversation } from '@/types';
 import type { User } from '@/types/auth';
-import { formatConversationTime } from '@/utils/chat';
+// import { formatConversationTime } from '@/utils/chat';
 
 interface ConversationSidebarProps {
   conversations: Conversation[];
@@ -47,6 +51,12 @@ interface ConversationSidebarProps {
   onKnowledge: () => void;
   /** 打开数据导入页 */
   onDataImport: () => void;
+  /** 打开设置页 */
+  onSettings: () => void;
+  /** 打开用户管理页（仅 admin 可见） */
+  onAdminUsers: () => void;
+  /** 打开审计日志页（仅 admin 可见） */
+  onAdminAuditLogs: () => void;
   /** 退出登录（由页面负责二次确认与本地清理） */
   onLogout: () => void;
   onSelect: (id: string) => void;
@@ -75,6 +85,9 @@ export function ConversationSidebar({
   onAnalytics,
   onKnowledge,
   onDataImport,
+  onSettings,
+  onAdminUsers,
+  onAdminAuditLogs,
   onLogout,
   onSelect,
   onDelete,
@@ -96,6 +109,10 @@ export function ConversationSidebar({
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
   }
   const analyticsActive = isNavActive(ROUTE_PATH.analytics);
+  const settingsActive = isNavActive(ROUTE_PATH.settings);
+  const adminUsersActive = isNavActive(ROUTE_PATH.adminUsers);
+  const adminAuditActive = isNavActive(ROUTE_PATH.adminAuditLogs);
+  const canManage = useAuthStore((state) => state.hasPermission('sys_user'));
   const importActive = isNavActive(ROUTE_PATH.dataImport);
   const knowledgeActive = isNavActive(ROUTE_PATH.knowledge);
 
@@ -225,6 +242,40 @@ export function ConversationSidebar({
         >
           知识库
         </Button>
+        {canManage && (
+          <>
+            <Button
+              type="text"
+              block
+              className={`sidebar-nav-item${adminUsersActive ? ' is-active' : ''}`}
+              aria-current={adminUsersActive ? 'page' : undefined}
+              icon={<UserOutlined />}
+              onClick={onAdminUsers}
+            >
+              用户管理
+            </Button>
+            <Button
+              type="text"
+              block
+              className={`sidebar-nav-item${adminAuditActive ? ' is-active' : ''}`}
+              aria-current={adminAuditActive ? 'page' : undefined}
+              icon={<AuditOutlined />}
+              onClick={onAdminAuditLogs}
+            >
+              审计日志
+            </Button>
+          </>
+        )}
+        <Button
+          type="text"
+          block
+          className={`sidebar-nav-item${settingsActive ? ' is-active' : ''}`}
+          aria-current={settingsActive ? 'page' : undefined}
+          icon={<SettingOutlined />}
+          onClick={onSettings}
+        >
+          设置
+        </Button>
       </nav>
 
       <div className="conversation-section-title">
@@ -291,9 +342,9 @@ export function ConversationSidebar({
                         {conversation.title}
                       </span>
                     </span>
-                    <span className="conversation-time">
+                    {/* <span className="conversation-time">
                       {formatConversationTime(conversation.updatedAt || conversation.createdAt)}
-                    </span>
+                    </span> */}
                   </span>
                 </button>
                 {/* 消息生成中转圈、悬浮一律省略号；点击⋯ 打开操作菜单 */}
