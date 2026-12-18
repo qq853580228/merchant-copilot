@@ -171,7 +171,7 @@ class ConversationFlowIntegrationTest {
         assertThat(validationError.statusCode()).isEqualTo(400);
         assertThat(validationError.headers().firstValue("Content-Type")).hasValueSatisfying(
                 value -> assertThat(value).startsWith("application/json"));
-        assertThat(validationError.body()).contains("\"code\":\"INVALID_CHAT_REQUEST\"");
+        assertThat(validationError.body()).contains("\"code\":10001");
         assertThat(validationError.body()).contains("消息内容不能为空");
 
         HttpResponse<String> notFoundError = httpClient.send(streamRequestBuilder(conversation.getId(),
@@ -179,7 +179,7 @@ class ConversationFlowIntegrationTest {
         assertThat(notFoundError.statusCode()).isEqualTo(404);
         assertThat(notFoundError.headers().firstValue("Content-Type")).hasValueSatisfying(
                 value -> assertThat(value).startsWith("application/json"));
-        assertThat(notFoundError.body()).contains("\"code\":\"CONVERSATION_NOT_FOUND\"");
+        assertThat(notFoundError.body()).contains("\"code\":40001");
     }
 
     @Test
