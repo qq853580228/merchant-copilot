@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 public class RagDocument {
 
     private Long id;
+    private Long merchantId;
     private String sourcePath;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
@@ -17,6 +18,14 @@ public class RagDocument {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getMerchantId() {
+        return merchantId;
+    }
+
+    public void setMerchantId(Long merchantId) {
+        this.merchantId = merchantId;
     }
 
     public String getSourcePath() {

@@ -4,6 +4,7 @@ import com.merchantcopilot.rag.dto.IndexDocumentRequest;
 import com.merchantcopilot.rag.dto.RagDocumentInfo;
 import com.merchantcopilot.rag.dto.RagSearchResult;
 import com.merchantcopilot.rag.service.contract.RagService;
+import com.merchantcopilot.security.MerchantContext;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,27 +36,27 @@ public class RagController {
     /** 文档入库：切片 → embedding → Qdrant */
     @PostMapping("/documents")
     public Map<String, Object> index(@Valid @RequestBody IndexDocumentRequest request) {
-        Long documentId = ragService.indexDocument(request.sourcePath(), request.content());
+        Long documentId = ragService.indexDocument(MerchantContext.current(), request.sourcePath(), request.content());
         return Map.of("documentId", documentId);
     }
 
     /** 文档列表：未删除文档，供前端管理区展示 */
     @GetMapping("/documents")
     public List<RagDocumentInfo> list() {
-        return ragService.listDocuments();
+        return ragService.listDocuments(MerchantContext.current());
     }
 
-    /** 删除文档：MySQL 软删 + Qdrant 删点；id 不存在同样返回 204（幂等） */
+    /** 删除文档：MySQL 软删 + Qdrant 删点；id 不存在或跨租户同样返回 204（幂等） */
     @DeleteMapping("/documents/{id}")
     public ResponseEntity<Void> delete(@PathVariable("id") Long id) {
-        ragService.deleteDocument(id);
+        ragService.deleteDocument(MerchantContext.current(), id);
         return ResponseEntity.noContent().build();
     }
 
     /** 文档预览：分块拼接原文；不存在或已删直接 404，不进异常兜底 */
     @GetMapping("/documents/{id}/content")
     public ResponseEntity<Map<String, String>> content(@PathVariable("id") Long id) {
-        Map<String, String> body = ragService.getDocumentContent(id);
+        Map<String, String> body = ragService.getDocumentContent(MerchantContext.current(), id);
         if (body == null) {
             return ResponseEntity.notFound().build();
         }
@@ -65,6 +66,6 @@ public class RagController {
     /** 向量检索：返回来源文档 + 原文片段，供前端引用展示 */
     @GetMapping("/search")
     public List<RagSearchResult> search(@RequestParam("q") String query) {
-        return ragService.search(query);
+        return ragService.search(MerchantContext.current(), query);
     }
 }

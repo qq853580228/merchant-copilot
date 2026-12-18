@@ -12,11 +12,13 @@ import com.merchantcopilot.rag.repository.mapper.RagChunkMapper;
 import com.merchantcopilot.rag.repository.mapper.RagDocumentMapper;
 import com.merchantcopilot.rag.service.contract.RagService;
 import com.merchantcopilot.rag.util.TextSplitter;
+import com.merchantcopilot.security.MerchantContext;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -45,9 +47,10 @@ public class RagServiceImpl implements RagService {
     }
 
     @Override
-    public Long indexDocument(String sourcePath, String content) {
+    public Long indexDocument(Long merchantId, String sourcePath, String content) {
         RagDocument document = new RagDocument();
         document.setSourcePath(sourcePath);
+        document.setMerchantId(merchantId);
         documentMapper.insert(document);
 
         List<String> pieces = TextSplitter.split(content, config.getChunkSize(), config.getChunkOverlap());
@@ -71,15 +74,15 @@ public class RagServiceImpl implements RagService {
     }
 
     @Override
-    public List<RagDocumentInfo> listDocuments() {
-        return documentMapper.selectAll().stream()
+    public List<RagDocumentInfo> listDocuments(Long merchantId) {
+        return documentMapper.selectAll(merchantId).stream()
                 .map(d -> new RagDocumentInfo(d.getId(), d.getSourcePath(), d.getCreateTime()))
                 .collect(Collectors.toList());
     }
 
     @Override
-    public Map<String, String> getDocumentContent(Long documentId) {
-        RagDocument document = documentMapper.selectById(documentId);
+    public Map<String, String> getDocumentContent(Long merchantId, Long documentId) {
+        RagDocument document = documentMapper.selectById(documentId, merchantId);
         if (document == null) {
             return null;
         }
@@ -107,17 +110,29 @@ public class RagServiceImpl implements RagService {
     }
 
     @Override
-    public void deleteDocument(Long documentId) {
+    public void deleteDocument(Long merchantId, Long documentId) {
+        if (documentMapper.selectById(documentId, merchantId) == null) {
+            return;
+        }
         chunkMapper.softDeleteByDocumentId(documentId);
-        documentMapper.softDeleteById(documentId);
+        documentMapper.softDeleteById(documentId, merchantId);
         vectorStoreClient.deleteByDocumentId(documentId);
     }
 
     @Override
-    public List<RagSearchResult> search(String query) {
+    public List<RagSearchResult> search(Long merchantId, String query) {
         float[] queryVector = embeddingClient.embed(query);
-        List<RagSearchResult> results = vectorStoreClient.search(queryVector, config.getTopK()).stream()
+        int topK = config.getTopK();
+        List<RagSearchResult> candidates = vectorStoreClient.search(queryVector, topK * 3).stream()
                 .map(this::toSearchResult)
+                .collect(Collectors.toList());
+        Set<Long> allowed = candidates.isEmpty() ? Set.of()
+                : documentMapper.selectByIds(
+                        candidates.stream().map(RagSearchResult::documentId).distinct().collect(Collectors.toList()),
+                        merchantId).stream().map(RagDocument::getId).collect(Collectors.toSet());
+        List<RagSearchResult> results = candidates.stream()
+                .filter(r -> allowed.contains(r.documentId()))
+                .limit(topK)
                 .collect(Collectors.toList());
         chatMetrics.countRagSearch(results.size());
         return results;
@@ -125,7 +140,7 @@ public class RagServiceImpl implements RagService {
 
     @Override
     public String buildContextWithCitations(String query) {
-        List<RagSearchResult> results = search(query);
+        List<RagSearchResult> results = search(MerchantContext.current(), query);
         if (results.isEmpty()) {
             return "";
         }

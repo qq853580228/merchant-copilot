@@ -20,11 +20,13 @@ CREATE TABLE sse_stream_task (
 DROP TABLE IF EXISTS rag_document;
 CREATE TABLE rag_document (
     id bigint NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    merchant_id bigint NOT NULL DEFAULT '1' COMMENT '商户ID(租户隔离)',
     source_path varchar(500) NOT NULL COMMENT '文档存储路径',
     create_time datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     update_time datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     deleted tinyint NOT NULL DEFAULT '0' COMMENT '逻辑删除 0未删除 1已删除',
-    PRIMARY KEY (id)
+    PRIMARY KEY (id),
+    KEY idx_merchant_id (merchant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='RAG文档表';
 
 
