@@ -52,10 +52,13 @@
   box-shadow: 0 20px 50px rgba(38, 51, 84, 0.12);
 }
 
-@media (max-width: 800px) {
+@media (max-width: 960px) {
   .login-page {
     flex-direction: column;
-    gap: 28px;
+    /* 居中交给子项 margin-block:auto；justify-content:center 在溢出时会裁掉顶部 */
+    justify-content: flex-start;
+    gap: 24px;
+    padding: 20px;
   }
 
   .login-brand {
@@ -63,12 +66,21 @@
   }
 
   .login-brand-logo {
+    width: 44px;
+    height: 44px;
     margin-right: auto;
+    margin-bottom: 14px;
     margin-left: auto;
+    font-size: 22px;
+    border-radius: 12px;
+  }
+
+  .login-brand h1 {
+    margin-bottom: 8px;
+    font-size: var(--text-2xl);
   }
 
   .login-card.ant-card {
     width: 100%;
-    max-width: 380px;
   }
 }

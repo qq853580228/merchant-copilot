@@ -146,6 +146,14 @@
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  /* 非对话子页面统一留白：各页 max-width 差异保留 */
+  --page-padding: 24px 32px;
+}
+
+/* 知识库容器：此前类名无任何样式，内容贴边 */
+.knowledge-page {
+  padding: var(--page-padding);
+  overflow-y: auto;
 }
 
 .messages-scroll {
@@ -153,8 +161,6 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #d8deea transparent;
 }
 
 /* 阅读模式下的「回到底部」按钮：浮在消息区底部居中，贴回末尾即隐藏 */
