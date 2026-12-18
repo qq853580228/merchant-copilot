@@ -147,4 +147,53 @@ class AdminUserControllerTest {
                         .with(withAuthorities("ai_conversation")))
                 .andExpect(status().isForbidden());
     }
+
+    /** T3.4：keyword（用户名 LIKE）与 status 组合过滤 */
+    @Test
+    void usersEndpointFiltersByKeywordAndStatus() throws Exception {
+        authService.register(new RegisterRequest("t34_kw_user", "pass123456", null, null, null, null));
+
+        String matched = mockMvc.perform(get("/api/admin/users").param("keyword", "t34_kw_user")
+                        .with(withAuthorities("sys_user")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(matched).contains("t34_kw_user");
+
+        String statusZero = mockMvc.perform(get("/api/admin/users")
+                        .param("keyword", "t34_kw_user").param("status", "0")
+                        .with(withAuthorities("sys_user")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(statusZero).doesNotContain("t34_kw_user");
+
+        String statusOne = mockMvc.perform(get("/api/admin/users")
+                        .param("keyword", "t34_kw_user").param("status", "1")
+                        .with(withAuthorities("sys_user")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(statusOne).contains("t34_kw_user");
+    }
+
+    /** T3.4：createdFrom/createdTo 闭区间过滤 */
+    @Test
+    void usersEndpointFiltersByCreatedRange() throws Exception {
+        authService.register(new RegisterRequest("t34_time_user", "pass123456", null, null, null, null));
+
+        String inRange = mockMvc.perform(get("/api/admin/users")
+                        .param("keyword", "t34_time_user")
+                        .param("createdFrom", "2000-01-01 00:00:00")
+                        .param("createdTo", "2100-01-01 00:00:00")
+                        .with(withAuthorities("sys_user")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(inRange).contains("t34_time_user");
+
+        String outOfRange = mockMvc.perform(get("/api/admin/users")
+                        .param("keyword", "t34_time_user")
+                        .param("createdFrom", "2100-01-01 00:00:00")
+                        .with(withAuthorities("sys_user")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(outOfRange).doesNotContain("t34_time_user");
+    }
 }

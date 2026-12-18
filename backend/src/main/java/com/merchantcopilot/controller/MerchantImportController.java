@@ -57,7 +57,10 @@ public class MerchantImportController {
     /** 导入历史（分页） */
     @GetMapping("/imports")
     public ImportBatchPageResponse listImports(@RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return importService.listImports(MerchantContext.current(), page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String createdFrom,
+            @RequestParam(required = false) String createdTo) {
+        return importService.listImports(MerchantContext.current(), page, size, keyword, createdFrom, createdTo);
     }
 }

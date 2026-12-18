@@ -60,12 +60,17 @@ public interface ImportMapper {
             FROM biz_import_batch
             <where>
                 <if test="merchantId != null">merchant_id = #{merchantId}</if>
+                <if test="keyword != null and keyword != ''">AND filename LIKE CONCAT('%', #{keyword}, '%')</if>
+                <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
+                <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
             </where>
             ORDER BY id DESC
             LIMIT #{limit} OFFSET #{offset}
             </script>
             """)
     List<BizImportBatch> findPageByMerchant(@Param("merchantId") Long merchantId,
+            @Param("keyword") String keyword, @Param("createdFrom") String createdFrom,
+            @Param("createdTo") String createdTo,
             @Param("limit") int limit, @Param("offset") int offset);
 
     @Select("""
@@ -73,8 +78,13 @@ public interface ImportMapper {
             SELECT COUNT(*) FROM biz_import_batch
             <where>
                 <if test="merchantId != null">merchant_id = #{merchantId}</if>
+                <if test="keyword != null and keyword != ''">AND filename LIKE CONCAT('%', #{keyword}, '%')</if>
+                <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
+                <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
             </where>
             </script>
             """)
-    long countByMerchant(@Param("merchantId") Long merchantId);
+    long countByMerchant(@Param("merchantId") Long merchantId,
+            @Param("keyword") String keyword, @Param("createdFrom") String createdFrom,
+            @Param("createdTo") String createdTo);
 }

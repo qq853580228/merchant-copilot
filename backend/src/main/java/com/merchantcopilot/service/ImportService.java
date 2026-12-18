@@ -74,16 +74,17 @@ public class ImportService {
 
     /** 导入历史（分页，按批次倒序）；merchantId 为 null 时不过滤（平台管理员，见 1.1） */
     @Transactional(readOnly = true)
-    public ImportBatchPageResponse listImports(Long merchantId, int page, int size) {
+    public ImportBatchPageResponse listImports(Long merchantId, int page, int size,
+                                               String keyword, String createdFrom, String createdTo) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         List<BizImportBatch> rows = importMapper.findPageByMerchant(
-                merchantId, safeSize + 1, safePage * safeSize);
+                merchantId, keyword, createdFrom, createdTo, safeSize + 1, safePage * safeSize);
         boolean hasMore = rows.size() > safeSize;
         List<BizImportBatch> pageRows = hasMore ? rows.subList(0, safeSize) : rows;
         List<ImportBatchResponse> items = pageRows.stream().map(this::toResponse).toList();
         return new ImportBatchPageResponse(items, safePage, safeSize,
-                importMapper.countByMerchant(merchantId), hasMore);
+                importMapper.countByMerchant(merchantId, keyword, createdFrom, createdTo), hasMore);
     }
 
     /** 合法行逐行入库；重复（同门店同商品同日期）记为错误行跳过，避免唯一键冲突整批回滚 */

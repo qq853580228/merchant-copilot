@@ -63,17 +63,54 @@ public interface SysUserMapper {
                      @Param("updatedAt") Instant updatedAt);
 
     @Select("""
+            <script>
             SELECT id, merchant_id, username, password_hash, nickname, avatar, phone, email, status,
                    last_login_at, created_at, updated_at, deleted
             FROM sys_user
             WHERE deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%', #{keyword}, '%') OR nickname LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="role != null and role != ''">
+                AND EXISTS (SELECT 1 FROM sys_user_role ur
+                            INNER JOIN sys_role r ON r.id = ur.role_id
+                            WHERE ur.user_id = sys_user.id AND r.role_code = #{role})
+            </if>
+            <if test="status != null">AND status = #{status}</if>
+            <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
+            <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
             ORDER BY id
             LIMIT #{limit} OFFSET #{offset}
+            </script>
             """)
-    List<SysUser> selectPage(@Param("limit") int limit, @Param("offset") int offset);
+    List<SysUser> selectPage(@Param("limit") int limit, @Param("offset") int offset,
+                             @Param("keyword") String keyword, @Param("role") String role,
+                             @Param("status") Integer status,
+                             @Param("createdFrom") String createdFrom, @Param("createdTo") String createdTo);
 
-    @Select("SELECT COUNT(*) FROM sys_user WHERE deleted = 0")
-    long countAll();
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM sys_user
+            WHERE deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%', #{keyword}, '%') OR nickname LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="role != null and role != ''">
+                AND EXISTS (SELECT 1 FROM sys_user_role ur
+                            INNER JOIN sys_role r ON r.id = ur.role_id
+                            WHERE ur.user_id = sys_user.id AND r.role_code = #{role})
+            </if>
+            <if test="status != null">AND status = #{status}</if>
+            <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
+            <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
+            </script>
+            """)
+    long countFiltered(@Param("keyword") String keyword, @Param("role") String role,
+                       @Param("status") Integer status,
+                       @Param("createdFrom") String createdFrom, @Param("createdTo") String createdTo);
+
+    @Update("UPDATE sys_user SET updated_at = #{updatedAt} WHERE id = #{id}")
+    int touchUpdatedAt(@Param("id") Long id, @Param("updatedAt") Instant updatedAt);
 
     @Update("UPDATE sys_user SET status = #{status}, updated_at = #{updatedAt} WHERE id = #{id}")
     int updateStatus(@Param("id") Long id,

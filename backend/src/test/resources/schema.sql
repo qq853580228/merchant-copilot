@@ -227,4 +227,17 @@ CREATE TABLE sse_stream_task (
     update_time     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted         TINYINT NOT NULL DEFAULT 0
 );
+
+-- 审计日志（与 V14__sys_audit_log.sql 对齐，去掉 MySQL 专属语法）
+CREATE TABLE sys_audit_log (
+    id          BIGINT       NOT NULL AUTO_INCREMENT,
+    merchant_id BIGINT       NULL,
+    user_id     BIGINT       NULL,
+    username    VARCHAR(64)  NULL,
+    action      VARCHAR(32)  NOT NULL,
+    detail      VARCHAR(512) NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+);
+CREATE INDEX idx_audit_merchant_created ON sys_audit_log (merchant_id, created_at);
 CREATE INDEX idx_sse_conversation ON sse_stream_task (conversation_id);

@@ -16,7 +16,20 @@ public interface SysAuditLogMapper {
             + "VALUES (#{merchantId}, #{userId}, #{username}, #{action}, #{detail}, #{createdAt})")
     void insert(SysAuditLog entry);
 
-    @Select("SELECT id, merchant_id AS merchantId, user_id AS userId, username, action, detail, "
-            + "created_at AS createdAt FROM sys_audit_log ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}")
-    List<SysAuditLog> selectRecent(@Param("limit") int limit, @Param("offset") int offset);
+    @Select("""
+            <script>
+            SELECT id, merchant_id AS merchantId, user_id AS userId, username, action, detail,
+                   created_at AS createdAt FROM sys_audit_log
+            <where>
+                <if test="keyword != null and keyword != ''">username LIKE CONCAT('%', #{keyword}, '%')</if>
+                <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
+                <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
+            </where>
+            ORDER BY id DESC LIMIT #{limit} OFFSET #{offset}
+            </script>
+            """)
+    List<SysAuditLog> selectRecent(@Param("limit") int limit, @Param("offset") int offset,
+                                   @Param("keyword") String keyword,
+                                   @Param("createdFrom") String createdFrom,
+                                   @Param("createdTo") String createdTo);
 }

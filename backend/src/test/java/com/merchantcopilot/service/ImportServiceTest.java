@@ -82,11 +82,28 @@ class ImportServiceTest {
         assertThat(errorsJson).contains("\"row\":5");
 
         // 历史分页可查到该批次
-        ImportBatchPageResponse history = importService.listImports(merchantId, 0, 10);
+        ImportBatchPageResponse history = importService.listImports(merchantId, 0, 10, null, null, null);
         assertThat(history.total()).isEqualTo(1);
         assertThat(history.items().get(0).filename()).isEqualTo("data.xlsx");
         assertThat(history.items().get(0).inserted()).isEqualTo(3);
         assertThat(history.items().get(0).errorCount()).isEqualTo(1);
+    }
+
+    /** T3.4：filename LIKE + created_at 闭区间过滤 */
+    @Test
+    void importHistoryFiltersByFilenameAndTime() throws Exception {
+        long merchantId = 990003L;
+        MockMultipartFile file = new MockMultipartFile("file", "t34_filter.xlsx",
+                "application/octet-stream", workbookWithFourDataRows());
+        importService.importFile(file, merchantId, 1L);
+
+        assertThat(importService.listImports(merchantId, 0, 10, "t34_filter", null, null).total()).isEqualTo(1);
+        assertThat(importService.listImports(merchantId, 0, 10, "no_such_file", null, null).total()).isZero();
+
+        assertThat(importService.listImports(merchantId, 0, 10, null,
+                "2000-01-01 00:00:00", "2100-01-01 00:00:00").total()).isEqualTo(1);
+        assertThat(importService.listImports(merchantId, 0, 10, null,
+                "2100-01-01 00:00:00", null).total()).isZero();
     }
 
     /** 模板：空工作簿 + 第 1 行固定表头 */

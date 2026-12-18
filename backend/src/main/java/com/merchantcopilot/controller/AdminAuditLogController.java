@@ -26,9 +26,12 @@ public class AdminAuditLogController {
 
     @GetMapping
     public List<SysAuditLog> list(@RequestParam(defaultValue = "0") int page,
-                                  @RequestParam(defaultValue = "20") int size) {
+                                  @RequestParam(defaultValue = "20") int size,
+                                  @RequestParam(required = false) String keyword,
+                                  @RequestParam(required = false) String createdFrom,
+                                  @RequestParam(required = false) String createdTo) {
         int safeSize = Math.min(Math.max(size, 1), MAX_SIZE);
         int safePage = Math.max(page, 0);
-        return auditLogMapper.selectRecent(safeSize, safePage * safeSize);
+        return auditLogMapper.selectRecent(safeSize, safePage * safeSize, keyword, createdFrom, createdTo);
     }
 }

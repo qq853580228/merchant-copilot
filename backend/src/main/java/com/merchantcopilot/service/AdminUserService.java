@@ -30,15 +30,18 @@ public class AdminUserService {
         this.userRoleMapper = userRoleMapper;
     }
 
-    public PageResult page(int page, int size) {
+    public PageResult page(int page, int size, String keyword, String role, Integer status,
+                           String createdFrom, String createdTo) {
         int safePage = Math.max(page, 1);
         int safeSize = size > 0 ? size : 20;
-        List<SysUser> users = userMapper.selectPage(safeSize, (safePage - 1) * safeSize);
+        List<SysUser> users = userMapper.selectPage(safeSize, (safePage - 1) * safeSize,
+                keyword, role, status, createdFrom, createdTo);
         List<AdminUserItem> items = users.stream()
                 .map(u -> new AdminUserItem(u.getId(), u.getUsername(), u.getNickname(), u.getStatus(),
-                        roleMapper.findRoleCodesByUserId(u.getId())))
+                        roleMapper.findRoleCodesByUserId(u.getId()), u.getCreatedAt(), u.getUpdatedAt()))
                 .toList();
-        return new PageResult(items, userMapper.countAll(), safePage, safeSize);
+        return new PageResult(items,
+                userMapper.countFiltered(keyword, role, status, createdFrom, createdTo), safePage, safeSize);
     }
 
     public List<Map<String, Object>> listRoles() {
@@ -63,6 +66,7 @@ public class AdminUserService {
         for (Long roleId : roleIds) {
             userRoleMapper.insert(userId, roleId);
         }
+        userMapper.touchUpdatedAt(userId, Instant.now());
     }
 
     public void updateStatus(Long userId, boolean enabled) {
@@ -76,7 +80,8 @@ public class AdminUserService {
         }
     }
 
-    public record AdminUserItem(Long id, String username, String nickname, Integer status, List<String> roles) {
+    public record AdminUserItem(Long id, String username, String nickname, Integer status, List<String> roles,
+                                Instant createdAt, Instant updatedAt) {
     }
 
     public record PageResult(List<AdminUserItem> items, long total, int page, int size) {

@@ -30,8 +30,13 @@ public class AdminUserController {
 
     @GetMapping("/users")
     public AdminUserService.PageResult users(@RequestParam(defaultValue = "1") int page,
-                                             @RequestParam(defaultValue = "20") int size) {
-        return adminUserService.page(page, size);
+                                             @RequestParam(defaultValue = "20") int size,
+                                             @RequestParam(required = false) String keyword,
+                                             @RequestParam(required = false) String role,
+                                             @RequestParam(required = false) Integer status,
+                                             @RequestParam(required = false) String createdFrom,
+                                             @RequestParam(required = false) String createdTo) {
+        return adminUserService.page(page, size, keyword, role, status, createdFrom, createdTo);
     }
 
     @PutMapping("/users/{id}/roles")
