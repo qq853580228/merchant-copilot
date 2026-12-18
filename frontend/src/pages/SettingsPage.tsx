@@ -41,9 +41,13 @@ export function SettingsPage() {
   }, [profileForm]);
 
   const onFinishProfile = (values: ProfileFormValues) => {
-    updateProfile(values.displayName.trim())
+    const nickname = values.displayName.trim();
+    updateProfile(nickname)
       .then(() => {
         message.success('显示名已更新');
+        setDisplayName(nickname);
+        // 回写 auth store，侧边栏等处读的昵称同步更新（与头像保存一致）
+        if (currentUser) setUser({ ...currentUser, nickname });
       })
       .catch(() => {
         message.error('显示名更新失败');
