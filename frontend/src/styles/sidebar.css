@@ -254,15 +254,18 @@
 /* 底部账号入口：头像 + 昵称，昵称超长省略 */
 .sidebar-user {
   flex: none;
+  display: flex;
+  gap: 4px;
+  align-items: center;
   padding: 6px 10px;
   border-top: 1px solid #eef0f5;
 }
 
 .sidebar-user-trigger {
   display: flex;
+  flex: 1 1 auto;
   gap: 10px;
   align-items: center;
-  width: 100%;
   min-width: 0;
   padding: 9px 8px;
   color: inherit;
@@ -272,6 +275,14 @@
   background: transparent;
   border: 0;
   border-radius: 10px;
+}
+
+.sidebar-user-settings.ant-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #647089;
 }
 
 .sidebar-user-trigger:hover {

@@ -160,7 +160,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 560 }}>
+    <div style={{ padding: 24, maxWidth: 560, height: '100%', overflowY: 'auto' }}>
       <Card title="头像" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
           <Avatar src={avatar ?? undefined} size={100} icon={<UserOutlined />} />

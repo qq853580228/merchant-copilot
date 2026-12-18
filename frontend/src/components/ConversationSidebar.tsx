@@ -383,9 +383,12 @@ export function ConversationSidebar({
           placement="topLeft"
           menu={{
             items: [
+              { key: 'settings', icon: <SettingOutlined />, label: '设置' },
+              { type: 'divider' },
               { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', danger: true },
             ],
             onClick: ({ key }) => {
+              if (key === 'settings') onSettings();
               if (key === 'logout') onLogout();
             },
           }}
@@ -397,6 +400,15 @@ export function ConversationSidebar({
             </span>
           </button>
         </Dropdown>
+        <Button
+          type="text"
+          size="small"
+          className="sidebar-user-settings"
+          icon={<SettingOutlined />}
+          onClick={onSettings}
+          aria-label="设置"
+          title="设置"
+        />
       </div>
 
       <RenameConversationModal
