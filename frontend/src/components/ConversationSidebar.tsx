@@ -371,7 +371,7 @@ export function ConversationSidebar({
       {/* 底部账号入口：头像 + 昵称（超长省略），悬浮/点击展开含退出登录的菜单 */}
       <div className="sidebar-user">
         <Dropdown
-          trigger={['hover', 'click']}
+          trigger={['click']}
           placement="topLeft"
           menu={{
             items: [
