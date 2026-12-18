@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, DatePicker, Form, Input, Select, Space, Switch, Table } from 'antd';
+import { Button, DatePicker, Form, Input, message, Modal, Select, Space, Switch, Table } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { http, unwrap } from '@/api/http';
@@ -52,6 +52,9 @@ export function UsersPage() {
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<UserFilter>(defaultFilter);
   const [filter, setFilter] = useState<UserFilter>(defaultFilter);
+  const [resetUser, setResetUser] = useState<AdminUserItem | null>(null);
+  const [resetPwd, setResetPwd] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users', page, filter],
@@ -97,6 +100,20 @@ export function UsersPage() {
     await usersQuery.refetch();
   }
 
+  async function confirmResetPassword() {
+    if (!resetUser) return;
+    setResetLoading(true);
+    try {
+      await http.put(`/api/admin/users/${resetUser.id}/password`, { password: resetPwd });
+      await usersQuery.refetch();
+      message.success('密码已重置');
+      setResetUser(null);
+      setResetPwd('');
+    } finally {
+      setResetLoading(false);
+    }
+  }
+
   const columns = [
     { title: 'ID', dataIndex: 'id' },
     { title: '用户名', dataIndex: 'username' },
@@ -133,6 +150,21 @@ export function UsersPage() {
           checked={value === 1}
           onChange={(checked) => void updateStatus(record.id, checked)}
         />
+      ),
+    },
+    {
+      title: '操作',
+      fixed: 'right' as const,
+      render: (_: unknown, record: AdminUserItem) => (
+        <Button
+          type="link"
+          onClick={() => {
+            setResetUser(record);
+            setResetPwd('');
+          }}
+        >
+          重置密码
+        </Button>
       ),
     },
   ];
@@ -214,6 +246,26 @@ export function UsersPage() {
           showSizeChanger: false,
         }}
       />
+      <Modal
+        title={resetUser ? `重置密码 - ${resetUser.username}` : '重置密码'}
+        open={resetUser !== null}
+        onOk={() => void confirmResetPassword()}
+        onCancel={() => setResetUser(null)}
+        confirmLoading={resetLoading}
+        okText="确认重置"
+        okButtonProps={{ disabled: resetPwd.length < 6 || resetPwd.length > 20 }}
+      >
+        <Form layout="vertical">
+          <Form.Item label="新密码（6-20 位）" required>
+            <Input.Password
+              value={resetPwd}
+              onChange={(e) => setResetPwd(e.target.value)}
+              placeholder="请输入新密码"
+              maxLength={20}
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
     </div>
   );
 }

@@ -1,6 +1,8 @@
 package com.merchantcopilot.controller;
 
 import com.merchantcopilot.service.AdminUserService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -49,6 +51,12 @@ public class AdminUserController {
         adminUserService.updateStatus(id, request.enabled());
     }
 
+    /** T3.5 管理员重置密码。 */
+    @PutMapping("/users/{id}/password")
+    public void resetPassword(@PathVariable Long id, @Valid @RequestBody PasswordRequest request) {
+        adminUserService.resetPassword(id, request.password());
+    }
+
     @GetMapping("/roles")
     @PreAuthorize("hasAuthority('sys_role')")
     public List<Map<String, Object>> roles() {
@@ -59,5 +67,9 @@ public class AdminUserController {
     }
 
     public record StatusRequest(boolean enabled) {
+    }
+
+    public record PasswordRequest(
+            @Size(min = 6, max = 20, message = "密码长度需在 6-20 之间") String password) {
     }
 }

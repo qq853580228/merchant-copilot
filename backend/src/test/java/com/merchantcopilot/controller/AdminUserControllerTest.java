@@ -17,6 +17,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -58,6 +59,9 @@ class AdminUserControllerTest {
 
     @Autowired
     private SysRoleMapper roleMapper;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private MockMvc mockMvc;
 
@@ -146,6 +150,35 @@ class AdminUserControllerTest {
                         .content("{\"roleCodes\":[\"operator\"]}")
                         .with(withAuthorities("ai_conversation")))
                 .andExpect(status().isForbidden());
+    }
+
+    /** T3.5：管理员重置密码成功 */
+    @Test
+    void resetPasswordUpdatesHash() throws Exception {
+        authService.register(new RegisterRequest("t35_reset_user", "pass123456", null, null, null, null));
+        SysUser target = userMapper.findByUsername("t35_reset_user");
+
+        mockMvc.perform(put("/api/admin/users/{id}/password", target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"newpass789\"}")
+                        .with(withAuthorities("sys_user")))
+                .andExpect(status().isOk());
+
+        assertThat(passwordEncoder.matches("newpass789",
+                userMapper.findById(target.getId()).getPasswordHash())).isTrue();
+    }
+
+    /** T3.5：密码长度非法 → 400 */
+    @Test
+    void resetPasswordRejectsInvalidLength() throws Exception {
+        authService.register(new RegisterRequest("t35_bad_pwd_user", "pass123456", null, null, null, null));
+        SysUser target = userMapper.findByUsername("t35_bad_pwd_user");
+
+        mockMvc.perform(put("/api/admin/users/{id}/password", target.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"password\":\"123\"}")
+                        .with(withAuthorities("sys_user")))
+                .andExpect(status().isBadRequest());
     }
 
     /** T3.4：keyword（用户名 LIKE）与 status 组合过滤 */

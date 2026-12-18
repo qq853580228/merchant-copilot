@@ -5,6 +5,7 @@ import com.merchantcopilot.persistence.SysRoleMapper;
 import com.merchantcopilot.persistence.SysUserMapper;
 import com.merchantcopilot.persistence.SysUserRoleMapper;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,13 +22,16 @@ public class AdminUserService {
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public AdminUserService(SysUserMapper userMapper,
                             SysRoleMapper roleMapper,
-                            SysUserRoleMapper userRoleMapper) {
+                            SysUserRoleMapper userRoleMapper,
+                            PasswordEncoder passwordEncoder) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public PageResult page(int page, int size, String keyword, String role, Integer status,
@@ -72,6 +76,15 @@ public class AdminUserService {
     public void updateStatus(Long userId, boolean enabled) {
         requireUser(userId);
         userMapper.updateStatus(userId, enabled ? 1 : 0, Instant.now());
+    }
+
+    /** T3.5 管理员重置密码：编码后走既有 updatePassword（含 updated_at）。 */
+    public void resetPassword(Long userId, String rawPassword) {
+        requireUser(userId);
+        if (rawPassword == null || rawPassword.length() < 6 || rawPassword.length() > 20) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "password length must be 6-20");
+        }
+        userMapper.updatePassword(userId, passwordEncoder.encode(rawPassword), Instant.now());
     }
 
     private void requireUser(Long userId) {
