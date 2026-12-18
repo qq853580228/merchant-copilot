@@ -80,7 +80,7 @@ export function UsersPage() {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div style={{ padding: 'var(--page-padding)' }}>
       <h2>用户管理</h2>
       <Table<AdminUserItem>
         rowKey="id"

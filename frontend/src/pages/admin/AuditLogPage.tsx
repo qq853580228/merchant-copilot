@@ -53,7 +53,7 @@ export function AuditLogPage() {
   ];
 
   return (
-    <div style={{ padding: 24 }}>
+    <div style={{ padding: 'var(--page-padding)' }}>
       <h2>审计日志</h2>
       <Table<AuditLogItem>
         rowKey="id"

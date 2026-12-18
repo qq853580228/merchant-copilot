@@ -30,7 +30,7 @@
   width: 100%;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 28px 32px 40px;
+  padding: var(--page-padding) 40px;
   overflow-x: hidden;
 }
 
