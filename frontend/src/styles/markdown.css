@@ -165,6 +165,12 @@
   background: #fafbfc;
 }
 
+.markdown-pre {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
 /* 流式回答：新到达的文字以渐显方式出现（片段由 streamFade 插件按字符拆出） */
 @keyframes stream-fade-in {
   from { opacity: 0; }

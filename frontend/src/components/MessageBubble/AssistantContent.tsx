@@ -42,7 +42,7 @@ export function AssistantContent({ content, isStreaming }: AssistantContentProps
                 if (uiSource !== null) {
                   return <GenerativeUi source={uiSource} streaming={isStreaming} />;
                 }
-                return <pre>{children}</pre>;
+                return <pre className="markdown-pre">{children}</pre>;
               },
             }}
           >

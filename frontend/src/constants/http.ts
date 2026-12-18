@@ -18,7 +18,7 @@ export const HTTP_STATUS = {
 
 /** 后端统一业务码（与后端约定） */
 export const BUSINESS_CODE = {
-  SUCCESS: 0,
+  SUCCESS: 200,
   UNAUTHORIZED: 401,
   TOKEN_EXPIRED: 4011,
   REFRESH_EXPIRED: 4012,
