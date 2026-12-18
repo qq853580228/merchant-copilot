@@ -2,6 +2,7 @@ import { PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { Avatar, Button, Card, Form, Input, message, Modal, Slider } from 'antd';
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { changePassword, fetchProfile, updateProfile } from '@/api/client';
+import { useConfirmLogout } from '@/hooks/useConfirmLogout';
 import { useAuthStore } from '@/store/auth';
 
 interface ProfileFormValues {
@@ -32,6 +33,7 @@ export function SettingsPage() {
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null);
   const setUser = useAuthStore((s) => s.setUser);
   const currentUser = useAuthStore((s) => s.user);
+  const confirmLogout = useConfirmLogout();
 
   useEffect(() => {
     fetchProfile()
@@ -316,6 +318,11 @@ export function SettingsPage() {
                 修改密码
               </Button>
             </Form>
+          </Card>
+          <Card title="退出登录">
+            <Button danger onClick={confirmLogout}>
+              退出登录
+            </Button>
           </Card>
         </div>
       </div>

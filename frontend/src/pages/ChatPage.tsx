@@ -1,8 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Modal } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createConversation, listConversations, listMessagePage, listNotifications } from '@/api/client';
-import { logout } from '@/api/auth';
 import { ConversationSidebar } from '@/components/ConversationSidebar';
 import { RenameConversationModal } from '@/components/RenameConversationModal';
 import { REQUEST_KEY } from '@/constants/api';
@@ -26,6 +24,7 @@ import {
   reuseDisplayItems,
   type MessageDisplayItem,
 } from './chat/messages';
+import { useConfirmLogout } from '@/hooks/useConfirmLogout';
 import { useAttachmentUpload } from './chat/useAttachmentUpload';
 import { useChatStream } from './chat/useChatStream';
 import { useConversationActions } from './chat/useConversationActions';
@@ -393,28 +392,7 @@ export function ChatPage() {
     thinking,
   });
 
-  /** 退出登录前二次确认，防止误触；接口失败也照常清理本地登录态 */
-  function confirmLogout() {
-    Modal.confirm({
-      title: '退出登录',
-      content: '确定要退出当前账号吗？退出后需要重新登录。',
-      okText: '退出登录',
-      okButtonProps: { danger: true },
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await logout();
-        } catch {
-          // 接口失败也继续清理本地状态，避免残留登录态
-        }
-        useAuthStore.getState().clearAuth();
-        // 清空查询缓存，避免上一个账号的会话数据泄漏到重新登录后
-        queryClient.clear();
-        useConversationStatusStore.getState().clear();
-        navigate(ROUTE_PATH.login, { replace: true });
-      },
-    });
-  }
+  const confirmLogout = useConfirmLogout();
 
   /** 服务端生成中的会话：侧边栏操作按钮展示转圈（含后台生成，刷新后由持久化恢复） */
   const generatingIds = useMemo(() => new Set(generatingList), [generatingList]);

@@ -384,8 +384,8 @@ export function ConversationSidebar({
         >
           <button type="button" className="sidebar-user-trigger" aria-label="账号菜单">
             <UserAvatar user={user} size={30} className="sidebar-user-avatar" />
-            <span className="sidebar-user-name" title={user?.username || '商家'}>
-              {user?.username || '商家'}
+            <span className="sidebar-user-name" title={user?.nickname || user?.username}>
+              {user?.nickname || user?.username}
             </span>
           </button>
         </Dropdown>
