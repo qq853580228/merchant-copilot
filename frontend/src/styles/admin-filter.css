@@ -19,6 +19,15 @@
   width: 140px;
 }
 
+/* 审计日志明细列：超长省略号（tooltip 由 antd Tooltip 提供） */
+.audit-detail-cell {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 @media (max-width: 720px) {
   .admin-filter-form .ant-form-item {
     width: 100%;

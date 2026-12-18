@@ -32,4 +32,18 @@ public interface SysAuditLogMapper {
                                    @Param("keyword") String keyword,
                                    @Param("createdFrom") String createdFrom,
                                    @Param("createdTo") String createdTo);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM sys_audit_log
+            <where>
+                <if test="keyword != null and keyword != ''">username LIKE CONCAT('%', #{keyword}, '%')</if>
+                <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
+                <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
+            </where>
+            </script>
+            """)
+    long countRecent(@Param("keyword") String keyword,
+                     @Param("createdFrom") String createdFrom,
+                     @Param("createdTo") String createdTo);
 }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, DatePicker, Form, Input, Space, Table } from 'antd';
+import { Button, DatePicker, Form, Input, Space, Table, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { http, unwrap } from '@/api/http';
@@ -14,6 +14,15 @@ interface AuditLogItem {
   detail: string | null;
   createdAt: string;
 }
+
+interface PageResult {
+  items: AuditLogItem[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+const PAGE_SIZE = 20;
 
 const ACTION_LABELS: Record<string, string> = {
   LOGIN: '登录',
@@ -41,17 +50,18 @@ function defaultFilter(): AuditFilter {
 }
 
 export function AuditLogPage() {
+  const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<AuditFilter>(defaultFilter);
   const [filter, setFilter] = useState<AuditFilter>(defaultFilter);
 
   const logsQuery = useQuery({
-    queryKey: ['admin', 'audit-logs', filter],
+    queryKey: ['admin', 'audit-logs', page, filter],
     queryFn: async () =>
-      unwrap<AuditLogItem[]>(
-        await http.get<AuditLogItem[]>('/api/admin/audit-logs', {
+      unwrap<PageResult>(
+        await http.get<PageResult>('/api/admin/audit-logs', {
           params: {
-            page: 0,
-            size: 100,
+            page,
+            size: PAGE_SIZE,
             keyword: filter.keyword || undefined,
             createdFrom: filter.fromDate ? `${filter.fromDate} 00:00:00` : undefined,
             createdTo: filter.toDate ? `${filter.toDate} 23:59:59` : undefined,
@@ -61,11 +71,13 @@ export function AuditLogPage() {
   });
 
   function applyFilter() {
+    setPage(1);
     setFilter({ ...draft });
   }
 
   function resetFilter() {
     const next = defaultFilter();
+    setPage(1);
     setDraft(next);
     setFilter(next);
   }
@@ -88,7 +100,20 @@ export function AuditLogPage() {
       dataIndex: 'merchantId',
       render: (value: number | null) => (value != null ? `#${value}` : '-'),
     },
-    { title: '明细', dataIndex: 'detail' },
+    {
+      title: '明细',
+      dataIndex: 'detail',
+      width: 280,
+      ellipsis: { showTitle: false },
+      render: (value: string | null) =>
+        value ? (
+          <Tooltip title={value}>
+            <span className="audit-detail-cell">{value}</span>
+          </Tooltip>
+        ) : (
+          '-'
+        ),
+    },
     {
       title: '创建时间',
       dataIndex: 'createdAt',
@@ -140,9 +165,15 @@ export function AuditLogPage() {
         rowKey="id"
         loading={logsQuery.isLoading}
         columns={columns}
-        dataSource={logsQuery.data}
-        pagination={false}
+        dataSource={logsQuery.data?.items}
         scroll={{ x: 'max-content' }}
+        pagination={{
+          current: page,
+          pageSize: PAGE_SIZE,
+          total: logsQuery.data?.total ?? 0,
+          onChange: setPage,
+          showSizeChanger: false,
+        }}
       />
     </div>
   );
