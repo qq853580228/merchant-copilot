@@ -1,11 +1,8 @@
-import { BellOutlined, DownOutlined, MenuOutlined } from '@ant-design/icons';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Drawer, Modal } from 'antd';
+import { Modal } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createConversation, listConversations, listMessagePage, listNotifications } from '@/api/client';
 import { logout } from '@/api/auth';
-import { Composer } from '@/components/Composer';
-import { BrandLogo } from '@/components/BrandLogo';
 import { ConversationSidebar } from '@/components/ConversationSidebar';
 import { RenameConversationModal } from '@/components/RenameConversationModal';
 import { REQUEST_KEY } from '@/constants/api';
@@ -13,13 +10,12 @@ import { ROUTE_PATH } from '@/constants/route';
 import type { MessageAttachment } from '@/types';
 import { getConversationTitle } from '@/utils/chat';
 import { toast } from '@/utils/toast';
-import { Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AttachmentPreview } from './chat/AttachmentPreview';
-import { ChatHeader } from './chat/ChatHeader';
-import { ChatMessages } from './chat/ChatMessages';
+import { ChatMain } from './chat/ChatMain';
 import { ChatShareModals } from './chat/ChatShareModals';
-import { NewConversationButton } from './chat/NewConversationButton';
-import { ShareSelectBar } from './chat/ShareSelectBar';
+import { ChatSidebarHost } from './chat/ChatSidebarHost';
+import { ChatTopbar } from './chat/ChatTopbar';
 import {
   MAX_SHARE_MESSAGES,
   MESSAGE_PAGE_SIZE,
@@ -478,185 +474,109 @@ export function ChatPage() {
 
   return (
     <div className="app-shell">
-      <header className="app-topbar">
-        <div className="app-brand-area">
-          <Button
-            type="text"
-            className="app-mobile-menu-button"
-            icon={<MenuOutlined />}
-            onClick={() => setDrawerOpen(true)}
-            aria-label="打开会话列表"
-          />
-          <BrandLogo />
-          <div className="app-brand-copy">
-            <div>
-              <strong>掌柜</strong>
-              <span>商家经营参谋</span>
-            </div>
-            <small>MERCHANT ADVISOR</small>
-          </div>
-          {/* 移动端顶栏专用（桌面隐藏）：布局对齐 PC 端上下文栏——新建会话靠左，会话标题整体居中 */}
-          <div className="app-topbar-context">
-            {showCreateConversation && (
-              <NewConversationButton onClick={handleCreateConversation} />
-            )}
-            <div className="context-copy">
-              {isChatRoute && (
-                <div
-                  className="context-title"
-                  onClick={activeId ? () => setRenameOpen(true) : undefined}
-                  role={activeId ? 'button' : undefined}
-                  tabIndex={activeId ? 0 : undefined}
-                  onKeyDown={
-                    activeId
-                      ? (event) => {
-                          if (event.key === 'Enter' || event.key === ' ') setRenameOpen(true);
-                        }
-                      : undefined
-                  }
-                  title={activeId ? '重命名会话' : undefined}
-                >
-                  <h2>{conversationTitle}</h2>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="app-topbar-bell">
-          <Badge count={notificationsQuery.data ?? 0} size="small">
-            <Button
-              type="text"
-              icon={<BellOutlined />}
-              onClick={() => navigate(ROUTE_PATH.alerts)}
-              aria-label="通知"
-            />
-          </Badge>
-        </div>
-      </header>
+      <ChatTopbar
+        onOpenMenu={() => setDrawerOpen(true)}
+        showCreateConversation={showCreateConversation}
+        onCreateConversation={handleCreateConversation}
+        isChatRoute={isChatRoute}
+        conversationTitle={conversationTitle}
+        hasActiveConversation={Boolean(activeId)}
+        onOpenRename={() => setRenameOpen(true)}
+        unreadCount={notificationsQuery.data ?? 0}
+        onOpenAlerts={() => navigate(ROUTE_PATH.alerts)}
+      />
 
       <div className="app-workspace">
-        <aside
-          className={`app-desktop-sidebar${sidebarCollapsed ? ' is-collapsed' : ''}${
-            sidebarSnapTick ? ' sidebar-no-transition' : ''
-          }`}
-          aria-hidden={sidebarCollapsed}
-        >
-          {sidebar}
-        </aside>
-        <Drawer
-          className="app-mobile-sidebar-drawer"
-          placement="left"
-          width={286}
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          closable={false}
-          styles={{ body: { padding: 0 } }}
-        >
-          {sidebar}
-        </Drawer>
+        <ChatSidebarHost
+          sidebar={sidebar}
+          collapsed={sidebarCollapsed}
+          snapTick={sidebarSnapTick}
+          drawerOpen={drawerOpen}
+          onCloseDrawer={() => setDrawerOpen(false)}
+        />
 
-        <main className={`chat-panel ${selectMode ? 'is-share-select' : ''}`}>
-          <ChatHeader
-            selectMode={selectMode}
-            onExitSelect={exitSelectMode}
-            sidebarCollapsed={sidebarCollapsed}
-            onExpandSidebar={() => setSidebarCollapsed(false)}
-            onCollapseSidebar={() => setSidebarCollapsed(true)}
-            onCreateConversation={handleCreateConversation}
-            showCreateConversation={showCreateConversation}
-            sidebar={sidebar}
-            title={conversationTitle}
-            showContextCopy={isChatRoute}
-            onOpenRename={() => setRenameOpen(true)}
-            activeConversationId={activeId}
-            hasActiveConversation={Boolean(activeId)}
-            shareEnabled={shareEnabled}
-            sharing={sharing}
-            onToggleShare={(checked) => void handleToggleShare(checked)}
-            onOpenSharePreview={() => setPreviewingShare(true)}
-          />
-
-          {isChatRoute ? (
-            <>
-              <div className="chat-messages-area">
-                <ChatMessages
-                  scrollRef={messageScrollRef}
-                  onScroll={handleMessagesScroll}
-                  activeId={activeId}
-                  messages={messages}
-                  loading={messagesQuery.isLoading}
-                  loadFailed={messagesQuery.isError}
-                  onReload={() => void messagesQuery.refetch()}
-                  displayItems={displayItems}
-                  /* 分享勾选用可分享分组（剔除失败回答），删除勾选用完整分组 */
-                  messageGroupMap={selectMode === 'share' ? shareGroupMap : messageGroupMap}
-                  selectMode={selectMode}
-                  selectedMessageIds={selectedMessageIds}
-                  failures={failures}
-                  activeStream={activeStream}
-                  onRetry={handleRetry}
-                  onRegenerate={handleRegenerate}
-                  onShare={handleShareMessage}
-                  onDelete={handleDeleteMessage}
-                  onToggleSelect={toggleMessageSelection}
-                  onSelectSuggestion={(question) => void handleSend(question)}
-                  onPreviewAttachment={handlePreviewAttachment}
-                />
-
-                {/* 阅读模式浮层：贴回末尾即隐藏） */}
-                {!isFollowing && !selectMode && messages.length > 0 && (
-                  <Button
-                    className="chat-jump-bottom"
-                    shape="circle"
-                    icon={<DownOutlined />}
-                    aria-label="回到底部"
-                    onClick={jumpToBottom}
-                  />
-                )}
-              </div>
-
-              {selectMode ? (
-                <ShareSelectBar
-                  mode={selectMode}
-                  selectedCount={selectedMessageIds.size}
-                  allSelected={allShareSelected}
-                  maxShareMessages={MAX_SHARE_MESSAGES}
-                  sharing={sharing}
-                  onToggleAll={toggleAllVisibleShare}
-                  onExportImage={() => setPreviewingShare(true)}
-                  onCopyLink={() => void handleCopySelectedShare()}
-                  onDelete={() => void handleDeleteSelectedMessages()}
-                />
-              ) : (
-                <Composer
-                  value={draft}
-                  disabled={creating || messagesQuery.isLoading || uploading}
-                  isStreaming={Boolean(activeStream)}
-                  uploading={uploading}
-                  attachments={attachments}
-                  models={aiModels}
-                  model={selectedModel}
-                  showModelSelect={showModelSelect}
-                  thinking={thinking}
-                  onThinkingChange={setThinking}
-                  onChange={setDraft}
-                  onModelChange={onModelChange}
-                  onUpload={(file) => void handleUpload(file)}
-                  onRemoveAttachment={removeAttachment}
-                  onPreviewAttachment={handlePreviewAttachment}
-                  onSend={() => void handleSend()}
-                  onStop={stopStreaming}
-                />
-              )}
-            </>
-          ) : (
-            /* 看板/导入等子页面：占据 ChatHeader 以下的内容区 */
-            <div className="chat-subpage">
-              <Outlet />
-            </div>
-          )}
-
-        </main>
+        <ChatMain
+          isChatRoute={isChatRoute}
+          selectMode={selectMode}
+          isFollowing={isFollowing}
+          onJumpToBottom={jumpToBottom}
+          header={{
+            selectMode,
+            onExitSelect: exitSelectMode,
+            sidebarCollapsed,
+            onExpandSidebar: () => setSidebarCollapsed(false),
+            onCollapseSidebar: () => setSidebarCollapsed(true),
+            onCreateConversation: handleCreateConversation,
+            showCreateConversation,
+            sidebar,
+            title: conversationTitle,
+            showContextCopy: isChatRoute,
+            onOpenRename: () => setRenameOpen(true),
+            activeConversationId: activeId,
+            hasActiveConversation: Boolean(activeId),
+            shareEnabled,
+            sharing,
+            onToggleShare: (checked) => void handleToggleShare(checked),
+            onOpenSharePreview: () => setPreviewingShare(true),
+          }}
+          messages={{
+            scrollRef: messageScrollRef,
+            onScroll: handleMessagesScroll,
+            activeId,
+            messages,
+            loading: messagesQuery.isLoading,
+            loadFailed: messagesQuery.isError,
+            onReload: () => void messagesQuery.refetch(),
+            displayItems,
+            /* 分享勾选用可分享分组（剔除失败回答），删除勾选用完整分组 */
+            messageGroupMap: selectMode === 'share' ? shareGroupMap : messageGroupMap,
+            selectMode,
+            selectedMessageIds,
+            failures,
+            activeStream,
+            onRetry: handleRetry,
+            onRegenerate: handleRegenerate,
+            onShare: handleShareMessage,
+            onDelete: handleDeleteMessage,
+            onToggleSelect: toggleMessageSelection,
+            onSelectSuggestion: (question) => void handleSend(question),
+            onPreviewAttachment: handlePreviewAttachment,
+          }}
+          shareBar={
+            selectMode
+              ? {
+                  mode: selectMode,
+                  selectedCount: selectedMessageIds.size,
+                  allSelected: allShareSelected,
+                  maxShareMessages: MAX_SHARE_MESSAGES,
+                  sharing,
+                  onToggleAll: toggleAllVisibleShare,
+                  onExportImage: () => setPreviewingShare(true),
+                  onCopyLink: () => void handleCopySelectedShare(),
+                  onDelete: () => void handleDeleteSelectedMessages(),
+                }
+              : undefined
+          }
+          composer={{
+            value: draft,
+            disabled: creating || messagesQuery.isLoading || uploading,
+            isStreaming: Boolean(activeStream),
+            uploading,
+            attachments,
+            models: aiModels,
+            model: selectedModel,
+            showModelSelect,
+            thinking,
+            onThinkingChange: setThinking,
+            onChange: setDraft,
+            onModelChange,
+            onUpload: (file) => void handleUpload(file),
+            onRemoveAttachment: removeAttachment,
+            onPreviewAttachment: handlePreviewAttachment,
+            onSend: () => void handleSend(),
+            onStop: stopStreaming,
+          }}
+        />
 
         {previewAttachment && (
           <AttachmentPreview
