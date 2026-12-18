@@ -109,7 +109,6 @@ export function ConversationSidebar({
     return location.pathname === path || location.pathname.startsWith(`${path}/`);
   }
   const analyticsActive = isNavActive(ROUTE_PATH.analytics);
-  const settingsActive = isNavActive(ROUTE_PATH.settings);
   const adminUsersActive = isNavActive(ROUTE_PATH.adminUsers);
   const adminAuditActive = isNavActive(ROUTE_PATH.adminAuditLogs);
   const canManage = useAuthStore((state) => state.hasPermission('sys_user'));
@@ -266,16 +265,6 @@ export function ConversationSidebar({
             </Button>
           </>
         )}
-        <Button
-          type="text"
-          block
-          className={`sidebar-nav-item${settingsActive ? ' is-active' : ''}`}
-          aria-current={settingsActive ? 'page' : undefined}
-          icon={<SettingOutlined />}
-          onClick={onSettings}
-        >
-          设置
-        </Button>
       </nav>
 
       <div className="conversation-section-title">

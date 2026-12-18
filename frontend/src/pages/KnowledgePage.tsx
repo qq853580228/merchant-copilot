@@ -10,6 +10,7 @@ import {
   type RagSearchHit,
 } from '@/api/client';
 import { toast } from '@/utils/toast';
+import { Link } from 'react-router-dom';
 
 /** RAG 知识库：文档入库（上传）+ 文档管理（列表/删除）+ 向量检索（搜索），契约见 §1.5 /api/rag/* */
 export function KnowledgePage() {
@@ -66,7 +67,7 @@ export function KnowledgePage() {
     if (!q) {
       toast.warning('请输入检索问题');
       return
-    };
+    }
     setSearching(true);
     setSearchError(null);
     try {
@@ -122,15 +123,11 @@ export function KnowledgePage() {
             >
               <List.Item.Meta
                 title={
-                  <a
-                    href={`/knowledge/doc/${doc.documentId}`}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      window.open(`/knowledge/doc/${doc.documentId}`, '_blank');
-                    }}
+                  <Link
+                    to={`/knowledge/doc/${doc.documentId}`}
                   >
                     {doc.sourcePath}
-                  </a>
+                  </Link>
                 }
                 description={`入库时间：${doc.createTime.replace('T', ' ').slice(0, 16)}`}
               />

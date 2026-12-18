@@ -156,7 +156,6 @@ export function AlertPage() {
       title: '方向',
       dataIndex: 'direction',
       key: 'direction',
-      width: 100,
       render: (direction: AlertRule['direction']) =>
         direction === 'lt' ? '低于' : '高于',
     },
@@ -164,14 +163,12 @@ export function AlertPage() {
       title: '阈值',
       dataIndex: 'threshold',
       key: 'threshold',
-      width: 120,
       render: (threshold: number) => threshold.toLocaleString('zh-CN'),
     },
     {
       title: '状态',
       dataIndex: 'enabled',
       key: 'enabled',
-      width: 90,
       render: (_: boolean, record: AlertRule) => (
         <Switch
           size="small"
@@ -184,6 +181,7 @@ export function AlertPage() {
     {
       title: '操作',
       key: 'action',
+      fixed: 'right' as const,
       width: 140,
       render: (_: unknown, record: AlertRule) => (
         <Space size={8}>
@@ -224,7 +222,7 @@ export function AlertPage() {
               title="预警规则"
               size="small"
               extra={
-                <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                <Button type="primary" size="small" icon={<PlusOutlined />} onClick={openCreate}>
                   新建规则
                 </Button>
               }
@@ -236,6 +234,7 @@ export function AlertPage() {
                 dataSource={alertsQuery.data ?? []}
                 loading={alertsQuery.isLoading}
                 pagination={false}
+                scroll={{ x: 'max-content' }}
               />
             </Card>
           </Can>

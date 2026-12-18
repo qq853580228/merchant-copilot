@@ -7,20 +7,17 @@ const columns: ColumnsType<ProductRankingItem> = [
   {
     title: '#',
     dataIndex: 'index',
-    width: 40,
     render: (_value, _record, index) => <span className="rank-num">{index + 1}</span>,
   },
   { title: '商品', dataIndex: 'productName', ellipsis: true },
   {
     title: '分类',
     dataIndex: 'category',
-    width: 92,
     render: (value: string) => <span style={{ color: '#6b7280' }}>{value}</span>,
   },
   {
     title: '销量',
     dataIndex: 'salesQuantity',
-    width: 88,
     align: 'right',
     render: (value: number) => (
       <span className="analytics-num">{value.toLocaleString('zh-CN')}</span>
@@ -29,14 +26,12 @@ const columns: ColumnsType<ProductRankingItem> = [
   {
     title: '销售额',
     dataIndex: 'salesAmount',
-    width: 110,
     align: 'right',
     render: (value: number) => <span className="analytics-num">{formatCurrency(value)}</span>,
   },
   {
     title: '利润',
     dataIndex: 'profit',
-    width: 110,
     align: 'right',
     render: (value: number) => (
       <span className="analytics-num analytics-num-profit">{formatCurrency(value)}</span>
@@ -60,6 +55,7 @@ export function ProductRankingTable({ data, loading }: ProductRankingTableProps)
       dataSource={data}
       columns={columns}
       locale={{ emptyText: '暂无数据' }}
+      scroll={{ x: 'max-content' }}
     />
   );
 }

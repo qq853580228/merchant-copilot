@@ -51,14 +51,14 @@ public interface AlertMapper {
     int insertNotification(@Param("merchantId") Long merchantId, @Param("title") String title,
             @Param("body") String body);
 
-    @Select("SELECT id, title, body, read, created_at FROM biz_notification "
+    @Select("SELECT id, title, body, `read`, created_at FROM biz_notification "
             + "WHERE merchant_id = #{merchantId} ORDER BY id DESC LIMIT 100")
     List<NotificationResponse> listNotifications(@Param("merchantId") Long merchantId);
 
     @Select("SELECT COUNT(*) FROM biz_notification "
-            + "WHERE merchant_id = #{merchantId} AND title = #{title} AND read = 0")
+            + "WHERE merchant_id = #{merchantId} AND title = #{title} AND `read` = 0")
     long countUnreadByTitle(@Param("merchantId") Long merchantId, @Param("title") String title);
 
-    @Update("UPDATE biz_notification SET read = 1 WHERE merchant_id = #{merchantId} AND read = 0")
+    @Update("UPDATE biz_notification SET `read` = 1 WHERE merchant_id = #{merchantId} AND `read` = 0")
     int markAllRead(@Param("merchantId") Long merchantId);
 }

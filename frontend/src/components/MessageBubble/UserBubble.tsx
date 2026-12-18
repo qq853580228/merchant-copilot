@@ -6,6 +6,7 @@ import { AttachmentPreviewGroup } from '@/components/AttachmentPreviewGroup';
 import { FooterActions } from '@/components/MessageBubble/FooterActions';
 import type { Message, MessageAttachment, MessageSegment } from '@/types';
 import { isImageAttachment } from '@/utils/attachments';
+import { Link } from 'react-router-dom';
 
 interface UserBubbleProps {
   message: Message;
@@ -75,10 +76,10 @@ export function UserBubble({
                       <span className="user-attachment-doc-name">{attachment.name}</span>
                     </button>
                   ) : (
-                    <a
+                    <Link
                       key={attachment.id}
                       className="user-attachment-doc"
-                      href={assetUrl(attachment.url)}
+                      to={assetUrl(attachment.url)}
                       target="_blank"
                       rel="noreferrer"
                       download={attachment.name}
@@ -88,7 +89,7 @@ export function UserBubble({
                         <AttachmentIcon name={attachment.name} />
                       </span>
                       <span className="user-attachment-doc-name">{attachment.name}</span>
-                    </a>
+                    </Link>
                   ),
                 )}
               </AttachmentPreviewGroup>

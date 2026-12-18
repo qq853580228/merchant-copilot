@@ -165,12 +165,11 @@ export function SettingsPage() {
         <div style={{ padding: 'var(--page-padding)', maxWidth: 760, flex: 1}}>
           <Card title="头像" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div style={{ position: 'relative', width: 100, height: 100 }}>
+              <div style={{ position: 'relative', width: 100, height: 100 }} onClick={() => fileRef.current?.click()}>
                 <Avatar src={avatar ?? undefined} size={100} icon={<UserOutlined />} />
                 <button
                   type="button"
                   aria-label="更换头像"
-                  onClick={() => fileRef.current?.click()}
                   style={{
                     position: 'absolute',
                     right: 0,

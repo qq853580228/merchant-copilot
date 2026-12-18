@@ -461,10 +461,10 @@ CREATE TABLE IF NOT EXISTS biz_notification (
     merchant_id BIGINT UNSIGNED NOT NULL                COMMENT '商户ID',
     title       VARCHAR(255)    NOT NULL                COMMENT '通知标题',
     body        VARCHAR(1024)   NOT NULL                COMMENT '通知内容',
-    read        TINYINT         NOT NULL DEFAULT 0      COMMENT '已读 1/0',
+    `read`      TINYINT         NOT NULL DEFAULT 0      COMMENT '已读 1/0',
     created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (id),
-    KEY idx_notification_merchant_read (merchant_id, read)
+    KEY idx_notification_merchant_read (merchant_id, `read`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '站内通知表';
 
 -- 存量库（旧版 init.sql 建表）幂等补列：加列带 DEFAULT 1 即回填存量行 = 演示商户（见 1.1）。

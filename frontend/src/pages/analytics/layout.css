@@ -22,8 +22,6 @@
   overflow-y: auto;
   background: var(--canvas);
   color: var(--ink);
-  scrollbar-width: thin;
-  scrollbar-color: #d9d4c9 transparent;
 }
 
 .analytics-inner {

@@ -34,6 +34,8 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #d8deea transparent;
 }
 
 html,

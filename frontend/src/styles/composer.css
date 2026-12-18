@@ -190,7 +190,6 @@
   border: 0;
   border-radius: 0;
   box-shadow: none !important;
-  scrollbar-width: thin;
 }
 
 .composer-input.ant-input::placeholder {

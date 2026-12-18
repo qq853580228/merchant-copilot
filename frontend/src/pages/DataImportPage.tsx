@@ -254,7 +254,7 @@ export function DataImportPage() {
                   onPressEnter={applyFilter}
                 />
               </Form.Item>
-              <Form.Item label="时间区间">
+              <Form.Item label="导入时间">
                 <DatePicker.RangePicker
                   allowClear
                   value={

@@ -90,7 +90,7 @@ export function AuditLogPage() {
     },
     { title: '明细', dataIndex: 'detail' },
     {
-      title: '时间',
+      title: '创建时间',
       dataIndex: 'createdAt',
       render: (value: string) => new Date(value).toLocaleString('zh-CN'),
     },
@@ -110,7 +110,7 @@ export function AuditLogPage() {
             onPressEnter={applyFilter}
           />
         </Form.Item>
-        <Form.Item label="时间区间">
+        <Form.Item label="创建时间">
           <DatePicker.RangePicker
             allowClear
             value={
