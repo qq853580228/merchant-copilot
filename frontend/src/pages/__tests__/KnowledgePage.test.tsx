@@ -9,6 +9,8 @@ import type { RagSearchHit } from '@/api/client';
 const mocks = vi.hoisted(() => ({
   indexRagDocument: vi.fn(),
   searchRag: vi.fn(),
+  listRagDocuments: vi.fn(),
+  deleteRagDocument: vi.fn(),
 }));
 
 vi.mock('@/api/client', async (importOriginal) => {
@@ -17,6 +19,8 @@ vi.mock('@/api/client', async (importOriginal) => {
     ...actual,
     indexRagDocument: mocks.indexRagDocument,
     searchRag: mocks.searchRag,
+    listRagDocuments: mocks.listRagDocuments,
+    deleteRagDocument: mocks.deleteRagDocument,
   };
 });
 
@@ -30,6 +34,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.listRagDocuments.mockResolvedValue([]);
 });
 
 describe('KnowledgePage', () => {
@@ -74,5 +79,36 @@ describe('KnowledgePage', () => {
     expect(await screen.findByText('policy.md')).toBeInTheDocument();
     expect(screen.getByText('退换货政策原文片段')).toBeInTheDocument();
     expect(screen.getByText('score 0.910')).toBeInTheDocument();
+  });
+
+  it('文档列表：挂载时加载并渲染已入库文档', async () => {
+    mocks.listRagDocuments.mockResolvedValue([
+      { documentId: 1, sourcePath: 'policy.md', createTime: '2026-12-18T10:00:00' },
+    ]);
+    renderPage();
+
+    expect(await screen.findByText('policy.md')).toBeInTheDocument();
+    expect(screen.getByText('入库时间：2026-12-18 10:00')).toBeInTheDocument();
+    expect(mocks.listRagDocuments).toHaveBeenCalledTimes(1);
+  });
+
+  it('删除文档：确认后调 deleteRagDocument 并刷新列表', async () => {
+    // 首次加载有 1 条，删除后刷新为空
+    mocks.listRagDocuments
+      .mockResolvedValueOnce([{ documentId: 7, sourcePath: 'demo.txt', createTime: '2026-12-18T10:00:00' }])
+      .mockResolvedValueOnce([]);
+    mocks.deleteRagDocument.mockResolvedValue(undefined);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: '删除' }));
+    fireEvent.click(await screen.findByText('OK'));
+
+    await waitFor(() => {
+      expect(mocks.deleteRagDocument).toHaveBeenCalledWith(7);
+    });
+    await waitFor(() => {
+      expect(mocks.listRagDocuments).toHaveBeenCalledTimes(2);
+    });
+    expect(await screen.findByText('暂无文档')).toBeInTheDocument();
   });
 });

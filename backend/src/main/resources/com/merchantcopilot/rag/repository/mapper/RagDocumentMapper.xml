@@ -12,4 +12,14 @@
     FROM rag_document WHERE id = #{id} AND deleted = 0
   </select>
 
+  <select id="selectAll" resultType="com.merchantcopilot.rag.entity.RagDocument">
+    SELECT id, source_path, create_time, update_time, deleted
+    FROM rag_document WHERE deleted = 0
+    ORDER BY id DESC
+  </select>
+
+  <update id="softDeleteById">
+    UPDATE rag_document SET deleted = 1 WHERE id = #{id} AND deleted = 0
+  </update>
+
 </mapper>

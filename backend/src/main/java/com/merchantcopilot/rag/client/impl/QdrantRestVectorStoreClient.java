@@ -72,6 +72,17 @@ public class QdrantRestVectorStoreClient implements VectorStoreClient {
     }
 
     @Override
+    public void deleteByDocumentId(Long documentId) {
+        ensureCollection();
+        restClient.post()
+                .uri("/collections/{name}/points/delete", config.getCollectionName())
+                .body(Map.of("filter", Map.of("must", List.of(
+                        Map.of("key", "document_id", "match", Map.of("value", documentId))))))
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    @Override
     public List<VectorHit> search(float[] queryVector, int topK) {
         ensureCollection();
         List<Float> values = new ArrayList<>(queryVector.length);

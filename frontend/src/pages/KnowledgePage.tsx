@@ -1,16 +1,40 @@
-import { useState } from 'react';
-import { Button, Input, List, Tag, Upload } from 'antd';
+import { useEffect, useState } from 'react';
+import { Button, Input, List, Popconfirm, Tag, Upload } from 'antd';
 import { InboxOutlined, SearchOutlined } from '@ant-design/icons';
-import { indexRagDocument, searchRag, type RagSearchHit } from '@/api/client';
+import {
+  deleteRagDocument,
+  indexRagDocument,
+  listRagDocuments,
+  searchRag,
+  type RagDocumentInfo,
+  type RagSearchHit,
+} from '@/api/client';
+import { toast } from '@/utils/toast';
 
-/** RAG 知识库：文档入库（上传）+ 向量检索（搜索），契约见 §1.5 /api/rag/* */
+/** RAG 知识库：文档入库（上传）+ 文档管理（列表/删除）+ 向量检索（搜索），契约见 §1.5 /api/rag/* */
 export function KnowledgePage() {
   const [uploading, setUploading] = useState(false);
   const [uploadTip, setUploadTip] = useState<string | null>(null);
+  const [docs, setDocs] = useState<RagDocumentInfo[]>([]);
+  const [listError, setListError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<RagSearchHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+
+  const refreshDocs = async () => {
+    try {
+      setDocs(await listRagDocuments());
+      setListError(null);
+    } catch {
+      setListError('文档列表加载失败');
+    }
+  };
+
+  useEffect(() => {
+    void refreshDocs();
+  }, []);
 
   const handleUpload = async (file: File) => {
     setUploading(true);
@@ -19,6 +43,7 @@ export function KnowledgePage() {
       const content = await file.text();
       const { documentId } = await indexRagDocument({ sourcePath: file.name, content });
       setUploadTip(`已入库：${file.name}（文档 #${documentId}）`);
+      await refreshDocs();
     } catch {
       setUploadTip(`上传失败：${file.name}`);
     } finally {
@@ -26,9 +51,22 @@ export function KnowledgePage() {
     }
   };
 
+  const handleDelete = async (documentId: number) => {
+    setDeletingId(documentId);
+    try {
+      await deleteRagDocument(documentId);
+      await refreshDocs();
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const handleSearch = async () => {
     const q = query.trim();
-    if (!q) return;
+    if (!q) {
+      toast.warning('请输入检索问题');
+      return
+    };
     setSearching(true);
     setSearchError(null);
     try {
@@ -59,6 +97,36 @@ export function KnowledgePage() {
           </Button>
         </Upload>
         {uploadTip && <p className="knowledge-upload-tip">{uploadTip}</p>}
+      </section>
+      <section className="knowledge-section">
+        <h3>已入库文档</h3>
+        {listError && <p className="knowledge-search-error">{listError}</p>}
+        <List
+          className="knowledge-results"
+          dataSource={docs}
+          locale={{ emptyText: '暂无文档' }}
+          renderItem={(doc) => (
+            <List.Item
+              actions={[
+                <Popconfirm
+                  key="delete"
+                  title="删除该文档？"
+                  description="将同时删除其向量索引，删除后无法检索"
+                  onConfirm={() => void handleDelete(doc.documentId)}
+                >
+                  <Button type="text" danger size="small" loading={deletingId === doc.documentId}>
+                    删除
+                  </Button>
+                </Popconfirm>,
+              ]}
+            >
+              <List.Item.Meta
+                title={doc.sourcePath}
+                description={`入库时间：${doc.createTime.replace('T', ' ').slice(0, 16)}`}
+              />
+            </List.Item>
+          )}
+        />
       </section>
       <section className="knowledge-section">
         <h3>知识检索</h3>

@@ -1,5 +1,6 @@
 package com.merchantcopilot.rag.service.contract;
 
+import com.merchantcopilot.rag.dto.RagDocumentInfo;
 import com.merchantcopilot.rag.dto.RagSearchResult;
 
 import java.util.List;
@@ -9,6 +10,12 @@ public interface RagService {
 
     /** 文档文本切片、embedding、Qdrant 入库，元数据落 MySQL */
     Long indexDocument(String sourcePath, String content);
+
+    /** 未删除文档列表，按 id 倒序 */
+    List<RagDocumentInfo> listDocuments();
+
+    /** 软删文档及其分块，并删除 Qdrant 向量点；id 不存在时静默成功 */
+    void deleteDocument(Long documentId);
 
     /** 向量相似度检索，返回来源文档与原文片段 */
     List<RagSearchResult> search(String query);

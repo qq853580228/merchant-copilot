@@ -14,4 +14,8 @@
     ORDER BY chunk_index
   </select>
 
+  <update id="softDeleteByDocumentId">
+    UPDATE rag_chunk SET deleted = 1 WHERE document_id = #{documentId} AND deleted = 0
+  </update>
+
 </mapper>

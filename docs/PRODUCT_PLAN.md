@@ -256,6 +256,15 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - **预算**：≤15 万 / ≤20 次 / ≤45 分钟。
 - **不碰**：RAG 服务实现、向量库配置。
 
+#### T2.3 RAG 文档管理 🔗
+
+- **范围**：`RagController` 新增 `GET /api/rag/documents`、`DELETE /api/rag/documents/{id}`（MySQL 软删 + Qdrant 按 document_id 删点），`RagService`/Mapper/`VectorStoreClient` 配套；`KnowledgePage` 加文档列表与删除，`api/client.ts` 补两函数；新增 `RagServiceTest`。
+- **契约**：见 `docs/tasks/T2.3.md` 内联定义（§1.5 新增两条）。
+- **验收**：`RagServiceTest` + `tsc --noEmit` + `KnowledgePage.test.tsx` 通过；人工上传后列表可见、删除后搜索不再命中。
+- **人工验收**：页面上传/删除闭环。
+- **预算**：≤25 万 / ≤30 次 / ≤90 分钟。
+- **不碰**：上传与搜索链路、`TextSplitter`、向量库配置、`ApiExceptionHandler`。
+
 ---
 
 ### 阶段 3：生产加固
@@ -338,8 +347,9 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - [x] T1.4 管理后台前端 + 看板导出
 - [x] T2.1 预警规则 + 站内通知
 - [x] T2.2 RAG 知识库前端
+- [x] T2.3 RAG 文档管理
 - [x] T3.1 可观测性接通
-- [ ] T3.2 登录锁定 + 审计日志
+- [x] T3.2 登录锁定 + 审计日志
 - [ ] T3.3 移动端适配 + 收尾
 
 ---

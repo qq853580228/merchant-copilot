@@ -3,6 +3,7 @@ package com.merchantcopilot.rag.service.impl;
 import com.merchantcopilot.config.AiProperties;
 import com.merchantcopilot.rag.client.EmbeddingClient;
 import com.merchantcopilot.rag.client.VectorStoreClient;
+import com.merchantcopilot.rag.dto.RagDocumentInfo;
 import com.merchantcopilot.rag.dto.RagSearchResult;
 import com.merchantcopilot.rag.dto.VectorHit;
 import com.merchantcopilot.rag.entity.RagChunk;
@@ -67,6 +68,20 @@ public class RagServiceImpl implements RagService {
                     "content", piece));
         }
         return document.getId();
+    }
+
+    @Override
+    public List<RagDocumentInfo> listDocuments() {
+        return documentMapper.selectAll().stream()
+                .map(d -> new RagDocumentInfo(d.getId(), d.getSourcePath(), d.getCreateTime()))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void deleteDocument(Long documentId) {
+        chunkMapper.softDeleteByDocumentId(documentId);
+        documentMapper.softDeleteById(documentId);
+        vectorStoreClient.deleteByDocumentId(documentId);
     }
 
     @Override

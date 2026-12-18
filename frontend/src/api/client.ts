@@ -226,6 +226,23 @@ export function searchRag(query: string, signal?: AbortSignal): Promise<RagSearc
     .then(unwrap);
 }
 
+/** 已入库文档列表项 */
+export interface RagDocumentInfo {
+  documentId: number;
+  sourcePath: string;
+  createTime: string;
+}
+
+/** 文档列表：未删除文档，按 id 倒序 */
+export function listRagDocuments(): Promise<RagDocumentInfo[]> {
+  return http.get<RagDocumentInfo[]>('/api/rag/documents').then(unwrap);
+}
+
+/** 删除文档（幂等）：MySQL 软删 + Qdrant 删点，刷新列表由调用方触发 */
+export function deleteRagDocument(documentId: number): Promise<void> {
+  return http.delete(`/api/rag/documents/${documentId}`).then(() => undefined);
+}
+
 /* ----------------------------- Excel 数据导入 ----------------------------- */
 
 /** 导入结果：合法行入库数 + 错误行（row 为 Excel 表头行=1 的行号） */

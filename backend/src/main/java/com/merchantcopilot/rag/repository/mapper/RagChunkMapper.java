@@ -12,4 +12,6 @@ public interface RagChunkMapper {
     int insert(RagChunk chunk);
 
     List<RagChunk> selectByDocumentId(@Param("documentId") Long documentId);
+
+    int softDeleteByDocumentId(@Param("documentId") Long documentId);
 }
