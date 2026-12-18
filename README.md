@@ -9,7 +9,18 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?logo=typescript)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-> 截图尚未收录；本地运行后可将看板 / 对话 / 登录等页面截图存入 `docs/screenshots/`。
+---
+
+## 📸 截图
+
+| | |
+| --- | --- |
+| <img src="docs/screenshots/ScreenShot_2026-12-18_124412_167.png" alt="登录页" width="400"/> <p align="center">登录页</p> | <img src="docs/screenshots/ScreenShot_2026-12-18_124726_835.png" alt="注册页" width="400"/> <p align="center">注册页</p> |
+| <img src="docs/screenshots/wechat_longscreenshot_2026-12-18_124425_919.png" alt="经营分析看板" width="400"/> <p align="center">经营分析看板</p> | <img src="docs/screenshots/ScreenShot_2026-12-18_124351_135.png" alt="AI 对话" width="400"/> <p align="center">AI 对话</p> |
+| <img src="docs/screenshots/ScreenShot_2026-12-18_124551_934.png" alt="admin 用户管理" width="400"/> <p align="center">admin 用户管理</p> | <img src="docs/screenshots/ScreenShot_2026-12-18_124737_539.png" alt="admin 审计日志" width="400"/> <p align="center">admin 审计日志</p> |
+| <img src="docs/screenshots/ScreenShot_2026-12-18_124625_320.png" alt="知识库" width="400"/> <p align="center">知识库</p> | <img src="docs/screenshots/ScreenShot_2026-12-18_124716_963.png" alt="预警与通知" width="400"/> <p align="center">预警与通知</p> |
+| <img src="docs/screenshots/ScreenShot_2026-12-18_124831_075.png" alt="设置 · 个人资料" width="400"/> <p align="center">设置 · 个人资料</p> | <img src="docs/screenshots/ScreenShot_2026-12-18_125007_112.png" alt="数据导入" width="400"/> <p align="center">数据导入</p> |
+| <img src="docs/screenshots/wechat_longscreenshot_2026-12-18_124530_212.png" alt="数据导入（长图）" width="400"/> <p align="center">数据导入（长图）</p> | <img src="docs/screenshots/wechat_longscreenshot_2026-12-18_124616_156.png" alt="数据导入（长图）" width="400"/> <p align="center">数据导入（长图）</p> |
 
 ---
 
