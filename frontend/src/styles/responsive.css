@@ -96,7 +96,7 @@
   }
 
   .app-brand-area {
-    gap: 0;
+    gap: 6px;
   }
 
   .app-brand-copy strong {
