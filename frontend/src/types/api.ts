@@ -1,8 +1,8 @@
-/** 后端统一响应信封：部分接口直接返回数据体，部分返回 { code, data } */
+/** 后端统一响应信封（T4.1 起所有响应均为该结构） */
 export interface ApiResponse<T> {
   code: number;
-  data: T;
-  message?: string;
+  data: T | null;
+  message: string;
 }
 
 export interface ApiPage<T> {

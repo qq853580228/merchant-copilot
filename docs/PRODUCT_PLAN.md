@@ -109,6 +109,13 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - 新增页面：`src/pages/<Name>Page.tsx`；新增 API 方法统一进 `src/api/client.ts`。
 - 路由常量统一进 `src/constants/route.ts`。
 
+### 1.9 统一响应信封与业务错误码（冻结，2026-12-18）
+- **形状**：所有 JSON 响应统一 `{code: number, data: any, message: string}`。成功 `{code: 200, data: <裸DTO|null>, message: "OK"}`；失败 `{code: 非200, data: null, message: <可读文案>}`。HTTP status 独立保留语义（400/401/403/500），`code` 供前端分支。
+- **code 分段**：`200` 成功；`10xxx` 参数/校验（`10001 PARAM_INVALID`）；`20xxx` 认证/鉴权（现有 AuthException 码逐一映射：`20001 INVALID_CREDENTIALS`、`20002 ACCOUNT_LOCKED`、`20003 USER_DISABLED`、`20004 CAPTCHA_EXPIRED`、`20005 REFRESH_TOKEN_EXPIRED`…）；`40xxx` 业务（首批 `40001`，后续卡追加，追加即更新本节）；`50001` 未知系统异常。
+- **实现**：成功信封走 `ResponseBodyAdvice` 统一包装，错误信封走 `ApiExceptionHandler`，不逐个改 controller 方法体；SSE 事件 `data` 同样包信封（error 事件为 `{code:非0, data:null, message}`，tool_call 的 data 仍为 §1.4 载荷）。**排除项**：无响应体端点（204 等）不包装。
+- **前端**：`unwrap` 的 `{code, data}` 分支为唯一通道，按 `code` 分支处理，`message` 兜底。
+- 原 §2 待办「不做全量响应包装」约束由此节决策推翻。
+
 ---
 
 ## 2. 任务卡
@@ -310,11 +317,9 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 
 ### 待办（未排期，只记方向不定契约）
 
-#### 业务错误码体系（2026-12-18 记）
+#### 业务错误码体系 —— 已排期（2026-12-18）
 
-- **现状**：成功响应统一裸 DTO（无信封）；错误仅 401/403 有 `{code, message}`，其余只有 HTTP status + message，前端无法按业务错误分支处理。前端 `unwrap` 的 `{code, data}` 信封分支无任何后端端点在用，属兼容预留。
-- **方向**：引入机器可读业务错误码（成功 `{code:0, data}` / 业务失败非 0 code），让前端可分支处理（如验证码过期、余额不足）。
-- **约束**：属全局契约——动手前先写入 §1 冻结，再拆任务卡；不做全量响应包装重构（现有裸返回已统一，改造 = 全部 controller + 前端调用点 + 测试，零用户价值）。
+- 契约已冻结 → §1.9；任务卡 → `docs/tasks/T4.1.md`（后端信封）、`docs/tasks/T4.2.md`（前端切换）。原「不做全量响应包装」约束已由用户决策推翻，以 §1.9 为准。
 
 ---
 

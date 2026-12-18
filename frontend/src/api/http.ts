@@ -109,9 +109,9 @@ export async function refreshAccessToken(): Promise<string | null> {
   refreshPromise = (async () => {
     try {
       const response = await plainHttp.post<
-        { accessToken: string; refreshToken: string } | ApiResponse<{ accessToken: string; refreshToken: string }>
+        ApiResponse<{ accessToken: string; refreshToken: string }>
       >(API_PATH.refresh, { refreshToken });
-      // 后端 auth 返回裸 DTO（无信封），用 unwrap 兼容裸数据与 { code, data } 两种形态
+      // 后端返回统一信封（§1.9），unwrap 解出 data
       const payload = unwrap<{ accessToken: string; refreshToken: string } | null>(response);
       if (!payload?.accessToken) throw new Error('invalid refresh response');
       useAuthStore.getState().setTokens(payload.accessToken, payload.refreshToken);
@@ -238,14 +238,15 @@ http.interceptors.response.use(
 
     // 失败不自动重试：由 React Query 按策略统一退避重试，避免 axios 与查询层叠加放大请求
     // silent 请求（后台轮询）失败不打扰用户，由调用方自行降级处理
-    if (!config.silent) {
+    // 登录接口的失败提示由登录页按 code 分支，拦截器不再重复 toast
+    if (!config.silent && config.url !== API_PATH.login) {
       toast.error(extractErrorMessage(error));
     }
     return Promise.reject(error);
   },
 );
 
-/** 统一解包：兼容 { code, data } 信封与直接返回数据体两种后端风格 */
+/** 统一解包：只认 { code, data } 信封，非信封响应视为协议错误 */
 export function unwrap<T>(response: AxiosResponse<T | ApiResponse<T>>): T {
   const data = response.data;
   if (
@@ -255,7 +256,7 @@ export function unwrap<T>(response: AxiosResponse<T | ApiResponse<T>>): T {
     'code' in data &&
     'data' in data
   ) {
-    return (data as ApiResponse<T>).data;
+    return (data as ApiResponse<T>).data as T;
   }
-  return data as T;
+  throw new Error('响应缺少统一信封');
 }

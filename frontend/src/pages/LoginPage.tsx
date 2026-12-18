@@ -1,5 +1,6 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { fetchCaptcha, login } from '@/api/auth';
+import { errorCodePrompt } from '@/api/errorCode';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
@@ -114,7 +115,8 @@ export function LoginPage() {
         setUser(result.user);
       }
       navigate(ROUTE_PATH.root, { replace: true });
-    } catch {
+    } catch (error) {
+      toast.error(errorCodePrompt.resolve(error, '登录失败，请稍后重试'));
       // 登录失败后刷新一次性验证码；用 resetFields 同时清空输入和旧的校验状态
       if (!isDemoAuth) {
         form.resetFields(['captchaCode']);

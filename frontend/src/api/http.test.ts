@@ -57,19 +57,19 @@ function resp<T>(data: T): AxiosResponse<T> {
 
 describe('unwrap', () => {
   it('解包 { code, data } 信封', () => {
-    expect(unwrap(resp({ code: 0, data: { id: 1 } }))).toEqual({ id: 1 });
+    expect(unwrap(resp({ code: 0, data: { id: 1 }, message: 'ok' }))).toEqual({ id: 1 });
   });
 
-  it('直接透传裸对象（后端 auth/analytics 风格）', () => {
-    expect(unwrap(resp({ id: 1 }))).toEqual({ id: 1 });
+  it('非信封裸对象视为协议错误', () => {
+    expect(() => unwrap(resp({ id: 1 }))).toThrow('响应缺少统一信封');
   });
 
-  it('直接透传裸数组', () => {
-    expect(unwrap(resp([1, 2, 3]))).toEqual([1, 2, 3]);
+  it('非信封裸数组视为协议错误', () => {
+    expect(() => unwrap(resp([1, 2, 3]))).toThrow('响应缺少统一信封');
   });
 
   it('信封内为数组时也正确解包', () => {
-    expect(unwrap(resp({ code: 0, data: [1, 2] }))).toEqual([1, 2]);
+    expect(unwrap(resp({ code: 0, data: [1, 2], message: 'ok' }))).toEqual([1, 2]);
   });
 });
 
@@ -115,12 +115,16 @@ describe('竞态取消（同 requestKey）', () => {
 });
 
 describe('401 无感刷新 + 重放', () => {
-  it('首次 401 触发 refresh（裸 DTO）并用新 token 重放成功', async () => {
+  it('首次 401 触发 refresh（统一信封）并用新 token 重放成功', async () => {
     auth.accessToken = 'old-token';
     auth.refreshToken = 'refresh-1';
     mock.onGet('/api/protected').replyOnce(401).onGet('/api/protected').reply(200, 'ok');
-    // 后端返回裸 DTO：{ accessToken, refreshToken }，无信封
-    mockPlain.onPost(API_PATH.refresh).reply(200, { accessToken: 'new-token', refreshToken: 'refresh-2' });
+    // 后端返回统一信封 { code, data, message }（§1.9）
+    mockPlain.onPost(API_PATH.refresh).reply(200, {
+      code: 200,
+      data: { accessToken: 'new-token', refreshToken: 'refresh-2' },
+      message: 'ok',
+    });
 
     const res = await http.get('/api/protected');
     expect(res.data).toBe('ok');
@@ -133,7 +137,11 @@ describe('401 无感刷新 + 重放', () => {
     auth.accessToken = 'old-token';
     auth.refreshToken = 'refresh-1';
     mock.onGet('/api/protected').reply(401);
-    mockPlain.onPost(API_PATH.refresh).reply(200, { accessToken: 'new-token', refreshToken: 'refresh-2' });
+    mockPlain.onPost(API_PATH.refresh).reply(200, {
+      code: 200,
+      data: { accessToken: 'new-token', refreshToken: 'refresh-2' },
+      message: 'ok',
+    });
 
     await expect(http.get('/api/protected')).rejects.toBeDefined();
     expect(mockPlain.history.post).toHaveLength(1);
