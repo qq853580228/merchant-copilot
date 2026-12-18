@@ -265,6 +265,15 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - **预算**：≤25 万 / ≤30 次 / ≤90 分钟。
 - **不碰**：上传与搜索链路、`TextSplitter`、向量库配置、`ApiExceptionHandler`。
 
+#### T2.4 知识库文档预览 🔗
+
+- **范围**：后端 `GET /api/rag/documents/{id}/content`（切片重建正文 + 重叠去重，404 走 ResponseEntity 不进兜底）；前端新增 `/knowledge/doc/:id` 预览页 + 列表标题新开页签，`api/client.ts` 补一函数；`RagServiceTest` 补用例、新增 `KnowledgeDocPreviewPage.test.tsx`。
+- **契约**：见 `docs/tasks/T2.4.md` 内联定义（§1.5 再增一条）。
+- **验收**：`RagServiceTest` + `tsc --noEmit` + 两个前端测试文件通过；人工点文件名新页签预览、内容与上传一致。
+- **人工验收**：新页签预览闭环。
+- **预算**：≤20 万 / ≤25 次 / ≤75 分钟。
+- **不碰**：上传/搜索/删除链路、`TextSplitter`、向量库配置、`ApiExceptionHandler`、登录鉴权。
+
 ---
 
 ### 阶段 3：生产加固
@@ -348,9 +357,11 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - [x] T2.1 预警规则 + 站内通知
 - [x] T2.2 RAG 知识库前端
 - [x] T2.3 RAG 文档管理
+- [ ] T2.4 知识库文档预览
 - [x] T3.1 可观测性接通
 - [x] T3.2 登录锁定 + 审计日志
-- [ ] T3.3 移动端适配 + 收尾
+- [x] T3.3 移动端适配 + 收尾
+- [x] T3.4 管理列表条件过滤（用户 / 审计 / 导入历史）
 
 ---
 
