@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Table } from 'antd';
+import { Button, DatePicker, Form, Input, Space, Table } from 'antd';
+import dayjs from 'dayjs';
+import { useState } from 'react';
 import { http, unwrap } from '@/api/http';
 
 /** 审计日志表格（T3.2）：登录/导入/改密留痕，契约见 /api/admin/audit-logs */
@@ -20,18 +22,56 @@ const ACTION_LABELS: Record<string, string> = {
   IMPORT: '数据导入',
 };
 
+/** 本地日期 yyyy-MM-dd（offsetDays 前/后 N 天），区间组装在查询参数里完成 */
+function defaultDay(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+interface AuditFilter {
+  keyword: string;
+  fromDate: string;
+  toDate: string;
+}
+
+function defaultFilter(): AuditFilter {
+  return { keyword: '', fromDate: defaultDay(-3), toDate: defaultDay(0) };
+}
+
 export function AuditLogPage() {
+  const [draft, setDraft] = useState<AuditFilter>(defaultFilter);
+  const [filter, setFilter] = useState<AuditFilter>(defaultFilter);
+
   const logsQuery = useQuery({
-    queryKey: ['admin', 'audit-logs'],
+    queryKey: ['admin', 'audit-logs', filter],
     queryFn: async () =>
       unwrap<AuditLogItem[]>(
-        await http.get<AuditLogItem[]>('/api/admin/audit-logs', { params: { page: 0, size: 100 } }),
+        await http.get<AuditLogItem[]>('/api/admin/audit-logs', {
+          params: {
+            page: 0,
+            size: 100,
+            keyword: filter.keyword || undefined,
+            createdFrom: filter.fromDate ? `${filter.fromDate} 00:00:00` : undefined,
+            createdTo: filter.toDate ? `${filter.toDate} 23:59:59` : undefined,
+          },
+        }),
       ),
   });
 
+  function applyFilter() {
+    setFilter({ ...draft });
+  }
+
+  function resetFilter() {
+    const next = defaultFilter();
+    setDraft(next);
+    setFilter(next);
+  }
+
   const columns = [
-    { title: 'ID', dataIndex: 'id', width: 80 },
-    { title: '时间', dataIndex: 'createdAt', width: 200 },
+    { title: 'ID', dataIndex: 'id' },
     {
       title: '用户',
       dataIndex: 'username',
@@ -46,21 +86,63 @@ export function AuditLogPage() {
     {
       title: '商户',
       dataIndex: 'merchantId',
-      width: 100,
       render: (value: number | null) => (value != null ? `#${value}` : '-'),
     },
     { title: '明细', dataIndex: 'detail' },
+    {
+      title: '时间',
+      dataIndex: 'createdAt',
+      render: (value: string) => new Date(value).toLocaleString('zh-CN'),
+    },
   ];
 
   return (
     <div style={{ padding: 'var(--page-padding)' }}>
       <h2>审计日志</h2>
+      <Form layout="inline" className="admin-filter-form">
+        <Form.Item label="用户">
+          <Input
+            className="admin-filter-keyword"
+            placeholder="用户名"
+            allowClear
+            value={draft.keyword}
+            onChange={(e) => setDraft({ ...draft, keyword: e.target.value })}
+            onPressEnter={applyFilter}
+          />
+        </Form.Item>
+        <Form.Item label="时间区间">
+          <DatePicker.RangePicker
+            allowClear
+            value={
+              draft.fromDate && draft.toDate
+                ? [dayjs(draft.fromDate), dayjs(draft.toDate)]
+                : null
+            }
+            onChange={(dates) =>
+              setDraft({
+                ...draft,
+                fromDate: dates?.[0] ? dates[0].format('YYYY-MM-DD') : '',
+                toDate: dates?.[1] ? dates[1].format('YYYY-MM-DD') : '',
+              })
+            }
+          />
+        </Form.Item>
+        <Form.Item>
+          <Space size={8}>
+            <Button type="primary" onClick={applyFilter}>
+              查询
+            </Button>
+            <Button onClick={resetFilter}>重置</Button>
+          </Space>
+        </Form.Item>
+      </Form>
       <Table<AuditLogItem>
         rowKey="id"
         loading={logsQuery.isLoading}
         columns={columns}
         dataSource={logsQuery.data}
         pagination={false}
+        scroll={{ x: 'max-content' }}
       />
     </div>
   );

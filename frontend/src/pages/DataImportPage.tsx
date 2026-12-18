@@ -5,7 +5,8 @@ import {
   UploadOutlined,
 } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Result, Space, Table, Tag, Typography, Upload } from 'antd';
+import { Alert, Button, Card, DatePicker, Form, Input, Result, Space, Table, Tag, Typography, Upload } from 'antd';
+import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -27,20 +28,36 @@ const HISTORY_QUERY_KEY = ['imports', 'history'] as const;
 /** 导入成功后看板聚合数会变化，一并失效让下次进入看板拿到新数据 */
 const AFFECTED_QUERY_KEYS = [HISTORY_QUERY_KEY, ['analytics']] as const;
 
+/** 本地日期 yyyy-MM-dd（offsetDays 前/后 N 天），区间组装在查询参数里完成 */
+function defaultDay(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+interface ImportFilter {
+  keyword: string;
+  fromDate: string;
+  toDate: string;
+}
+
+function defaultFilter(): ImportFilter {
+  return { keyword: '', fromDate: defaultDay(-3), toDate: defaultDay(0) };
+}
+
 const HISTORY_COLUMNS = [
   { title: '文件名', dataIndex: 'filename', key: 'filename', ellipsis: true },
   {
     title: '成功行数',
     dataIndex: 'inserted',
     key: 'inserted',
-    width: 100,
     render: (value: number) => <Tag color="green">{value}</Tag>,
   },
   {
     title: '错误行数',
     dataIndex: 'errorCount',
     key: 'errorCount',
-    width: 100,
     render: (value: number) =>
       value > 0 ? <Tag color="red">{value}</Tag> : <Tag>0</Tag>,
   },
@@ -48,7 +65,6 @@ const HISTORY_COLUMNS = [
     title: '导入时间',
     dataIndex: 'createdAt',
     key: 'createdAt',
-    width: 180,
     render: (value: string) => new Date(value).toLocaleString('zh-CN'),
   },
 ];
@@ -60,12 +76,35 @@ export function DataImportPage() {
   const [page, setPage] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState<{ filename: string; data: ImportResult } | null>(null);
+  const [draft, setDraft] = useState<ImportFilter>(defaultFilter);
+  const [filter, setFilter] = useState<ImportFilter>(defaultFilter);
 
   const historyQuery = useQuery({
-    queryKey: [...HISTORY_QUERY_KEY, page],
+    queryKey: [...HISTORY_QUERY_KEY, page, filter],
     queryFn: ({ signal }) =>
-      listImportBatches({ page, size: HISTORY_PAGE_SIZE }, signal),
+      listImportBatches(
+        {
+          page,
+          size: HISTORY_PAGE_SIZE,
+          keyword: filter.keyword || undefined,
+          createdFrom: filter.fromDate ? `${filter.fromDate} 00:00:00` : undefined,
+          createdTo: filter.toDate ? `${filter.toDate} 23:59:59` : undefined,
+        },
+        signal,
+      ),
   });
+
+  function applyFilter() {
+    setPage(0);
+    setFilter({ ...draft });
+  }
+
+  function resetFilter() {
+    const next = defaultFilter();
+    setPage(0);
+    setDraft(next);
+    setFilter(next);
+  }
 
   async function handleDownloadTemplate() {
     try {
@@ -194,21 +233,60 @@ export function DataImportPage() {
                   dataSource={result.data.errors}
                   pagination={false}
                   columns={[
-                    { title: 'Excel 行号', dataIndex: 'row', width: 120 },
+                    { title: 'Excel 行号', dataIndex: 'row' },
                     { title: '错误原因', dataIndex: 'reason' },
                   ]}
+                  scroll={{ x: 'max-content' }}
                 />
               )}
             </Card>
           )}
 
           <Card title="导入历史" size="small">
+            <Form layout="inline" className="admin-filter-form">
+              <Form.Item label="文件名">
+                <Input
+                  className="admin-filter-keyword"
+                  placeholder="文件名"
+                  allowClear
+                  value={draft.keyword}
+                  onChange={(e) => setDraft({ ...draft, keyword: e.target.value })}
+                  onPressEnter={applyFilter}
+                />
+              </Form.Item>
+              <Form.Item label="时间区间">
+                <DatePicker.RangePicker
+                  allowClear
+                  value={
+                    draft.fromDate && draft.toDate
+                      ? [dayjs(draft.fromDate), dayjs(draft.toDate)]
+                      : null
+                  }
+                  onChange={(dates) =>
+                    setDraft({
+                      ...draft,
+                      fromDate: dates?.[0] ? dates[0].format('YYYY-MM-DD') : '',
+                      toDate: dates?.[1] ? dates[1].format('YYYY-MM-DD') : '',
+                    })
+                  }
+                />
+              </Form.Item>
+              <Form.Item>
+                <Space size={8}>
+                  <Button type="primary" onClick={applyFilter}>
+                    查询
+                  </Button>
+                  <Button onClick={resetFilter}>重置</Button>
+                </Space>
+              </Form.Item>
+            </Form>
             <Table<ImportBatch>
               rowKey="id"
               size="small"
               columns={HISTORY_COLUMNS}
               dataSource={historyQuery.data?.items ?? []}
               loading={historyQuery.isLoading}
+              scroll={{ x: 'max-content' }}
               pagination={{
                 current: page + 1,
                 pageSize: HISTORY_PAGE_SIZE,

@@ -296,7 +296,13 @@ export function uploadImportFile(file: File): Promise<ImportResult> {
 
 /** 导入历史（分页，page 从 0 起） */
 export function listImportBatches(
-  query: { page: number; size: number },
+  query: {
+    page: number;
+    size: number;
+    keyword?: string;
+    createdFrom?: string;
+    createdTo?: string;
+  },
   signal?: AbortSignal,
 ): Promise<ImportBatchPage> {
   return http

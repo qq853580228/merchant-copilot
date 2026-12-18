@@ -1,0 +1,37 @@
+/* T3.4 管理列表筛选区：用户/审计/导入三页共用（antd Form inline + RangePicker，小屏整行堆叠） */
+.admin-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.admin-filter-form .ant-form-item {
+  margin-bottom: 8px;
+  margin-right: 4px;
+}
+
+.admin-filter-keyword {
+  width: 200px;
+}
+
+.admin-filter-select {
+  width: 140px;
+}
+
+@media (max-width: 720px) {
+  .admin-filter-form .ant-form-item {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .admin-filter-form .ant-form-item-control-input-content {
+    flex: 1;
+  }
+
+  .admin-filter-keyword,
+  .admin-filter-select,
+  .admin-filter-form .ant-picker-range {
+    width: 100%;
+  }
+}
