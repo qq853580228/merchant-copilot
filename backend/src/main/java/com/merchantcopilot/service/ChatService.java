@@ -265,7 +265,18 @@ public class ChatService {
      * 有待执行工具且未超轮次上限 → 执行工具并追加消息后递归下一轮；否则收尾发 done。
      */
     private Flux<ServerSentEvent<Object>> streamRound(List<ModelMessage> context, ChatStreamState state, int round) {
-        return chatModelClient.stream(context, state.model, state.thinking, state.toolCallbacks)
+        return Flux.defer(() -> chatModelClient.stream(context, state.model, state.thinking, state.toolCallbacks))
+                .onErrorResume(ex -> {
+                    if (state.toolCallbacks.isEmpty()) {
+                        return Flux.error(ex);
+                    }
+                    for (Throwable t = ex; t != null; t = t.getCause()) {
+                        if (t.getMessage() != null && t.getMessage().contains("does not support tools")) {
+                            return chatModelClient.stream(context, state.model, state.thinking, List.of());
+                        }
+                    }
+                    return Flux.error(ex);
+                })
                 .map(this::filterTone)
                 .doOnNext(state::capture)
                 .flatMapIterable(chunk -> {
