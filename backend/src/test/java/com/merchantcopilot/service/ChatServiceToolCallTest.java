@@ -5,6 +5,7 @@ import com.merchantcopilot.ai.ModelToolCall;
 import com.merchantcopilot.ai.tools.AnalyticsTools;
 import com.merchantcopilot.config.AiProperties;
 import com.merchantcopilot.dto.ChatEventPayloads;
+import com.merchantcopilot.dto.Envelope;
 import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.security.CurrentUserService;
@@ -89,11 +90,11 @@ class ChatServiceToolCallTest {
         // 最终文本为第 2 轮内容
         String answer = events.stream()
                 .filter(event -> "delta".equals(event.event()))
-                .map(event -> ((ChatEventPayloads.Delta) event.data()).content())
+                .map(event -> ((ChatEventPayloads.Delta) ((Envelope) event.data()).data()).content())
                 .collect(Collectors.joining());
         assertThat(answer).isEqualTo("第2轮最终答案");
 
-        ChatEventPayloads.Done done = (ChatEventPayloads.Done) events.get(events.size() - 1).data();
+        ChatEventPayloads.Done done = (ChatEventPayloads.Done) ((Envelope) events.get(events.size() - 1).data()).data();
         assertThat(done.status()).isEqualTo("done");
     }
 

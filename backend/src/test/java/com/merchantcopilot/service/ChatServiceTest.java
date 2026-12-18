@@ -6,6 +6,7 @@ import com.merchantcopilot.ai.ModelChunk;
 import com.merchantcopilot.ai.ModelMessage;
 import com.merchantcopilot.config.AiProperties;
 import com.merchantcopilot.dto.ChatEventPayloads;
+import com.merchantcopilot.dto.Envelope;
 import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
@@ -67,17 +68,19 @@ class ChatServiceTest {
         assertThat(events).isNotNull();
         assertThat(events).hasSizeGreaterThan(3);
         assertThat(events.get(0).event()).isEqualTo("meta");
-        assertThat(events.get(0).data()).isEqualTo(
+        Envelope metaEnv = (Envelope) events.get(0).data();
+        assertThat(metaEnv.code()).isEqualTo(200);
+        assertThat(metaEnv.data()).isEqualTo(
                 new ChatEventPayloads.Meta(MESSAGE_ID, "user-message-id", "demo-merchant-copilot"));
         assertThat(events.subList(1, events.size() - 1))
                 .allSatisfy(event -> assertThat(event.event()).isIn("delta", "reasoning"));
         assertThat(events).anySatisfy(event -> assertThat(event.event()).isEqualTo("reasoning"));
         String answer = events.stream()
                 .filter(event -> "delta".equals(event.event()))
-                .map(event -> ((ChatEventPayloads.Delta) event.data()).content())
+                .map(event -> ((ChatEventPayloads.Delta) ((Envelope) event.data()).data()).content())
                 .collect(Collectors.joining());
         assertThat(answer).contains("经营摘要（演示）").contains("| 方向 |");
-        ChatEventPayloads.Done done = (ChatEventPayloads.Done) events.get(events.size() - 1).data();
+        ChatEventPayloads.Done done = (ChatEventPayloads.Done) ((Envelope) events.get(events.size() - 1).data()).data();
         assertThat(events.get(events.size() - 1).event()).isEqualTo("done");
         assertThat(done.messageId()).isEqualTo(MESSAGE_ID);
         assertThat(done.status()).isEqualTo("done");
@@ -116,9 +119,9 @@ class ChatServiceTest {
 
         assertThat(events).isNotNull();
         assertThat(events).extracting(ServerSentEvent::event).containsExactly("meta", "delta", "error");
-        ChatEventPayloads.Error error = (ChatEventPayloads.Error) events.get(2).data();
-        assertThat(error.messageId()).isEqualTo(MESSAGE_ID);
-        assertThat(error.retryable()).isTrue();
+        Envelope env = (Envelope) events.get(2).data();
+        assertThat(env.code()).isEqualTo(50001);
+        assertThat(env.data()).isNull();
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID), eq("已生成部分"),
                 eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull(), any(), any(), eq("1"));
     }
@@ -144,7 +147,7 @@ class ChatServiceTest {
         StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false, null)))
                 .expectNextMatches(event -> "meta".equals(event.event()))
                 .expectNextMatches(event -> "delta".equals(event.event())
-                        && "部分".equals(((ChatEventPayloads.Delta) event.data()).content()))
+                        && "部分".equals(((ChatEventPayloads.Delta) ((Envelope) event.data()).data()).content()))
                 .thenCancel()
                 .verify(Duration.ofSeconds(5));
 

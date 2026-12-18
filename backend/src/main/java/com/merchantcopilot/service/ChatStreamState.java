@@ -3,6 +3,8 @@ package com.merchantcopilot.service;
 import com.merchantcopilot.ai.ModelChunk;
 import com.merchantcopilot.ai.ModelToolCall;
 import com.merchantcopilot.dto.ChatEventPayloads;
+import com.merchantcopilot.dto.Envelope;
+import com.merchantcopilot.exception.ErrorCode;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.security.core.context.SecurityContext;
@@ -106,8 +108,8 @@ class ChatStreamState {
                 ttftOrNull(), measuredReasoningOrNull(), totalPromptTokens, totalCompletionTokens));
     }
 
-    ServerSentEvent<Object> errorEvent(String message, boolean retryable) {
-        return event("error", new ChatEventPayloads.Error(message, messageId, retryable));
+    ServerSentEvent<Object> errorEvent(int code, String message) {
+        return ServerSentEvent.<Object>builder(new Envelope(code, null, message)).event("error").build();
     }
 
     ServerSentEvent<Object> toolCallEvent(ModelToolCall call, String status) {
@@ -159,6 +161,7 @@ class ChatStreamState {
     }
 
     private static ServerSentEvent<Object> event(String name, Object data) {
-        return ServerSentEvent.<Object>builder(data).event(name).build();
+        return ServerSentEvent.<Object>builder(new Envelope(ErrorCode.SUCCESS.getCode(), data, "OK"))
+                .event(name).build();
     }
 }

@@ -11,10 +11,12 @@ import com.merchantcopilot.ai.tools.AnalyticsTools;
 import com.merchantcopilot.aitone.service.contract.ToneFilter;
 import com.merchantcopilot.config.AiProperties;
 import com.merchantcopilot.dto.ChatEventPayloads;
+import com.merchantcopilot.dto.Envelope;
 import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.security.MerchantContext;
 import com.merchantcopilot.exception.ChatRequestException;
 import com.merchantcopilot.exception.ConversationNotFoundException;
+import com.merchantcopilot.exception.ErrorCode;
 import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
 import com.merchantcopilot.rag.dto.RagSearchResult;
@@ -150,14 +152,15 @@ public class ChatService {
         } catch (Exception e) {
             log.error("准备聊天失败: conversationId={}, error={}", conversationId, e.getMessage(), e);
             String errorMessage;
-            boolean retryable = true;
+            int errorCode;
             if (e instanceof IllegalArgumentException) {
                 errorMessage = e.getMessage();
-                retryable = false; // 业务错误不可重试
+                errorCode = ErrorCode.PARAM_INVALID.getCode(); // 业务错误不可重试
             } else {
                 errorMessage = "服务暂时不可用，请稍后重试";
+                errorCode = ErrorCode.INTERNAL_ERROR.getCode();
             }
-            return Flux.just(event("error", new ChatEventPayloads.Error(errorMessage, null, retryable)));
+            return Flux.just(errorEvent(errorCode, errorMessage));
         }
 
         String messageId = prepared.assistantMessageId();
@@ -335,16 +338,17 @@ public class ChatService {
 
         // 根据错误类型返回不同的错误信息
         String errorMessage = "AI 服务暂时不可用，请稍后重试";
-        boolean retryable = true;
+        int errorCode = ErrorCode.INTERNAL_ERROR.getCode();
         if (error instanceof IllegalArgumentException) {
             errorMessage = error.getMessage();
-            retryable = false;
+            errorCode = ErrorCode.PARAM_INVALID.getCode();
         } else if (error.getMessage() != null && error.getMessage().contains("429")) {
             errorMessage = "请求过于频繁，请稍后再试";
+            errorCode = ErrorCode.BUSINESS_ERROR.getCode();
         } else if (error.getMessage() != null && error.getMessage().contains("timeout")) {
             errorMessage = "AI 服务响应超时，请稍后重试";
         }
-        ServerSentEvent<Object> errorEvent = state.errorEvent(errorMessage, retryable);
+        ServerSentEvent<Object> errorEvent = state.errorEvent(errorCode, errorMessage);
         publishToStreamTask(state.conversationId, List.of(errorEvent));
         completeStreamTask(state.conversationId);
         return Flux.just(errorEvent);
@@ -412,6 +416,11 @@ public class ChatService {
     }
 
     private static ServerSentEvent<Object> event(String name, Object data) {
-        return ServerSentEvent.<Object>builder(data).event(name).build();
+        return ServerSentEvent.<Object>builder(new Envelope(ErrorCode.SUCCESS.getCode(), data, "OK"))
+                .event(name).build();
+    }
+
+    private static ServerSentEvent<Object> errorEvent(int code, String message) {
+        return ServerSentEvent.<Object>builder(new Envelope(code, null, message)).event("error").build();
     }
 }

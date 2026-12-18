@@ -2,6 +2,7 @@ package com.merchantcopilot.service;
 
 import com.merchantcopilot.dto.ChatEventPayloads;
 import com.merchantcopilot.dto.CreateConversationRequest;
+import com.merchantcopilot.dto.Envelope;
 import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.exception.ConversationNotFoundException;
 import com.merchantcopilot.model.Conversation;
@@ -117,7 +118,7 @@ class ConversationFlowIntegrationTest {
                 new StreamMessageRequest("重新生成", true, null)).collectList().block(Duration.ofSeconds(15));
         assertThat(regeneratedEvents).isNotNull();
         ChatEventPayloads.Done regeneratedDone =
-                (ChatEventPayloads.Done) regeneratedEvents.get(regeneratedEvents.size() - 1).data();
+                (ChatEventPayloads.Done) ((Envelope) regeneratedEvents.get(regeneratedEvents.size() - 1).data()).data();
         assertThat(regeneratedDone.status()).isEqualTo("done");
         assertThat(regeneratedDone.messageId()).isNotEqualTo(originalAssistant.getId());
 
@@ -144,7 +145,7 @@ class ConversationFlowIntegrationTest {
                 .collectList().block(Duration.ofSeconds(15));
         assertThat(midRegenerateEvents).isNotNull();
         ChatEventPayloads.Done midRegenerateDone =
-                (ChatEventPayloads.Done) midRegenerateEvents.get(midRegenerateEvents.size() - 1).data();
+                (ChatEventPayloads.Done) ((Envelope) midRegenerateEvents.get(midRegenerateEvents.size() - 1).data()).data();
         assertThat(midRegenerateDone.status()).isEqualTo("done");
         // 原地重置：id 不变，不再产生新助手消息
         assertThat(midRegenerateDone.messageId()).isEqualTo(regeneratedAssistant.getId());

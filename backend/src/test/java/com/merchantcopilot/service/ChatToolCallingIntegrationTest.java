@@ -6,6 +6,7 @@ import com.merchantcopilot.ai.ModelMessage;
 import com.merchantcopilot.ai.ModelToolCall;
 import com.merchantcopilot.dto.ChatEventPayloads;
 import com.merchantcopilot.dto.CreateConversationRequest;
+import com.merchantcopilot.dto.Envelope;
 import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.model.Conversation;
 import com.merchantcopilot.model.MessageRole;
@@ -138,19 +139,19 @@ class ChatToolCallingIntegrationTest {
         // 事件序列：meta → tool_call(start) → tool_call(done) → delta → done（首轮无正文）
         assertThat(sequence).containsExactly("meta", "tool_call", "tool_call", "delta", "done");
 
-        ChatEventPayloads.ToolCall start = (ChatEventPayloads.ToolCall) events.get(1).data();
+        ChatEventPayloads.ToolCall start = (ChatEventPayloads.ToolCall) ((Envelope) events.get(1).data()).data();
         assertThat(start.type()).isEqualTo("tool_call");
         assertThat(start.name()).isEqualTo("get_sales_summary");
         assertThat(start.status()).isEqualTo("start");
         assertThat(start.error()).isNull();
-        ChatEventPayloads.ToolCall doneCall = (ChatEventPayloads.ToolCall) events.get(2).data();
+        ChatEventPayloads.ToolCall doneCall = (ChatEventPayloads.ToolCall) ((Envelope) events.get(2).data()).data();
         assertThat(doneCall.name()).isEqualTo("get_sales_summary");
         assertThat(doneCall.status()).isEqualTo("done");
         assertThat(doneCall.error()).isNull();
 
         String answer = events.stream()
                 .filter(event -> "delta".equals(event.event()))
-                .map(event -> ((ChatEventPayloads.Delta) event.data()).content())
+                .map(event -> ((ChatEventPayloads.Delta) ((Envelope) event.data()).data()).content())
                 .collect(Collectors.joining());
         // 真实聚合数（H2 种子数据 200+120+100=420），且 merchant 999 的干扰行被租户过滤
         assertThat(answer).contains("420").doesNotContain("99999");

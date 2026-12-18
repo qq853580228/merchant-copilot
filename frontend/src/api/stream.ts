@@ -3,7 +3,7 @@ import { parseSseData, SseParser, type SseEvent } from './sse';
 import { API_BASE_URL, API_PATH } from '@/constants/api';
 import { STREAM_EVENT } from '@/constants/chat';
 import { useAuthStore } from '@/store/auth';
-import type { StreamDone, StreamErrorPayload, StreamMeta } from '@/types/chat';
+import type { StreamDone, StreamMeta } from '@/types/chat';
 import { buildAuthorizationHeader } from '@/utils/token';
 
 export class StreamRequestError extends Error {
@@ -50,12 +50,23 @@ interface StreamMessageOptions {
   onToolCall?: (raw: string) => void;
 }
 
-function decodeEvent<T>(event: SseEvent): T {
+/** SSE 事件 data 统一信封（PRODUCT_PLAN §1.9）：HTTP 与 SSE 同形状 */
+interface StreamEnvelope<T> {
+  code: number;
+  data: T | null;
+  message: string;
+}
+
+function decodeEnvelope<T>(event: SseEvent): StreamEnvelope<T> {
   try {
-    return parseSseData<T>(event.data);
+    return parseSseData<StreamEnvelope<T>>(event.data);
   } catch {
     throw new StreamRequestError('服务返回了无法解析的数据，请重试。', undefined, true);
   }
+}
+
+function decodeEvent<T>(event: SseEvent): T {
+  return decodeEnvelope<T>(event).data as T;
 }
 
 /** 带鉴权的 fetch：401 时触发一次无感刷新后重放（与 axios 层共享单例刷新） */
@@ -114,17 +125,14 @@ function createStreamEventHandler({
       return null;
     }
     if (event.event === 'tool_call') {
-      onToolCall?.(event.data);
+      // 信封内层仍是 §1.4 冻结载荷，重序列化后透传，下游解析契约不变
+      onToolCall?.(JSON.stringify(decodeEnvelope(event).data));
       return null;
     }
     if (event.event === STREAM_EVENT.DONE) return decodeEvent<StreamDone>(event);
     if (event.event === STREAM_EVENT.ERROR) {
-      const error = decodeEvent<StreamErrorPayload>(event);
-      throw new StreamRequestError(
-        error.message || '生成失败，请重试。',
-        error.messageId,
-        error.retryable,
-      );
+      const envelope = decodeEnvelope<null>(event);
+      throw new StreamRequestError(envelope.message || '生成失败，请重试。');
     }
     return null;
   };

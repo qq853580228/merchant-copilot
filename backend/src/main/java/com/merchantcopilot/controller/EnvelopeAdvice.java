@@ -1,6 +1,7 @@
 package com.merchantcopilot.controller;
 
 import com.merchantcopilot.dto.ApiErrorResponse;
+import com.merchantcopilot.dto.Envelope;
 import com.merchantcopilot.exception.ErrorCode;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -14,6 +15,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 /**
  * 成功 JSON 响应统一包装为 {code:200, data, message:"OK"}（PRODUCT_PLAN §1.9）。
  * 不包装：null body、错误状态（含 /error）、非 JSON（SSE text/event-stream、文件下载）、错误信封本体。
+ * SSE 事件 data 的信封在 ChatService/ChatStreamState 构造时包装。
  */
 @RestControllerAdvice
 public class EnvelopeAdvice implements ResponseBodyAdvice<Object> {
@@ -38,9 +40,5 @@ public class EnvelopeAdvice implements ResponseBodyAdvice<Object> {
             return body;
         }
         return new Envelope(ErrorCode.SUCCESS.getCode(), body, "OK");
-    }
-
-    /** 成功信封 */
-    public record Envelope(int code, Object data, String message) {
     }
 }
