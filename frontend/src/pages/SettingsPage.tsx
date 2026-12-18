@@ -1,4 +1,4 @@
-import { UploadOutlined, UserOutlined } from '@ant-design/icons';
+import { PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { Avatar, Button, Card, Form, Input, message, Modal, Slider } from 'antd';
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { changePassword, fetchProfile, updateProfile } from '@/api/client';
@@ -160,127 +160,166 @@ export function SettingsPage() {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 560, height: '100%', overflowY: 'auto' }}>
-      <Card title="头像" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-          <Avatar src={avatar ?? undefined} size={100} icon={<UserOutlined />} />
-          <Button icon={<UploadOutlined />} onClick={() => fileRef.current?.click()}>
-            上传头像
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={onPickFile}
-          />
-        </div>
-        <Modal
-          title="裁剪头像"
-          open={cropSrc !== null}
-          onCancel={closeCrop}
-          onOk={confirmCrop}
-          okText="确定"
-          cancelText="取消"
-          width={320}
-        >
-          <div
-            style={{
-              width: CROP_FRAME,
-              height: CROP_FRAME,
-              margin: '0 auto',
-              overflow: 'hidden',
-              position: 'relative',
-              cursor: 'grab',
-              background: '#000',
-              touchAction: 'none',
-            }}
-            onPointerDown={onCropPointerDown}
-            onPointerMove={onCropPointerMove}
-            onPointerUp={() => (dragRef.current = null)}
-          >
-            {imgEl && (
-              <img
-                src={cropSrc ?? undefined}
-                alt="裁剪预览"
-                draggable={false}
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  width: imgEl.width,
-                  height: imgEl.height,
-                  transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-                  transformOrigin: '0 0',
-                  userSelect: 'none',
-                  pointerEvents: 'none',
-                }}
+    <div className='settings-page'>
+      <div style={{display: 'flex', justifyContent: 'center'}}>
+        <div style={{ padding: 'var(--page-padding)', maxWidth: 760, flex: 1}}>
+          <Card title="头像" style={{ marginBottom: 16 }}>
+            <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+              <div style={{ position: 'relative', width: 100, height: 100 }}>
+                <Avatar src={avatar ?? undefined} size={100} icon={<UserOutlined />} />
+                <button
+                  type="button"
+                  aria-label="更换头像"
+                  onClick={() => fileRef.current?.click()}
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    bottom: 0,
+                    width: 28,
+                    height: 28,
+                    padding: 0,
+                    borderRadius: '50%',
+                    background: '#1677ff',
+                    color: '#fff',
+                    border: '2px solid #fff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    lineHeight: 1,
+                  }}
+                >
+                  <PlusOutlined style={{ fontSize: 14 }} />
+                </button>
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={onPickFile}
               />
-            )}
-          </div>
-          <Slider
-            min={baseScale}
-            max={baseScale * 4}
-            step={0.01}
-            value={scale}
-            onChange={onScaleChange}
-            style={{ marginTop: 16 }}
-          />
-        </Modal>
-      </Card>
-      <Card title="显示名" style={{ marginBottom: 16 }}>
-        <Form form={profileForm} layout="vertical" onFinish={onFinishProfile}>
-          <Form.Item
-            name="displayName"
-            label="显示名"
-            rules={[{ required: true, whitespace: true, message: '请输入显示名' }]}
-          >
-            <Input maxLength={32} placeholder="显示名" />
-          </Form.Item>
-          <Button type="primary" htmlType="submit">
-            保存
-          </Button>
-        </Form>
-      </Card>
-      <Card title="修改密码">
-        <Form form={passwordForm} layout="vertical" onFinish={onFinishPassword}>
-          <Form.Item
-            name="oldPassword"
-            label="旧密码"
-            rules={[{ required: true, message: '请输入旧密码' }]}
-          >
-            <Input.Password />
-          </Form.Item>
-          <Form.Item
-            name="newPassword"
-            label="新密码"
-            rules={[{ required: true, message: '请输入新密码' }]}
-          >
-            <Input.Password />
-          </Form.Item>
-          <Form.Item
-            name="confirmPassword"
-            label="确认新密码"
-            dependencies={['newPassword']}
-            rules={[
-              { required: true, message: '请确认新密码' },
-              ({ getFieldValue }) => ({
-                validator(_, value) {
-                  if (!value || getFieldValue('newPassword') === value) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error('两次输入的密码不一致'));
-                },
-              }),
-            ]}
-          >
-            <Input.Password />
-          </Form.Item>
-          <Button type="primary" htmlType="submit">
-            修改密码
-          </Button>
-        </Form>
-      </Card>
+            </div>
+            <Modal
+              title="裁剪头像"
+              open={cropSrc !== null}
+              onCancel={closeCrop}
+              onOk={confirmCrop}
+              maskClosable={false}
+              okText="确定"
+              cancelText="取消"
+              width={320}
+            >
+              <div
+                style={{
+                  width: CROP_FRAME,
+                  height: CROP_FRAME,
+                  margin: '0 auto',
+                  overflow: 'hidden',
+                  position: 'relative',
+                  cursor: 'grab',
+                  background: '#000',
+                  touchAction: 'none',
+                }}
+                onPointerDown={onCropPointerDown}
+                onPointerMove={onCropPointerMove}
+                onPointerUp={() => (dragRef.current = null)}
+              >
+                {imgEl && (
+                  <img
+                    src={cropSrc ?? undefined}
+                    alt="裁剪预览"
+                    draggable={false}
+                    style={{
+                      position: 'absolute',
+                      left: 0,
+                      top: 0,
+                      width: imgEl.width,
+                      height: imgEl.height,
+                      transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+                      transformOrigin: '0 0',
+                      userSelect: 'none',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                )}
+                <div
+                  aria-hidden
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: '50%',
+                    border: '2px solid rgba(255, 255, 255, 0.9)',
+                    boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.55)',
+                    pointerEvents: 'none',
+                  }}
+                />
+              </div>
+              <Slider
+                min={baseScale}
+                max={baseScale * 4}
+                step={0.01}
+                value={scale}
+                onChange={onScaleChange}
+                style={{ marginTop: 16 }}
+              />
+            </Modal>
+          </Card>
+          <Card title="显示名" style={{ marginBottom: 16 }}>
+            <Form form={profileForm} layout="vertical" onFinish={onFinishProfile}>
+              <Form.Item
+                name="displayName"
+                label="显示名"
+                rules={[{ required: true, whitespace: true, message: '请输入显示名' }]}
+              >
+                <Input maxLength={32} placeholder="显示名" />
+              </Form.Item>
+              <Button type="primary" htmlType="submit">
+                保存
+              </Button>
+            </Form>
+          </Card>
+          <Card title="修改密码">
+            <Form form={passwordForm} layout="vertical" onFinish={onFinishPassword}>
+              <Form.Item
+                name="oldPassword"
+                label="旧密码"
+                rules={[{ required: true, message: '请输入旧密码' }]}
+              >
+                <Input.Password />
+              </Form.Item>
+              <Form.Item
+                name="newPassword"
+                label="新密码"
+                rules={[{ required: true, message: '请输入新密码' }]}
+              >
+                <Input.Password />
+              </Form.Item>
+              <Form.Item
+                name="confirmPassword"
+                label="确认新密码"
+                dependencies={['newPassword']}
+                rules={[
+                  { required: true, message: '请确认新密码' },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      if (!value || getFieldValue('newPassword') === value) {
+                        return Promise.resolve();
+                      }
+                      return Promise.reject(new Error('两次输入的密码不一致'));
+                    },
+                  }),
+                ]}
+              >
+                <Input.Password />
+              </Form.Item>
+              <Button type="primary" htmlType="submit">
+                修改密码
+              </Button>
+            </Form>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
