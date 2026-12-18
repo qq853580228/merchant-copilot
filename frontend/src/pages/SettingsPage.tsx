@@ -1,18 +1,12 @@
 import { PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { Avatar, Button, Card, Form, Input, message, Modal, Slider } from 'antd';
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { changePassword, fetchProfile, updateProfile } from '@/api/client';
+import { fetchProfile, updateProfile } from '@/api/client';
 import { useConfirmLogout } from '@/hooks/useConfirmLogout';
 import { useAuthStore } from '@/store/auth';
 
 interface ProfileFormValues {
   displayName: string;
-}
-
-interface PasswordFormValues {
-  oldPassword: string;
-  newPassword: string;
-  confirmPassword: string;
 }
 
 /** 裁剪框边长（展示 px）与输出边长（px，2x 保证清晰度） */
@@ -21,7 +15,6 @@ const AVATAR_OUTPUT = 256;
 
 export function SettingsPage() {
   const [profileForm] = Form.useForm<ProfileFormValues>();
-  const [passwordForm] = Form.useForm<PasswordFormValues>();
   const [avatar, setAvatar] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [cropSrc, setCropSrc] = useState<string | null>(null);
@@ -150,22 +143,11 @@ export function SettingsPage() {
       });
   }
 
-  const onFinishPassword = (values: PasswordFormValues) => {
-    changePassword({ oldPassword: values.oldPassword, newPassword: values.newPassword })
-      .then(() => {
-        message.success('密码已修改');
-        passwordForm.resetFields();
-      })
-      .catch(() => {
-        message.error('密码修改失败');
-      });
-  };
-
   return (
     <div className='settings-page'>
       <div style={{display: 'flex', justifyContent: 'center'}}>
         <div style={{ padding: 'var(--page-padding)', maxWidth: 760, flex: 1}}>
-          <Card title="头像" style={{ marginBottom: 16 }}>
+          <Card title="个人资料" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
               <div style={{ position: 'relative', width: 100, height: 100 }} onClick={() => fileRef.current?.click()}>
                 <Avatar src={avatar ?? undefined} size={100} icon={<UserOutlined />} />
@@ -265,9 +247,12 @@ export function SettingsPage() {
                 style={{ marginTop: 16 }}
               />
             </Modal>
-          </Card>
-          <Card title="显示名" style={{ marginBottom: 16 }}>
-            <Form form={profileForm} layout="vertical" onFinish={onFinishProfile}>
+            <Form
+              form={profileForm}
+              layout="vertical"
+              onFinish={onFinishProfile}
+              style={{ marginTop: 16 }}
+            >
               <Form.Item
                 name="displayName"
                 label="显示名"
@@ -280,50 +265,11 @@ export function SettingsPage() {
               </Button>
             </Form>
           </Card>
-          <Card title="修改密码">
-            <Form form={passwordForm} layout="vertical" onFinish={onFinishPassword}>
-              <Form.Item
-                name="oldPassword"
-                label="旧密码"
-                rules={[{ required: true, message: '请输入旧密码' }]}
-              >
-                <Input.Password />
-              </Form.Item>
-              <Form.Item
-                name="newPassword"
-                label="新密码"
-                rules={[{ required: true, message: '请输入新密码' }]}
-              >
-                <Input.Password />
-              </Form.Item>
-              <Form.Item
-                name="confirmPassword"
-                label="确认新密码"
-                dependencies={['newPassword']}
-                rules={[
-                  { required: true, message: '请确认新密码' },
-                  ({ getFieldValue }) => ({
-                    validator(_, value) {
-                      if (!value || getFieldValue('newPassword') === value) {
-                        return Promise.resolve();
-                      }
-                      return Promise.reject(new Error('两次输入的密码不一致'));
-                    },
-                  }),
-                ]}
-              >
-                <Input.Password />
-              </Form.Item>
-              <Button type="primary" htmlType="submit">
-                修改密码
-              </Button>
-            </Form>
-          </Card>
-          <Card title="退出登录">
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
             <Button danger onClick={confirmLogout}>
               退出登录
             </Button>
-          </Card>
+          </div>
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@ import {
   DeleteOutlined,
   EditOutlined,
   LoadingOutlined,
+  LockOutlined,
   LogoutOutlined,
   MessageOutlined,
   UploadOutlined,
@@ -20,6 +21,7 @@ import { App, Button, Dropdown, Empty, Skeleton, type MenuProps } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { BrandLogo } from '@/components/BrandLogo';
+import { ChangePasswordModal } from '@/components/ChangePasswordModal';
 import { RenameConversationModal } from '@/components/RenameConversationModal';
 import { UserAvatar } from '@/components/UserAvatar';
 import { ROUTE_PATH } from '@/constants/route';
@@ -102,6 +104,7 @@ export function ConversationSidebar({
   const sentinelRef = useRef<HTMLDivElement>(null);
   const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
   const [hoverMenuId, setHoverMenuId] = useState<string | null>(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const location = useLocation();
 
   /** 当前所在页面的导航项高亮（背景同悬浮色）；新建会话是动作不参与高亮 */
@@ -374,10 +377,12 @@ export function ConversationSidebar({
             items: [
               { key: 'settings', icon: <SettingOutlined />, label: '设置' },
               { type: 'divider' },
+              { key: 'password', icon: <LockOutlined />, label: '修改密码' },
               { key: 'logout', icon: <LogoutOutlined />, label: '退出登录', danger: true },
             ],
             onClick: ({ key }) => {
               if (key === 'settings') onSettings();
+              if (key === 'password') setPasswordOpen(true);
               if (key === 'logout') onLogout();
             },
           }}
@@ -406,6 +411,7 @@ export function ConversationSidebar({
         onSubmit={(title) => onRename(renameTarget!.id, title)}
         onClose={() => setRenameTarget(null)}
       />
+      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }
