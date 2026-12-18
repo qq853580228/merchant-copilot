@@ -12,6 +12,7 @@ import com.merchantcopilot.aitone.service.contract.ToneFilter;
 import com.merchantcopilot.config.AiProperties;
 import com.merchantcopilot.dto.ChatEventPayloads;
 import com.merchantcopilot.dto.StreamMessageRequest;
+import com.merchantcopilot.security.MerchantContext;
 import com.merchantcopilot.exception.ChatRequestException;
 import com.merchantcopilot.exception.ConversationNotFoundException;
 import com.merchantcopilot.model.MessageRole;
@@ -131,7 +132,7 @@ public class ChatService {
                     ragContext = ragService.buildContextWithCitations(request.content());
                     if (!ragContext.isBlank()) {
                         // 同时取出引用详情发给前端展示
-                        ragSearchResults = ragService.search(request.content());
+                        ragSearchResults = ragService.search(MerchantContext.current(), request.content());
                     }
                 } catch (Exception e) {
                     log.warn("RAG 检索失败，不影响主流程: {}", e.getMessage());
