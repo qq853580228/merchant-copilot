@@ -170,6 +170,9 @@ public class ChatService {
                 ChatEventPayloads.metaFrom(ragSearchResults, messageId, prepared.userMessageId(), model));
         publishToStreamTask(conversationId, List.of(metaEvent));
 
+        // RAG 引用随助手消息落库：刷新后重新拉消息列表仍能回看来源（与 meta 事件同一份数据）
+        conversationService.saveRagReferences(messageId, ragSearchResults);
+
         // 跨轮次共享状态：正文/推理/token 累计、工具轮次计数、入口线程登录上下文（工具执行时回填）
         ChatStreamState state = new ChatStreamState(conversationId, messageId, model, owner,
                 request.thinking(), analyticsTools == null ? List.of() : analyticsTools.callbacks(),

@@ -19,6 +19,8 @@ public class Message {
     private String reasoning;
     /** 附件元数据 JSON，仅用户消息使用 */
     private String attachments;
+    /** RAG 引用 JSON（来源文档+原文片段），随助手消息持久化；刷新/分享后仍可回看 */
+    private String ragRefs;
     /** 是否已被用户删除（软删除，仅用于在对话中展示删除痕迹） */
     private boolean deleted;
 
@@ -132,6 +134,14 @@ public class Message {
 
     public void setAttachments(String attachments) {
         this.attachments = attachments;
+    }
+
+    public String getRagRefs() {
+        return ragRefs;
+    }
+
+    public void setRagRefs(String ragRefs) {
+        this.ragRefs = ragRefs;
     }
 
     public boolean isDeleted() {

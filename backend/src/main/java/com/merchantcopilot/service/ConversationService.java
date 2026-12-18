@@ -21,6 +21,7 @@ import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
 import com.merchantcopilot.persistence.ConversationMapper;
 import com.merchantcopilot.persistence.MessageMapper;
+import com.merchantcopilot.rag.dto.RagSearchResult;
 import com.merchantcopilot.security.CurrentUserService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -258,6 +259,19 @@ public class ConversationService {
 
         conversationMapper.touch(conversationId, owner, Instant.now());
         return new PreparedChat(assistantMessageId, userMessageId, context);
+    }
+
+    /** RAG 引用随助手消息落库：刷新/分享后消息列表仍能展示来源；无命中写 null 以清掉重新生成前的残留 */
+    public void saveRagReferences(String assistantMessageId, List<RagSearchResult> results) {
+        String json = null;
+        if (!results.isEmpty()) {
+            try {
+                json = MAPPER.writeValueAsString(results);
+            } catch (Exception ignored) {
+                // 引用仅用于展示，序列化失败不影响生成主流程
+            }
+        }
+        messageMapper.updateRagRefs(assistantMessageId, json);
     }
 
     /** 插入一条生成中的助手消息并返回其 id */
