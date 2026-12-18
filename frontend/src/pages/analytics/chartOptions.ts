@@ -30,7 +30,8 @@ export function buildTrendOption(points: TrendPoint[]) {
       itemGap: 16,
       textStyle: { color: MUTED, fontSize: 12 },
     },
-    grid: { left: 6, right: 8, top: 34, bottom: 2, containLabel: true },
+    // boundaryGap:false 时末位日期标签以右边缘为中心，右侧需留出半标签宽度避免被裁切
+    grid: { left: 6, right: 24, top: 34, bottom: 2, containLabel: true },
     xAxis: {
       type: 'category',
       boundaryGap: false,
@@ -129,7 +130,12 @@ export function buildStoreOption(ranking: StoreRankingItem[]) {
     xAxis: {
       type: 'value',
       splitLine: { lineStyle: { color: SPLIT_LINE } },
-      axisLabel: { color: MUTED, fontSize: 11, formatter: (value: number) => compactNumber(value) },
+      axisLabel: {
+        color: MUTED,
+        fontSize: 11,
+        formatter: (value: number) => compactNumber(value),
+        hideOverlap: true,
+      },
     },
     yAxis: {
       type: 'category',
