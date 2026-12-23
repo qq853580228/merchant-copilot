@@ -2,6 +2,7 @@ import { Checkbox } from 'antd';
 import { memo, useCallback, useSyncExternalStore } from 'react';
 import type { Message, MessageAttachment } from '@/types';
 import type { FailureInfo, MessageDisplayItem, MessageSelectMode } from '@/pages/chat/messages';
+import type { ToolCallEntry } from '@/pages/chat/ToolCallTrace';
 import { getStreamingContent, subscribeStreamingContent } from '@/store/streamingMessage';
 import { MessageBubble } from './MessageBubble';
 
@@ -15,6 +16,8 @@ interface MessageListItemProps {
   selectMode?: MessageSelectMode | null;
   selectedMessageIds?: Set<string>;
   failures?: Record<string, FailureInfo>;
+  /** 本地收集的 tool_call 轨迹（按助手消息 id 分组）；分享预览不传即不渲染 */
+  toolCalls?: Record<string, ToolCallEntry[]>;
   /** 是否允许「重新生成」；分享预览等只读场景不传即为不允许 */
   canRegenerate?: (message: Message) => boolean;
   onToggleSelect?: (messageId: string, groupIds: string[]) => void;
@@ -40,6 +43,7 @@ export const MessageListItem = memo(function MessageListItem({
   selectMode,
   selectedMessageIds,
   failures,
+  toolCalls,
   canRegenerate,
   onToggleSelect,
   onRetry,
@@ -83,6 +87,7 @@ export const MessageListItem = memo(function MessageListItem({
       }
     : base;
   const groupIds = messageGroupMap?.get(item.id) ?? [item.id];
+  const toolEntries = item.role === 'assistant' ? toolCalls?.[item.id] : undefined;
 
   if (selectMode) {
     // 分享模式下不在可分享分组里的消息（如生成失败的回答）不提供勾选
@@ -103,6 +108,7 @@ export const MessageListItem = memo(function MessageListItem({
         <MessageBubble
           message={item}
           error={failures?.[item.id]}
+          toolEntries={toolEntries}
           canRegenerate={false}
           segment={display.segment}
           showFooter={false}
@@ -118,6 +124,7 @@ export const MessageListItem = memo(function MessageListItem({
     <MessageBubble
       message={item}
       error={failures?.[item.id]}
+      toolEntries={toolEntries}
       canRegenerate={canRegenerate ? canRegenerate(item) : false}
       segment={display.segment}
       showFooter={display.showFooter}

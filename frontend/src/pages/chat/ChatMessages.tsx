@@ -11,6 +11,7 @@ import type {
   MessageDisplayItem,
   MessageSelectMode,
 } from './messages';
+import type { ToolCallEntry } from './ToolCallTrace';
 import '@/styles/ai-widgets.css';
 
 interface ChatMessagesProps {
@@ -27,6 +28,7 @@ interface ChatMessagesProps {
   selectedMessageIds: Set<string>;
   failures: Record<string, FailureInfo>;
   activeStream: ActiveStream | null;
+  toolCalls: Record<string, ToolCallEntry[]>;
   onRetry: (message: Message) => void;
   onRegenerate: (message: Message) => void;
   onShare: (message: Message) => void;
@@ -69,6 +71,7 @@ export function ChatMessages({
   selectedMessageIds,
   failures,
   activeStream,
+  toolCalls,
   onRetry,
   onRegenerate,
   onShare,
@@ -223,6 +226,7 @@ export function ChatMessages({
                     selectMode={selectMode}
                     selectedMessageIds={selectedMessageIds}
                     failures={failures}
+                    toolCalls={toolCalls}
                     canRegenerate={canRegenerateMessage}
                     onToggleSelect={onToggleSelect}
                     onRetry={onRetry}

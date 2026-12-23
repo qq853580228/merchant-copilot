@@ -8,6 +8,7 @@ import { copyText, toSpeechText } from '@/components/MessageBubble/helpers';
 import { UserBubble } from '@/components/MessageBubble/UserBubble';
 import { ReferenceCitation } from '@/components/rag/ReferenceCitation';
 import { ReportModal } from '@/components/report/ReportModal';
+import { ToolCallTrace, type ToolCallEntry } from '@/pages/chat/ToolCallTrace';
 import type { Message, MessageAttachment, MessageSegment } from '@/types';
 import { formatDuration } from '@/utils/chat';
 import { BrandLogo } from '@/components/BrandLogo';
@@ -34,6 +35,8 @@ interface MessageBubbleProps {
   reportCategories?: readonly string[];
   /** 点击非图片附件时在侧边预览；未传入时退化为原下载行为 */
   onPreviewAttachment?: (attachment: MessageAttachment) => void;
+  /** 本条助手消息的工具调用轨迹；未传入时不渲染轨迹条 */
+  toolEntries?: ToolCallEntry[];
 }
 
 export const MessageBubble = memo(function MessageBubble({
@@ -49,6 +52,7 @@ export const MessageBubble = memo(function MessageBubble({
   footerMode = 'full',
   reportCategories,
   onPreviewAttachment,
+  toolEntries,
 }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -195,6 +199,8 @@ export const MessageBubble = memo(function MessageBubble({
           {isStreaming && <span className="status-text">正在生成</span>}
           {isStopped && <span className="stopped-label">已停止</span>}
         </div>
+
+        {toolEntries && <ToolCallTrace entries={toolEntries} />}
 
         {hasReasoningPanel && (
           <details

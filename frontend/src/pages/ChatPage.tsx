@@ -88,7 +88,15 @@ export function ChatPage() {
     }
   }
 
-  const { activeStream, activeStreamRef, failures, startStream, resumeStream, stopStreaming } = useChatStream({
+  const {
+    activeStream,
+    activeStreamRef,
+    failures,
+    toolCalls,
+    startStream,
+    resumeStream,
+    stopStreaming,
+  } = useChatStream({
     activeId,
     onRequestSucceeded: () => {
       pendingSendRef.current = null;
@@ -512,6 +520,7 @@ export function ChatPage() {
             selectedMessageIds,
             failures,
             activeStream,
+            toolCalls,
             onRetry: handleRetry,
             onRegenerate: handleRegenerate,
             onShare: handleShareMessage,

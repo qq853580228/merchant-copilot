@@ -558,3 +558,88 @@
   color: #315efb !important;
   background: #eaf0ff !important;
 }
+
+/* 对话内工具调用轨迹条（ToolCallTrace） */
+.tool-call-trace {
+  margin: 4px 0 6px;
+  font-size: var(--text-2xs);
+}
+
+.tool-call-trace-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  background: #f2f4f8;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.tool-call-trace-summary:hover {
+  color: var(--primary);
+}
+
+.tool-call-trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool-call-trace-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-2xs);
+}
+
+.tool-call-trace-name {
+  overflow: hidden;
+  color: #315efb;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-call-trace-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
+.tool-call-trace-status.is-done {
+  color: #389e0d;
+}
+
+.tool-call-trace-status.is-error {
+  color: #ff4d4f;
+}
+
+.tool-call-trace-status.is-running {
+  border: 2px solid #cfd8e6;
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: tool-trace-spin 0.7s linear infinite;
+}
+
+.tool-call-trace-error {
+  overflow: hidden;
+  color: #a43c42;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes tool-trace-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
