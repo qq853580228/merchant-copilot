@@ -11,6 +11,7 @@ import { ReportModal } from '@/components/report/ReportModal';
 import type { Message, MessageAttachment, MessageSegment } from '@/types';
 import { formatDuration } from '@/utils/chat';
 import { BrandLogo } from '@/components/BrandLogo';
+import { APP_NAME } from '@/constants/app';
 
 interface MessageBubbleProps {
   message: Message;
@@ -189,7 +190,7 @@ export const MessageBubble = memo(function MessageBubble({
       </div>
       <div className="assistant-body">
         <div className="assistant-heading">
-          <strong>掌柜</strong>
+          <strong>{APP_NAME}</strong>
           {message.model && <Tag className="model-tag">{message.model}</Tag>}
           {isStreaming && <span className="status-text">正在生成</span>}
           {isStopped && <span className="stopped-label">已停止</span>}

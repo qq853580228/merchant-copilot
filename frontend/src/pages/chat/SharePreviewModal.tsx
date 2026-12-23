@@ -6,6 +6,7 @@ import { getConversationTitle } from '@/utils/chat';
 import { buildMessageDisplayItems } from '@/pages/chat/messages';
 import { MessageList } from '@/components/MessageList';
 import '@/styles/ai-widgets.css';
+import { APP_ANALYSIS, APP_NAME } from '@/constants/app';
 
 interface SharePreviewModalProps {
   open: boolean;
@@ -88,7 +89,7 @@ export function SharePreviewModal({
     >
       <div className="share-preview-content">
         <div className="share-preview-header">
-          <h3>掌柜 - 经营会话分享</h3>
+          <h3>{APP_NAME} - 经营会话分享</h3>
           <p className="share-preview-subtitle">
             {getConversationTitle(visibleMessages[0]?.content || '分享的对话')}{' '}
             <span>·</span>{' '}
@@ -100,7 +101,7 @@ export function SharePreviewModal({
           <MessageList displayItems={displayItems} footerMode="none" />
         </div>
         <div className="share-preview-footer">
-          <p>由掌柜生成的经营分析内容</p>
+          <p>{APP_ANALYSIS}</p>
         </div>
       </div>
     </Modal>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Message } from '@/types';
 import { toast } from '@/utils/toast';
+import { APP_NAME } from '@/constants/app';
 
 interface UseShareImageExportParams {
   /** 离屏渲染分享内容的容器 */
@@ -109,7 +110,7 @@ function downloadShareImage(blob: Blob) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `掌柜-分享-${Date.now()}.png`;
+  link.download = `${APP_NAME}-分享-${Date.now()}.png`;
   document.body.appendChild(link);
   link.click();
   link.remove();

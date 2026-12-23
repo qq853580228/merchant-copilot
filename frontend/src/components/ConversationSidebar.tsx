@@ -29,6 +29,7 @@ import { useAuthStore } from '@/store/auth';
 import type { Conversation } from '@/types';
 import type { User } from '@/types/auth';
 // import { formatConversationTime } from '@/utils/chat';
+import { AppBrandCopy } from '@/components/AppBrandCopy';
 
 interface ConversationSidebarProps {
   conversations: Conversation[];
@@ -194,13 +195,7 @@ export function ConversationSidebar({
       {/* 品牌区：固定在侧边栏最上方 */}
       <div className="app-brand-area sidebar-brand">
         <BrandLogo />
-        <div className="app-brand-copy">
-          <div>
-            <strong>掌柜</strong>
-            <span>商家经营参谋</span>
-          </div>
-          <small>MERCHANT ADVISOR</small>
-        </div>
+        <AppBrandCopy />
       </div>
 
       <nav className="sidebar-nav" aria-label="主导航">

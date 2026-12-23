@@ -2,6 +2,7 @@ import { BellOutlined, MenuOutlined } from '@ant-design/icons';
 import { Badge, Button } from 'antd';
 import { BrandLogo } from '@/components/BrandLogo';
 import { NewConversationButton } from './NewConversationButton';
+import { AppBrandCopy } from '@/components/AppBrandCopy';
 
 interface ChatTopbarProps {
   /** 移动端顶栏菜单按钮：打开会话列表 Drawer */
@@ -41,13 +42,7 @@ export function ChatTopbar({
           aria-label="打开会话列表"
         />
         <BrandLogo />
-        <div className="app-brand-copy">
-          <div>
-            <strong>掌柜</strong>
-            <span>商家经营参谋</span>
-          </div>
-          <small>MERCHANT ADVISOR</small>
-        </div>
+        <AppBrandCopy />
         {/* 移动端顶栏专用（桌面隐藏）：布局对齐 PC 端上下文栏——新建会话靠左，会话标题整体居中 */}
         <div className="app-topbar-context">
           {showCreateConversation && (

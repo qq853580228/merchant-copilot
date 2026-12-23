@@ -6,6 +6,7 @@ import { getSharedConversation } from '@/api/client';
 import { MessageBubble } from '@/components/MessageBubble';
 import { SHARE_REPORT_CATEGORIES } from '@/constants/report';
 import { buildMessageDisplayItems } from './chat/messages';
+import { APP_NAME, APP_ANALYSIS } from '@/constants/app';
 
 const noop = () => undefined;
 
@@ -49,7 +50,7 @@ export function SharedConversationPage() {
           <span className="share-brand-mark" aria-hidden="true">
             策
           </span>
-          <span>掌柜 · 会话分享</span>
+          <span>{APP_NAME} · 会话分享</span>
         </div>
         <h1 className="share-title">{query.data?.title || '经营会话'}</h1>
         <p className="share-subtitle">只读分享 · AI 建议仅供参考</p>
@@ -108,7 +109,7 @@ export function SharedConversationPage() {
         )}
       </main>
 
-      <footer className="share-footer">由掌柜生成的经营分析内容</footer>
+      <footer className="share-footer">{APP_ANALYSIS}</footer>
     </div>
   );
 }

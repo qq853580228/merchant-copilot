@@ -5,6 +5,7 @@ import { MessageList } from '@/components/MessageList';
 import type { Message } from '@/types';
 import type { MessageDisplayItem } from './messages';
 import { SharePreviewModal } from './SharePreviewModal';
+import { APP_ANALYSIS, APP_NAME } from '@/constants/app';
 
 interface ChatShareModalsProps {
   /** 分享预览打开中（同时驱动离屏导出卡片挂载） */
@@ -46,13 +47,13 @@ export function ChatShareModals({
         <div className="share-export-capture" aria-hidden="true">
           <div className="share-export-card" ref={exportRef}>
             <div className="share-export-head">
-              <span className="share-export-brand">掌柜</span>
+              <span className="share-export-brand">{APP_NAME}</span>
               <span className="share-export-sub">经营会话分享</span>
             </div>
             <div className="share-export-messages">
               <MessageList displayItems={sharePreviewDisplayItems} />
             </div>
-            <div className="share-export-foot">由掌柜生成的经营分析内容</div>
+            <div className="share-export-foot">{APP_ANALYSIS}</div>
           </div>
         </div>
       )}
