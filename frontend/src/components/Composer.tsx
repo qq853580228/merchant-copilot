@@ -23,6 +23,7 @@ interface ComposerProps {
   model: string;
   showModelSelect: boolean;
   thinking: boolean;
+  focusKey?: string | null;
   onChange: (value: string) => void;
   onModelChange: (model: string) => void;
   onThinkingChange: (thinking: boolean) => void;
@@ -43,6 +44,7 @@ export function Composer({
   model,
   showModelSelect,
   thinking,
+  focusKey,
   onChange,
   onModelChange,
   onThinkingChange,
@@ -80,7 +82,7 @@ export function Composer({
     if (textareaRef.current) {
       textareaRef.current.focus();
     }
-  }, []);
+  }, [focusKey]);
 
   return (
     <div className="composer-area">
