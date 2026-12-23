@@ -1,9 +1,11 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { fetchCaptcha, register } from '@/api/auth';
-import { BrandLogo } from '@/components/BrandLogo';
+import { AuthLayout } from '@/components/AuthLayout';
+import { CaptchaField } from '@/components/CaptchaField';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
-import { Button, Card, Form, Input, Typography } from 'antd';import { useEffect, useState } from 'react';
+import { Button, Form, Input, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CaptchaResponse } from '@/types/auth';
 import {
@@ -72,19 +74,8 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="login-page">
-      <div className="login-brand">
-        <BrandLogo size={60} className="login-brand-logo" />
-        <h1>掌柜</h1>
-        <p>看懂经营数据，给出可执行的行动建议</p>
-      </div>
-
-      <Card className="login-card" bordered={false}>
-        <Typography.Title level={3} style={{ marginTop: 0 }}>
-          创建商家账号
-        </Typography.Title>
-
-        <Form form={form} layout="vertical" onFinish={handleFinish} autoComplete="off">
+    <AuthLayout title="创建商家账号">
+      <Form form={form} layout="vertical" onFinish={handleFinish} autoComplete="off">
           <Form.Item
             label="账号"
             name="username"
@@ -136,27 +127,11 @@ export function RegisterPage() {
             rules={captchaRules}
             normalize={trimValue}
           >
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <Input placeholder="请输入验证码" size="large" maxLength={4} style={{ flex: 1 }} />
-              {captcha?.image ? (
-                <img
-                  src={captcha.image}
-                  alt="验证码"
-                  title="点击刷新验证码"
-                  onClick={() => void loadCaptcha()}
-                  style={{
-                    height: 40,
-                    cursor: 'pointer',
-                    borderRadius: 6,
-                    border: '1px solid #d9d9d9',
-                  }}
-                />
-              ) : (
-                <Button size="large" loading={captchaLoading} onClick={() => void loadCaptcha()}>
-                  加载
-                </Button>
-              )}
-            </div>
+            <CaptchaField
+              captcha={captcha}
+              loading={captchaLoading}
+              onRefresh={() => void loadCaptcha()}
+            />
           </Form.Item>
           <Form.Item style={{ marginBottom: 8 }}>
             <Button type="primary" htmlType="submit" block size="large" loading={loading}>
@@ -169,8 +144,7 @@ export function RegisterPage() {
               去登录
             </Button>
           </Typography.Text>
-        </Form>
-      </Card>
-    </div>
+      </Form>
+    </AuthLayout>
   );
 }

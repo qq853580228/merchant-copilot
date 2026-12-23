@@ -1,13 +1,14 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { fetchCaptcha, login } from '@/api/auth';
 import { errorCodePrompt } from '@/api/errorCode';
-import { BrandLogo } from '@/components/BrandLogo';
+import { AuthLayout } from '@/components/AuthLayout';
+import { CaptchaField } from '@/components/CaptchaField';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
 import type { CaptchaResponse, User } from '@/types/auth';
 import { captchaRules, loginPasswordRules, trimValue, usernameRules } from '@/utils/validation';
 import { toast } from '@/utils/toast';
-import { Button, Card, Form, Input, Typography } from 'antd';
+import { Button, Form, Input, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -21,52 +22,6 @@ const DEMO_USER: User = {
   roles: ['admin'],
   permissions: ['*'],
 };
-
-interface CaptchaFieldProps {
-  value?: string;
-  onChange?: (value: string) => void;
-  captcha: CaptchaResponse | null;
-  loading: boolean;
-  onRefresh: () => void;
-}
-
-/**
- * 验证码输入 + 刷新图片的组合控件。
- * Form.Item 只会给直接子元素注入 value/onChange，因此这里必须自己转发，
- * 否则表单状态和输入框内容会不一致（例如清空表单后输入框仍显示旧验证码）。
- */
-function CaptchaField({ value, onChange, captcha, loading, onRefresh }: CaptchaFieldProps) {
-  return (
-    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-      <Input
-        value={value}
-        onChange={(event) => onChange?.(event.target.value)}
-        placeholder="请输入验证码"
-        size="large"
-        maxLength={4}
-        style={{ flex: 1 }}
-      />
-      {captcha?.image ? (
-        <img
-          src={captcha.image}
-          alt="验证码"
-          title="点击刷新验证码"
-          onClick={onRefresh}
-          style={{
-            height: 40,
-            cursor: 'pointer',
-            borderRadius: 6,
-            border: '1px solid #d9d9d9',
-          }}
-        />
-      ) : (
-        <Button size="large" loading={loading} onClick={onRefresh}>
-          加载
-        </Button>
-      )}
-    </div>
-  );
-}
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -128,24 +83,14 @@ export function LoginPage() {
   }
 
   return (
-    <div className="login-page">
-      <div className="login-brand">
-        <BrandLogo size={60} className="login-brand-logo" />
-        <h1>掌柜</h1>
-        <p>看懂经营数据，给出可执行的行动建议</p>
-      </div>
+    <AuthLayout title="登录商家工作台">
+      {isDemoAuth && (
+        <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
+          当前为演示模式，任意账号密码均可登录体验前端能力。
+        </Typography.Text>
+      )}
 
-      <Card className="login-card" bordered={false}>
-        <Typography.Title level={3} style={{ marginTop: 0 }}>
-          登录商家工作台
-        </Typography.Title>
-        {isDemoAuth && (
-          <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>
-            当前为演示模式，任意账号密码均可登录体验前端能力。
-          </Typography.Text>
-        )}
-
-        <Form form={form} layout="vertical" onFinish={handleFinish} autoComplete="off">
+      <Form form={form} layout="vertical" onFinish={handleFinish} autoComplete="off">
           <Form.Item
             label="账号"
             name="username"
@@ -195,8 +140,7 @@ export function LoginPage() {
               </Button>
             </Typography.Text>
           )}
-        </Form>
-      </Card>
-    </div>
+      </Form>
+    </AuthLayout>
   );
 }
