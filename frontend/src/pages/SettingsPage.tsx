@@ -153,7 +153,7 @@ export function SettingsPage() {
         <div style={{ padding: 'var(--page-padding)', maxWidth: 760, flex: 1}}>
           <Card title="个人资料" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-              <div style={{ position: 'relative', width: 100, height: 100 }} onClick={() => fileRef.current?.click()}>
+              <div style={{ position: 'relative', width: 100, height: 100, cursor: 'pointer' }} onClick={() => fileRef.current?.click()}>
                 <Avatar src={avatar ?? undefined} size={100} icon={<UserOutlined />} />
                 <button
                   type="button"
