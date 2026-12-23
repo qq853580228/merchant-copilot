@@ -379,6 +379,7 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - [x] T3.5 管理员重置用户密码
 - [x] T5.1 对话内工具调用轨迹渲染
 - [x] T4.1 后端统一响应信封 + 数字错误码
+- [x] T4.2 前端信封切换 + 按 code 分支
 
 ---
 
