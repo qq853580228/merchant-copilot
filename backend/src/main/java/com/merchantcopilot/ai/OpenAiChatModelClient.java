@@ -41,6 +41,7 @@ public class OpenAiChatModelClient implements ChatModelClient {
             3. 柱状图：{"type":"chart","title":"近 5 天订单","unit":"单","data":[{"label":"周一","value":128},{"label":"周二","value":152}]}
             4. 行动清单：{"type":"checklist","title":"今日待办","items":[{"text":"检查主图点击率","checked":false,"hint":"优先处理高曝光商品"}]}
             trend 只能取 up、down、flat；chart 的 value 必须是数字；metric.items、table.rows、chart.data、checklist.items 均不超过 8 条。没有真实数据时，卡片中的数值必须标注为示例或假设，并在正文说明口径。不要把整个回答包在一个 ui 块中，正文仍需用 Markdown 解释结论。
+            需要销售、商品、门店等经营数据时，必须通过工具调用（function calling）发起查询，拿到工具返回结果后再作答；严禁在正文里手写工具调用的 JSON，禁止输出"我将调用某函数"这类中间步骤描述，工具返回前不得编造任何经营数据。
             """;
 
     private final ChatClient chatClient;
