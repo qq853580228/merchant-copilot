@@ -97,13 +97,33 @@ export function AnalyticsPage() {
   }
 
   function handleExportCsv() {
+    const s = summaryQuery.data;
     const trend = trendQuery.data ?? [];
+    const regions = regionsQuery.data ?? [];
     const stores = storesQuery.data ?? [];
+    const products = productsQuery.data ?? [];
     const csv = [
+      'KPI 汇总',
+      toCsv(
+        ['指标', '当前值', '增长率', '上期值'],
+        [
+          ['销售额', s?.salesAmount ?? 0, s?.salesGrowth ?? '', s?.prevSalesAmount ?? 0],
+          ['利润', s?.profit ?? 0, s?.profitGrowth ?? '', s?.prevProfit ?? 0],
+          ['订单数', s?.orderCount ?? 0, s?.orderGrowth ?? '', s?.prevOrderCount ?? 0],
+          ['客单价', s?.avgOrderValue ?? 0, '', ''],
+        ],
+      ),
+      '',
       '趋势',
       toCsv(
         ['日期', '销售额', '利润', '订单数'],
         trend.map((point) => [point.date, point.salesAmount, point.profit, point.orderCount]),
+      ),
+      '',
+      '大区对比',
+      toCsv(
+        ['大区', '销售额', '利润'],
+        regions.map((item) => [item.region, item.salesAmount, item.profit]),
       ),
       '',
       '门店排行',
@@ -115,6 +135,19 @@ export function AnalyticsPage() {
           item.salesAmount,
           item.profit,
           item.orderCount,
+        ]),
+      ),
+      '',
+      '商品排行',
+      toCsv(
+        ['商品ID', '商品', '分类', '销量', '销售额', '利润'],
+        products.map((item) => [
+          item.productId,
+          item.productName,
+          item.category,
+          item.salesQuantity,
+          item.salesAmount,
+          item.profit,
         ]),
       ),
     ].join('\r\n');
@@ -189,7 +222,7 @@ export function AnalyticsPage() {
                 className="analytics-btn analytics-btn-ghost"
                 onClick={handleExportPng}
               >
-                导出 PNG
+                导出趋势图
               </Button>
               <Button
                 type="primary"
