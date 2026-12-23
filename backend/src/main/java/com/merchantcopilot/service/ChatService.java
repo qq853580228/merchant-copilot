@@ -260,6 +260,7 @@ public class ChatService {
             conversationService.completeMessage(state.messageId, state.conversationId, state.answer.toString(),
                     status, state.model, state.durationMs(), state.ttftOrNull(), state.measuredReasoningOrNull(),
                     state.persistedReasoning(), state.owner);
+            conversationService.saveToolCalls(state.messageId, state.persistedToolCallsJson());
         }
     }
 

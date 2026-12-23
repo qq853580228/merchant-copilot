@@ -11,7 +11,8 @@ import java.util.List;
 
 public record MessageResponse(String id, String conversationId, String role, String content, String status,
         String model, Instant createdAt, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning,
-        List<MessageAttachment> attachments, List<ChatEventPayloads.Reference> references, boolean deleted) {
+        List<MessageAttachment> attachments, List<ChatEventPayloads.Reference> references, boolean deleted,
+        List<ChatEventPayloads.ToolCall> toolCalls) {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder()
             .findAndAddModules()
@@ -23,7 +24,19 @@ public record MessageResponse(String id, String conversationId, String role, Str
                 message.getContent(), message.getStatus().getValue(), message.getModel(), message.getCreatedAt(),
                 message.getDurationMs(), message.getTtftMs(), message.getReasoningMs(), message.getReasoning(),
                 parseAttachments(message.getAttachments()), parseReferences(message.getRagRefs()),
-                message.isDeleted());
+                message.isDeleted(), parseToolCalls(message.getToolCalls()));
+    }
+
+    private static List<ChatEventPayloads.ToolCall> parseToolCalls(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return MAPPER.readValue(json, new TypeReference<List<ChatEventPayloads.ToolCall>>() {
+            });
+        } catch (Exception exception) {
+            return List.of();
+        }
     }
 
     private static List<ChatEventPayloads.Reference> parseReferences(String json) {

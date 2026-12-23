@@ -14,6 +14,7 @@ import { ChatMain } from './chat/ChatMain';
 import { ChatShareModals } from './chat/ChatShareModals';
 import { ChatSidebarHost } from './chat/ChatSidebarHost';
 import { ChatTopbar } from './chat/ChatTopbar';
+import type { ToolCallEntry } from './chat/ToolCallTrace';
 import {
   MAX_SHARE_MESSAGES,
   MESSAGE_PAGE_SIZE,
@@ -152,6 +153,17 @@ export function ChatPage() {
     () => (activeId ? (messagesQuery.data?.items ?? []) : []),
     [activeId, messagesQuery.data],
   );
+
+  // 历史消息的落库轨迹 + 本次流式收集的轨迹合并；同 id 以本地（更新）为准
+  const mergedToolCalls = useMemo(() => {
+    const fromHistory: Record<string, ToolCallEntry[]> = {};
+    for (const item of messages) {
+      if (item.role === 'assistant' && item.toolCalls?.length) {
+        fromHistory[item.id] = item.toolCalls;
+      }
+    }
+    return { ...fromHistory, ...toolCalls };
+  }, [messages, toolCalls]);
 
   // 滚动跟随（贴底/阅读模式/向上翻页/流式微任务滚动）整体收进 hook
   const { messageScrollRef, handleMessagesScroll, resumeFollow, isFollowing, jumpToBottom } =
@@ -520,7 +532,7 @@ export function ChatPage() {
             selectedMessageIds,
             failures,
             activeStream,
-            toolCalls,
+            toolCalls: mergedToolCalls,
             onRetry: handleRetry,
             onRegenerate: handleRegenerate,
             onShare: handleShareMessage,

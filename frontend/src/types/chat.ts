@@ -56,6 +56,8 @@ export interface Message {
   references?: RagReference[] | null;
   /** 已被用户删除（软删除），仅用于在对话内展示删除痕迹 */
   deleted?: boolean;
+  /** 工具调用轨迹（随助手消息落库），刷新后历史消息仍可回看 */
+  toolCalls?: { name: string; status: 'start' | 'done'; error: string | null }[] | null;
 }
 
 export interface StreamMeta {

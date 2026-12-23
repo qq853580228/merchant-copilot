@@ -1,7 +1,8 @@
 package com.merchantcopilot.persistence;
 
-import com.merchantcopilot.model.Message;
-import com.merchantcopilot.model.MessageStatus;
+import java.time.Instant;
+import java.util.List;
+
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
@@ -9,15 +10,16 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
-import java.time.Instant;
-import java.util.List;
+import com.merchantcopilot.model.Message;
+import com.merchantcopilot.model.MessageStatus;
 
 @Mapper
 public interface MessageMapper {
 
     String COLUMNS = """
             id, conversation_id, message_role AS role, content, message_status AS status,
-            model, created_at, duration_ms, ttft_ms, reasoning_ms, reasoning, attachments, rag_refs, deleted
+            model, created_at, duration_ms, ttft_ms, reasoning_ms, reasoning, attachments, rag_refs,
+            tool_calls, deleted
             """;
 
     @Select("SELECT " + COLUMNS + " FROM ai_message WHERE conversation_id = #{conversationId} "
@@ -58,7 +60,7 @@ public interface MessageMapper {
             UPDATE ai_message
             SET deleted = 1, content = '', attachments = NULL,
                 model = NULL, reasoning = NULL, reasoning_ms = NULL, duration_ms = NULL, ttft_ms = NULL,
-                rag_refs = NULL
+                rag_refs = NULL, tool_calls = NULL
             WHERE conversation_id = #{conversationId}
               AND id IN
               <foreach collection='ids' item='id' open='(' separator=',' close=')'>
@@ -106,7 +108,7 @@ public interface MessageMapper {
             UPDATE ai_message
             SET content = '', message_status = 'streaming', model = #{model},
                 duration_ms = NULL, ttft_ms = NULL, reasoning_ms = NULL, reasoning = NULL,
-                rag_refs = NULL
+                rag_refs = NULL, tool_calls = NULL
             WHERE id = #{id} AND message_role = 'ASSISTANT'
             """)
     int resetForRegeneration(@Param("id") String id, @Param("model") String model);
@@ -127,4 +129,9 @@ public interface MessageMapper {
     @Update("UPDATE ai_message SET rag_refs = #{ragRefs} "
             + "WHERE id = #{id} AND message_role = 'ASSISTANT'")
     int updateRagRefs(@Param("id") String id, @Param("ragRefs") String ragRefs);
+
+    /** 写入本轮工具调用轨迹 JSON（无调用传 null，重新生成时清掉上一轮残留） */
+    @Update("UPDATE ai_message SET tool_calls = #{toolCalls} "
+            + "WHERE id = #{id} AND message_role = 'ASSISTANT'")
+    int updateToolCalls(@Param("id") String id, @Param("toolCalls") String toolCalls);
 }

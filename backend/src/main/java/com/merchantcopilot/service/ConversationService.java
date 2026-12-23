@@ -274,6 +274,11 @@ public class ConversationService {
         messageMapper.updateRagRefs(assistantMessageId, json);
     }
 
+    /** 写入工具调用轨迹 JSON（无调用传 null） */
+    public void saveToolCalls(String assistantMessageId, String toolCallsJson) {
+        messageMapper.updateToolCalls(assistantMessageId, toolCallsJson);
+    }
+
     /** 插入一条生成中的助手消息并返回其 id */
     private String insertStreamingAssistant(String conversationId, String modelName) {
         Message assistantMessage = new Message(UUID.randomUUID().toString(), conversationId, MessageRole.ASSISTANT,

@@ -48,6 +48,11 @@ class ChatStreamState {
     private int totalCompletionTokens;
 
     final List<ModelToolCall> pendingToolCalls = new ArrayList<>();
+    /** 本条消息的工具调用轨迹（随 SSE tool_call 事件同步累计），终态时落库供历史回看 */
+    final List<ChatEventPayloads.ToolCall> toolCallTrace = new ArrayList<>();
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON_MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper();
 
     ChatStreamState(String conversationId, String messageId, String model, String owner, boolean thinking,
             List<ToolCallback> toolCallbacks, long startedNanos, SecurityContext securityContext) {
@@ -113,7 +118,21 @@ class ChatStreamState {
     }
 
     ServerSentEvent<Object> toolCallEvent(ModelToolCall call, String status) {
-        return event("tool_call", ChatEventPayloads.ToolCall.of(call.name(), status, null));
+        ChatEventPayloads.ToolCall payload = ChatEventPayloads.ToolCall.of(call.name(), status, null);
+        toolCallTrace.add(payload);
+        return event("tool_call", payload);
+    }
+
+    /** 落库用轨迹 JSON：无工具调用返回 null（列保持 NULL），序列化失败不影响生成主流程 */
+    String persistedToolCallsJson() {
+        if (toolCallTrace.isEmpty()) {
+            return null;
+        }
+        try {
+            return JSON_MAPPER.writeValueAsString(toolCallTrace);
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     long durationMs() {

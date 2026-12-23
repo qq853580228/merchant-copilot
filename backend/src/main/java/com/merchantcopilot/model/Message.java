@@ -21,6 +21,8 @@ public class Message {
     private String attachments;
     /** RAG 引用 JSON（来源文档+原文片段），随助手消息持久化；刷新/分享后仍可回看 */
     private String ragRefs;
+    /** 工具调用轨迹 JSON（name/status/error 数组），随助手消息持久化；刷新后仍可回看 */
+    private String toolCalls;
     /** 是否已被用户删除（软删除，仅用于在对话中展示删除痕迹） */
     private boolean deleted;
 
@@ -142,6 +144,14 @@ public class Message {
 
     public void setRagRefs(String ragRefs) {
         this.ragRefs = ragRefs;
+    }
+
+    public String getToolCalls() {
+        return toolCalls;
+    }
+
+    public void setToolCalls(String toolCalls) {
+        this.toolCalls = toolCalls;
     }
 
     public boolean isDeleted() {
