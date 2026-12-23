@@ -1,6 +1,8 @@
 import { CloseOutlined, PaperClipOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
 import { Button, Image, Input, Select, Switch, Upload } from 'antd';
+import type { TextAreaRef } from 'antd/es/input/TextArea';
 import type { KeyboardEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import { AttachmentIcon } from '@/components/AttachmentIcon';
 import { AttachmentPreviewGroup } from '@/components/AttachmentPreviewGroup';
 import type { AiModel, MessageAttachment } from '@/types/chat';
@@ -50,6 +52,7 @@ export function Composer({
   onSend,
   onStop,
 }: ComposerProps) {
+  const textareaRef = useRef<TextAreaRef>(null);
   const canSend =
     !disabled &&
     !isStreaming &&
@@ -72,6 +75,12 @@ export function Composer({
       if (canSend) onSend();
     }
   };
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.focus();
+    }
+  }, []);
 
   return (
     <div className="composer-area">
@@ -136,6 +145,7 @@ export function Composer({
           </div>
         )}
         <Input.TextArea
+          ref={textareaRef}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
