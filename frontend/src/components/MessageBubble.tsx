@@ -100,18 +100,14 @@ export const MessageBubble = memo(function MessageBubble({
     () => assistantStreaming && !message.content && streamPhase !== 'answering',
   );
   const reasoningUserToggledRef = useRef(false);
-  /** 一轮生成内自动折叠后不再自动展开：reasoning_end 收起后，后续轮次推理恢复不顶开 */
-  const reasoningAutoFoldedRef = useRef(false);
   const reasoningDetailsRef = useRef<HTMLDetailsElement | null>(null);
   useEffect(() => {
     if (reasoningUserToggledRef.current) return;
     if (!assistantStreaming) {
       setReasoningOpen(false);
-      reasoningAutoFoldedRef.current = false;
     } else if (streamPhase === 'answering' || message.content) {
       setReasoningOpen(false);
-      reasoningAutoFoldedRef.current = true;
-    } else if (!reasoningAutoFoldedRef.current) {
+    } else if (streamPhase === 'thinking') {
       setReasoningOpen(true);
     }
   }, [assistantStreaming, message.content, streamPhase]);

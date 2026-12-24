@@ -76,7 +76,7 @@ export function appendStreamingContent(
   entries.set(messageId, {
     content: patch.content ? previous.content + patch.content : previous.content,
     reasoning: patch.reasoning ? previous.reasoning + patch.reasoning : previous.reasoning,
-    phase: patch.reasoning ? 'thinking' : previous.phase,
+    phase: patch.reasoning && !previous.content ? 'thinking' : previous.phase,
   });
   notify(messageId);
   queueMicrotask(() => {

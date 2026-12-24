@@ -138,7 +138,23 @@ describe('<MessageBubble />', () => {
     expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(false);
     expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
 
-    // 正文首字到达：参考来源即折，不等 done
+    // 正文未出、工具轮后新一轮思考（phase 回 thinking）：思考卡重新展开
+    rerender(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+          reasoning: '先核对数据口径，再拉取工具结果',
+          references,
+        })}
+        streamPhase="thinking"
+        {...props}
+      />,
+    );
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
+
+    // 正文首字到达：参考来源即折，不等 done；正文已出后思考卡保持折叠不回跳
     rerender(
       <MessageBubble
         message={msg({
@@ -153,6 +169,7 @@ describe('<MessageBubble />', () => {
       />,
     );
     expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(false);
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(false);
   });
 
   it('用户手动切换参考来源后，自动折叠不再接管', () => {
