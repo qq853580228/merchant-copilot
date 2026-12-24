@@ -37,6 +37,8 @@ interface MessageBubbleProps {
   onPreviewAttachment?: (attachment: MessageAttachment) => void;
   /** 本条助手消息的工具调用轨迹；未传入时不渲染轨迹条 */
   toolEntries?: ToolCallEntry[];
+  /** 流式 store 的推理静默阶段；非流式行不传（思考态隐藏/占位显示据此判定） */
+  streamPhase?: 'thinking' | 'waiting-body' | null;
 }
 
 export const MessageBubble = memo(function MessageBubble({
@@ -53,6 +55,7 @@ export const MessageBubble = memo(function MessageBubble({
   reportCategories,
   onPreviewAttachment,
   toolEntries,
+  streamPhase = null,
 }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -186,6 +189,9 @@ export const MessageBubble = memo(function MessageBubble({
   const isStreaming = assistantStreaming;
   const isFailed = message.status === 'error' || message.status === 'failed';
   const isStopped = message.status === 'stopped' || message.status === 'cancelled';
+  // 占位只认本地活跃流的静默阶段：报错/停止后条目已删（phase 归空），回源拉回的假 streaming 也无条目
+  const showThinkingPlaceholder =
+    isStreaming && !message.content && streamPhase === 'waiting-body';
   const showMetrics =
     message.model ||
     message.ttftMs !== undefined ||
@@ -238,6 +244,8 @@ export const MessageBubble = memo(function MessageBubble({
               <ReferenceCitation
                 key={`${reference.documentId}-${reference.chunkIndex}-${index}`}
                 reference={reference}
+                length={references.length}
+                index={index}
               />
             ))}
           </details>
@@ -268,7 +276,11 @@ export const MessageBubble = memo(function MessageBubble({
           </details>
         )}
 
-        <AssistantContent content={message.content} isStreaming={isStreaming} />
+        <AssistantContent
+          content={message.content}
+          isStreaming={isStreaming}
+          placeholder={showThinkingPlaceholder}
+        />
 
         {isFailed && <MessageErrorAlert message={message} error={error} onRetry={onRetry} />}
 

@@ -207,10 +207,22 @@ describe('<MessageBubble />', () => {
     expect(screen.getByAltText('sales.png')).toBeInTheDocument();
   });
 
-  it('流式生成中且无内容时展示思考态', () => {
-    render(
+  it('思考期间隐藏正文卡片，静默后展示流光占位', () => {
+    const { rerender } = render(
       <MessageBubble
         message={msg({ role: 'assistant', content: '', status: 'streaming' })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    // 思考期间（推理仍在上屏，无 waiting-body 阶段）：整卡不渲染
+    expect(screen.queryByLabelText('助手正在思考')).not.toBeInTheDocument();
+
+    rerender(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '', status: 'streaming' })}
+        streamPhase="waiting-body"
         canRegenerate={false}
         onRetry={vi.fn()}
         onRegenerate={vi.fn()}

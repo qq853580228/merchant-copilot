@@ -384,7 +384,7 @@
 }
 
 .reasoning-panel {
-  margin: 0 0 8px;
+  margin: 6px 0;
   background: #f8f9fd;
   border: 1px solid #e6eaf4;
   border-radius: 10px;
@@ -429,9 +429,7 @@
 }
 
 .reasoning-content {
-  max-height: 220px;
   padding: 0 13px 11px;
-  overflow: auto;
   color: #6b7690;
   font-size: var(--text-xs);
   line-height: 1.75;
@@ -492,13 +490,35 @@
 }
 
 .thinking-state em {
-  margin-left: 5px;
   font-size: var(--text-2xs);
   font-style: normal;
+  background: linear-gradient(
+    90deg,
+    #8a94a7 0%,
+    #8a94a7 40%,
+    #c5d0ef 50%,
+    #8a94a7 60%,
+    #8a94a7 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thinking-sweep 1.5s linear infinite;
+}
+
+@keyframes thinking-sweep {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
 }
 
 .message-error.ant-alert {
-  /* margin-top: 8px; */
+  margin-top: 8px;
   padding: 9px 11px;
   font-size: var(--text-2xs);
   border-radius: 8px;

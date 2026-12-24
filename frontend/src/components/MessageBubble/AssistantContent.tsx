@@ -9,16 +9,24 @@ import { rehypeStreamFade } from '@/utils/streamFade';
 interface AssistantContentProps {
   content: string;
   isStreaming: boolean;
+  /** 思考结束、正文未到的流光占位；正文与占位皆无时整卡不渲染 */
+  placeholder?: boolean;
 }
 
 const remarkPlugins = [remarkGfm, remarkCjkFriendly];
 const rehypePluginsNormal = [rehypeHighlight];
 
 /** 助手正文：Markdown 渲染（ui 代码块 → 生成式 UI）与流式思考态 */
-export function AssistantContent({ content, isStreaming }: AssistantContentProps) {
+export function AssistantContent({
+  content,
+  isStreaming,
+  placeholder = false,
+}: AssistantContentProps) {
   const rehypePlugins = isStreaming
     ? [rehypeHighlight, rehypeStreamFade]
     : rehypePluginsNormal;
+  // 思考期间（无正文、无占位）整卡不渲染，避免出现空白白色卡片
+  if (!content && !placeholder) return null;
   return (
     <div className="assistant-content">
       {content ? (
@@ -49,7 +57,11 @@ export function AssistantContent({ content, isStreaming }: AssistantContentProps
             {content}
           </ReactMarkdown>
         </div>
-      ) : null}
+      ) : (
+        <div className="thinking-state" aria-label="助手正在思考">
+          <em>正在梳理经营思路</em>
+        </div>
+      )}
     </div>
   );
 }

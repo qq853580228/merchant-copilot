@@ -10,10 +10,16 @@
 export interface StreamingMessageContent {
   content: string;
   reasoning: string;
+  /** 推理静默计时阶段：thinking 推理仍在上屏；waiting-body 思考已停、正文未到 */
+  phase: 'thinking' | 'waiting-body';
 }
 
 const entries = new Map<string, StreamingMessageContent>();
 const listeners = new Map<string, Set<() => void>>();
+
+/** SSE 无思考结束事件：推理停止上屏超过该时长即视为思考结束（正文首块到达会清掉计时） */
+const THINKING_SILENCE_MS = 600;
+const silenceTimers = new Map<string, number>();
 
 /**
  * 贴底滚动钩子，由 ChatPage 注册。
@@ -37,15 +43,49 @@ function notify(messageId: string): void {
   for (const listener of set) listener();
 }
 
+function clearSilenceTimer(messageId: string): void {
+  const timer = silenceTimers.get(messageId);
+  if (timer !== undefined) {
+    window.clearTimeout(timer);
+    silenceTimers.delete(messageId);
+  }
+}
+
+/** 推理每到一块重置静默计时；到点且正文仍空则切到 waiting-body 并通知渲染 */
+function restartSilenceTimer(messageId: string): void {
+  clearSilenceTimer(messageId);
+  silenceTimers.set(
+    messageId,
+    window.setTimeout(() => {
+      silenceTimers.delete(messageId);
+      const entry = entries.get(messageId);
+      if (!entry || entry.content) return;
+      entries.set(messageId, { ...entry, phase: 'waiting-body' });
+      notify(messageId);
+      queueMicrotask(() => {
+        streamMeasureHook.current?.();
+        streamScrollHook.current?.();
+      });
+    }, THINKING_SILENCE_MS),
+  );
+}
+
 /** 追加流式增量；排队一次「刷新行高 → 贴底滚动」（思考过程长高同样要跟底） */
 export function appendStreamingContent(
   messageId: string,
   patch: { content?: string; reasoning?: string },
 ): void {
-  const previous = entries.get(messageId) ?? { content: '', reasoning: '' };
+  const previous = entries.get(messageId) ?? {
+    content: '',
+    reasoning: '',
+    phase: 'thinking' as const,
+  };
+  if (patch.content) clearSilenceTimer(messageId);
+  else if (patch.reasoning) restartSilenceTimer(messageId);
   entries.set(messageId, {
     content: patch.content ? previous.content + patch.content : previous.content,
     reasoning: patch.reasoning ? previous.reasoning + patch.reasoning : previous.reasoning,
+    phase: patch.reasoning ? 'thinking' : previous.phase,
   });
   notify(messageId);
   queueMicrotask(() => {
@@ -59,8 +99,9 @@ export function getStreamingContent(messageId: string): StreamingMessageContent 
   return entries.get(messageId) ?? null;
 }
 
-/** 删除条目并通知订阅者（订阅者随即回退到 React Query 中的正文） */
+/** 删除条目并通知订阅者（订阅者随即回退到 React Query 中的正文）；静默计时一并取消 */
 export function deleteStreamingContent(messageId: string): void {
+  clearSilenceTimer(messageId);
   if (entries.delete(messageId)) notify(messageId);
 }
 
