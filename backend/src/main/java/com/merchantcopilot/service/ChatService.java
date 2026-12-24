@@ -269,6 +269,7 @@ public class ChatService {
      * 有待执行工具且未超轮次上限 → 执行工具并追加消息后递归下一轮；否则收尾发 done。
      */
     private Flux<ServerSentEvent<Object>> streamRound(List<ModelMessage> context, ChatStreamState state, int round) {
+        state.beginRound();
         return Flux.defer(() -> chatModelClient.stream(context, state.model, state.thinking, state.toolCallbacks))
                 .onErrorResume(ex -> {
                     if (state.toolCallbacks.isEmpty()) {

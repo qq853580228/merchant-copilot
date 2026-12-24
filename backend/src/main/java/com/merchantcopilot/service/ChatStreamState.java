@@ -37,6 +37,8 @@ class ChatStreamState {
     /** 当前轮次模型输出正文：轮次结束时作为带 tool_calls 的助手消息回灌上下文 */
     final StringBuilder roundContent = new StringBuilder();
     final StringBuilder reasoningSent = new StringBuilder();
+    /** 当轮去重前缀：累计式流跨工具轮时旧全文会失配导致级联复读，故按轮重置 */
+    final StringBuilder reasoningRoundSent = new StringBuilder();
     final AtomicLong ttftMs = new AtomicLong(-1);
     final AtomicLong reasoningMs = new AtomicLong(-1);
     final AtomicBoolean reasoningSeen = new AtomicBoolean();
@@ -158,6 +160,11 @@ class ChatStreamState {
         return reasoningSeen.get() ? reasoningSent.toString() : null;
     }
 
+    /** 新一轮模型流开始：重置去重前缀（reasoningSent 全文仍跨轮累计供落库） */
+    void beginRound() {
+        reasoningRoundSent.setLength(0);
+    }
+
     /**
      * 兼容两种推理流：累计式（每块都是完整思考内容）与增量式。
      * 累计式通过已发送前缀去重，避免前端重复展示。
@@ -166,12 +173,13 @@ class ChatStreamState {
         if (reasoning == null || reasoning.isBlank()) {
             return null;
         }
-        String previous = reasoningSent.toString();
+        String previous = reasoningRoundSent.toString();
         String delta = reasoning.startsWith(previous) ? reasoning.substring(previous.length()) : reasoning;
         if (delta.isEmpty()) {
             return null;
         }
         reasoningSent.append(delta);
+        reasoningRoundSent.append(delta);
         return delta;
     }
 
