@@ -73,6 +73,13 @@
   transform: rotate(90deg);
 }
 
+/* details 内部盒（Chrome/Safari 包一层）成为 flex 子项后，条目间距在盒内自己撑 */
+.rag-references::details-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .rag-reference {
   padding: 6px 10px;
   font-size: var(--text-2xs);
