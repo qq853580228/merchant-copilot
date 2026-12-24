@@ -200,11 +200,8 @@ export const MessageBubble = memo(function MessageBubble({
   const isStreaming = assistantStreaming;
   const isFailed = message.status === 'error' || message.status === 'failed';
   const isStopped = message.status === 'stopped' || message.status === 'cancelled';
-  // 占位只认本地活跃流的静默阶段：报错/停止后条目已删（phase 归空），回源拉回的假 streaming 也无条目
-  const showThinkingPlaceholder =
-    isStreaming &&
-    !message.content &&
-    (streamPhase === 'waiting-body' || streamPhase === 'answering');
+  // 占位只认本地活跃流（phase 归空即无条目，报错/停止/假 streaming 均不占位）；正文到达前贯穿各阶段常驻，避免阶段切换时整行闪现又消失
+  const showThinkingPlaceholder = isStreaming && !message.content && streamPhase !== null;
   const showMetrics =
     message.model ||
     message.ttftMs !== undefined ||

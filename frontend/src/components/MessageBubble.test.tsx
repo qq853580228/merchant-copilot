@@ -382,7 +382,7 @@ describe('<MessageBubble />', () => {
     expect(screen.getByAltText('sales.png')).toBeInTheDocument();
   });
 
-  it('思考期间隐藏正文卡片，静默后展示流光占位', () => {
+  it('无本地流条目不渲染正文占位，流式各阶段占位常驻不闪现', () => {
     const { rerender } = render(
       <MessageBubble
         message={msg({ role: 'assistant', content: '', status: 'streaming' })}
@@ -391,8 +391,19 @@ describe('<MessageBubble />', () => {
         onRegenerate={vi.fn()}
       />,
     );
-    // 思考期间（推理仍在上屏，无 waiting-body 阶段）：整卡不渲染
+    // 无本地流条目（phase 归空）：不渲染占位
     expect(screen.queryByLabelText('助手正在思考')).not.toBeInTheDocument();
+
+    rerender(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '', status: 'streaming' })}
+        streamPhase="answering"
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('助手正在生成回答')).toBeInTheDocument();
 
     rerender(
       <MessageBubble
@@ -403,6 +414,18 @@ describe('<MessageBubble />', () => {
         onRegenerate={vi.fn()}
       />,
     );
+    expect(screen.getByLabelText('助手正在思考')).toBeInTheDocument();
+
+    rerender(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '', status: 'streaming' })}
+        streamPhase="thinking"
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    // 第二轮思考 phase 回 thinking：占位不消失（工具轮窗口不再闪现又消失）
     expect(screen.getByLabelText('助手正在思考')).toBeInTheDocument();
   });
 
