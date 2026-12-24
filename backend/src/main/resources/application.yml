@@ -73,8 +73,8 @@ app:
       - id: qwen2.5vl:3b
         label: Qwen2.5-VL-3B 本地 (Ollama)
         description: 轻量视觉语言模型，支持图片理解，消耗本机显卡
-      - id: qwen2.5:7b-instruct
-        label: Qwen2.5-7B 本地 (Ollama)
+      - id: qwen3:8b
+        label: Qwen3-8B 本地 (Ollama)
         description: 本地大模型，无需API密钥，消耗本机显卡
   upload:
     # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）

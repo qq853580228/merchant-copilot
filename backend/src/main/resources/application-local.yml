@@ -23,7 +23,7 @@ spring:
       # 必须包含 /v1 版本段，Ollama 兼容端点为 http://localhost:11434/v1
       base-url: http://localhost:11434/v1
       chat:
-        model: qwen2.5:7b-instruct
+        model: qwen3:8b
 
 app:
   auth:
