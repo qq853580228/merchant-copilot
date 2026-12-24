@@ -110,6 +110,23 @@ export const MessageBubble = memo(function MessageBubble({
     return () => details.removeEventListener('toggle', handleToggle);
   }, [hasReasoningPanel]);
 
+  /** 参考来源开合：流式开始默认展开、done 默认收起，用户手动切换后不再接管 */
+  const [referencesOpen, setReferencesOpen] = useState(() => assistantStreaming);
+  const referencesUserToggledRef = useRef(false);
+  const referencesDetailsRef = useRef<HTMLDetailsElement | null>(null);
+  useEffect(() => {
+    if (referencesUserToggledRef.current) return;
+    setReferencesOpen(assistantStreaming);
+  }, [assistantStreaming]);
+  useEffect(() => {
+    if (references.length === 0) return;
+    const details = referencesDetailsRef.current;
+    if (!details) return;
+    const handleToggle = () => setReferencesOpen(details.open);
+    details.addEventListener('toggle', handleToggle);
+    return () => details.removeEventListener('toggle', handleToggle);
+  }, [references.length]);
+
   async function handleCopy() {
     if (!message.content) return;
     try {
@@ -202,6 +219,30 @@ export const MessageBubble = memo(function MessageBubble({
 
         {toolEntries && <ToolCallTrace entries={toolEntries} />}
 
+        {references.length > 0 && (
+          <details
+            ref={referencesDetailsRef}
+            className="rag-references"
+            open={referencesOpen}
+            aria-label="参考来源"
+          >
+            <summary
+              onClick={() => {
+                referencesUserToggledRef.current = true;
+              }}
+            >
+              <span className="rag-references-label">参考来源</span>
+              <RightOutlined className="rag-references-arrow" />
+            </summary>
+            {references.map((reference, index) => (
+              <ReferenceCitation
+                key={`${reference.documentId}-${reference.chunkIndex}-${index}`}
+                reference={reference}
+              />
+            ))}
+          </details>
+        )}
+
         {hasReasoningPanel && (
           <details
             ref={reasoningDetailsRef}
@@ -225,18 +266,6 @@ export const MessageBubble = memo(function MessageBubble({
             </summary>
             <div className="reasoning-content">{message.reasoning || '正在分析问题…'}</div>
           </details>
-        )}
-
-        {references.length > 0 && (
-          <div className="rag-references" aria-label="参考来源">
-            <span className="rag-references-label">参考来源</span>
-            {references.map((reference, index) => (
-              <ReferenceCitation
-                key={`${reference.documentId}-${reference.chunkIndex}-${index}`}
-                reference={reference}
-              />
-            ))}
-          </div>
         )}
 
         <AssistantContent content={message.content} isStreaming={isStreaming} />

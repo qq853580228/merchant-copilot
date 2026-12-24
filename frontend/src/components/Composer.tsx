@@ -87,17 +87,6 @@ export function Composer({
   return (
     <div className="composer-area">
       <div className="composer-shell">
-        {isStreaming && (
-          <div className="generating-bar">
-            <span className="generating-indicator">
-              <span />
-              正在生成回答
-            </span>
-            <Button size="small" icon={<StopOutlined />} onClick={onStop}>
-              停止生成
-            </Button>
-          </div>
-        )}
         {attachments.length > 0 && (
           <div className="composer-attachments">
             <AttachmentPreviewGroup>
@@ -212,15 +201,27 @@ export function Composer({
             <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>
               {value.length} / {MAX_LENGTH}
             </span>
-            <Button
-              type="primary"
-              icon={<SendOutlined />}
-              disabled={!canSend}
-              onClick={onSend}
-              aria-label="发送消息"
-            >
-              发送
-            </Button>
+            {isStreaming ? (
+              <Button
+                type="primary"
+                danger
+                icon={<StopOutlined />}
+                onClick={onStop}
+                aria-label="停止生成"
+              >
+                停止
+              </Button>
+            ) : (
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                disabled={!canSend}
+                onClick={onSend}
+                aria-label="发送消息"
+              >
+                发送
+              </Button>
+            )}
           </div>
         </div>
       </div>

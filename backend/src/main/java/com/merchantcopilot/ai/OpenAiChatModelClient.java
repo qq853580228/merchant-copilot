@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.MimeTypeUtils;
 import reactor.core.publisher.Flux;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -120,14 +121,15 @@ public class OpenAiChatModelClient implements ChatModelClient {
         }).toList();
 
         OpenAiChatOptions.Builder options = OpenAiChatOptions.builder().model(model);
+        Map<String, Object> extraBody = new HashMap<>();
         if (aitone.isEnabled()) {
             options.temperature(aitone.getTemperature());
-            options.extraBody(Map.of("repetition_penalty", aitone.getRepetitionPenalty()));
+            extraBody.put("repetition_penalty", aitone.getRepetitionPenalty());
         }
-        if (thinking) {
-            // 百炼 / Qwen3 等兼容服务通过 extra_body 打开深度思考，返回 reasoning_content
-            options.extraBody(Map.of("enable_thinking", true));
-        }
+        // 思考开关显式下发（enable_thinking=百炼等兼容服务、think=Ollama）：Qwen3 默认开启，不下发 false 关不掉
+        extraBody.put("enable_thinking", thinking);
+        extraBody.put("think", thinking);
+        options.extraBody(extraBody);
         if (!tools.isEmpty()) {
             // 工具定义随请求下发；执行由 ChatService 驱动（需关闭 spring.ai.chat.client.tool-calling.enabled）
             options.toolCallbacks(tools);

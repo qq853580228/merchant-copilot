@@ -50,6 +50,29 @@
   color: #8a94a7;
 }
 
+.rag-references summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+
+.rag-references summary::-webkit-details-marker {
+  display: none;
+}
+
+.rag-references-arrow {
+  flex: none;
+  font-size: 10px;
+  color: #8a94a7;
+  transition: transform 0.15s ease;
+}
+
+.rag-references[open] > summary .rag-references-arrow {
+  transform: rotate(90deg);
+}
+
 .rag-reference {
   padding: 6px 10px;
   font-size: var(--text-2xs);

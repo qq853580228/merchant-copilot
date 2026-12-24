@@ -49,16 +49,7 @@ export function AssistantContent({ content, isStreaming }: AssistantContentProps
             {content}
           </ReactMarkdown>
         </div>
-      ) : (
-        isStreaming && (
-          <div className="thinking-state" aria-label="助手正在思考">
-            <span />
-            <span />
-            <span />
-            <em>正在梳理经营思路</em>
-          </div>
-        )
-      )}
+      ) : null}
     </div>
   );
 }
