@@ -100,11 +100,20 @@ export const MessageBubble = memo(function MessageBubble({
     () => assistantStreaming && !message.content && streamPhase !== 'waiting-body',
   );
   const reasoningUserToggledRef = useRef(false);
+  /** 一轮生成内自动折叠后不再自动展开：tool_call 切 waiting-body 收起后，推理恢复不顶开 */
+  const reasoningAutoFoldedRef = useRef(false);
   const reasoningDetailsRef = useRef<HTMLDetailsElement | null>(null);
   useEffect(() => {
     if (reasoningUserToggledRef.current) return;
-    if (assistantStreaming && !message.content && streamPhase !== 'waiting-body') setReasoningOpen(true);
-    else if (streamPhase === 'waiting-body' || message.content || !assistantStreaming) setReasoningOpen(false);
+    if (!assistantStreaming) {
+      setReasoningOpen(false);
+      reasoningAutoFoldedRef.current = false;
+    } else if (streamPhase === 'waiting-body' || message.content) {
+      setReasoningOpen(false);
+      reasoningAutoFoldedRef.current = true;
+    } else if (!reasoningAutoFoldedRef.current) {
+      setReasoningOpen(true);
+    }
   }, [assistantStreaming, message.content, streamPhase]);
   // 面板挂载后同步原生 toggle 事件（React 设置 open 也会触发，值相同无副作用）
   useEffect(() => {

@@ -529,7 +529,8 @@ export function useChatStream({
       const aborted = controller.signal.aborted || isAbortError(error);
       // 停止/被动中断/失败都回源拉落库状态，不写失败态（停止时转圈已由 stopStreaming 摘除）
       const queryKey = aborted && stream.stoppedByUser ? null : messagesKey(conversationId);
-      completeStream(stream, null, { clearGenerating: false, queryKey });
+      // 续接真失败（SSE error/网络错）即停止跟踪：摘转圈删 localStorage 条目，止住对残留 streaming 的轮询
+      completeStream(stream, null, { clearGenerating: !aborted, queryKey });
     }
   }
 
