@@ -382,51 +382,32 @@ describe('<MessageBubble />', () => {
     expect(screen.getByAltText('sales.png')).toBeInTheDocument();
   });
 
-  it('无本地流条目不渲染正文占位，流式各阶段占位常驻不闪现', () => {
+  it('丢弃正文占位：正文前任何阶段都不渲染 thinking-state', () => {
     const { rerender } = render(
       <MessageBubble
         message={msg({ role: 'assistant', content: '', status: 'streaming' })}
+        streamPhase={null}
         canRegenerate={false}
         onRetry={vi.fn()}
         onRegenerate={vi.fn()}
       />,
     );
-    // 无本地流条目（phase 归空）：不渲染占位
     expect(screen.queryByLabelText('助手正在思考')).not.toBeInTheDocument();
 
-    rerender(
-      <MessageBubble
-        message={msg({ role: 'assistant', content: '', status: 'streaming' })}
-        streamPhase="answering"
-        canRegenerate={false}
-        onRetry={vi.fn()}
-        onRegenerate={vi.fn()}
-      />,
-    );
-    expect(screen.getByLabelText('助手正在生成回答')).toBeInTheDocument();
-
-    rerender(
-      <MessageBubble
-        message={msg({ role: 'assistant', content: '', status: 'streaming' })}
-        streamPhase="waiting-body"
-        canRegenerate={false}
-        onRetry={vi.fn()}
-        onRegenerate={vi.fn()}
-      />,
-    );
-    expect(screen.getByLabelText('助手正在思考')).toBeInTheDocument();
-
-    rerender(
-      <MessageBubble
-        message={msg({ role: 'assistant', content: '', status: 'streaming' })}
-        streamPhase="thinking"
-        canRegenerate={false}
-        onRetry={vi.fn()}
-        onRegenerate={vi.fn()}
-      />,
-    );
-    // 第二轮思考 phase 回 thinking：占位不消失（工具轮窗口不再闪现又消失）
-    expect(screen.getByLabelText('助手正在思考')).toBeInTheDocument();
+    // 占位已丢弃：思考/等工具/正文加载各阶段正文卡一律不渲染（由思考面板与工具轨迹填充）
+    for (const phase of ['thinking', 'waiting-body', 'answering'] as const) {
+      rerender(
+        <MessageBubble
+          message={msg({ role: 'assistant', content: '', status: 'streaming' })}
+          streamPhase={phase}
+          canRegenerate={false}
+          onRetry={vi.fn()}
+          onRegenerate={vi.fn()}
+        />,
+      );
+      expect(screen.queryByLabelText('助手正在思考')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('助手正在生成回答')).not.toBeInTheDocument();
+    }
   });
 
   it('流式期间渐显只作用于尾部段落，代码块内不生成渐显字符', () => {
