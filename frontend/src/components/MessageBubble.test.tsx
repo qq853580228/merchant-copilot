@@ -77,6 +77,107 @@ describe('<MessageBubble />', () => {
     expect(screen.queryByLabelText('参考来源')).not.toBeInTheDocument();
   });
 
+  it('思考完成即折叠思考面板，正文首字到达即折叠参考来源', () => {
+    const references = [
+      {
+        documentId: 1,
+        sourcePath: 'docs/q2-report.pdf',
+        chunkIndex: 3,
+        content: '华东区二季度利润环比下降 12%',
+        score: 0.87,
+      },
+    ];
+    const props = { canRegenerate: false, onRetry: vi.fn(), onRegenerate: vi.fn() };
+    const { rerender } = render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+          reasoning: '先核对数据口径',
+          references,
+        })}
+        streamPhase="thinking"
+        {...props}
+      />,
+    );
+    expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
+
+    // 思考静默完成（waiting-body）：思考面板即折；正文未到，参考来源仍展开
+    rerender(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+          reasoning: '先核对数据口径',
+          references,
+        })}
+        streamPhase="waiting-body"
+        {...props}
+      />,
+    );
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(false);
+    expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
+
+    // 正文首字到达：参考来源即折，不等 done
+    rerender(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '利润下滑来自华东区。',
+          status: 'streaming',
+          reasoning: '先核对数据口径',
+          references,
+        })}
+        streamPhase="waiting-body"
+        {...props}
+      />,
+    );
+    expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(false);
+  });
+
+  it('用户手动切换参考来源后，自动折叠不再接管', () => {
+    const references = [
+      {
+        documentId: 1,
+        sourcePath: 'docs/q2-report.pdf',
+        chunkIndex: 3,
+        content: '华东区二季度利润环比下降 12%',
+        score: 0.87,
+      },
+    ];
+    const props = { canRegenerate: false, onRetry: vi.fn(), onRegenerate: vi.fn() };
+    const { rerender } = render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '', status: 'streaming', references })}
+        {...props}
+      />,
+    );
+    expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
+
+    // 正文首字到达自动折叠
+    rerender(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '正文开始', status: 'streaming', references })}
+        {...props}
+      />,
+    );
+    const folded = screen.getByLabelText('参考来源') as HTMLDetailsElement;
+    expect(folded.open).toBe(false);
+
+    // 用户手动点开（接管），正文继续增长不再被自动折叠
+    fireEvent.click(folded.querySelector('summary')!);
+    rerender(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '正文开始且继续增长', status: 'streaming', references })}
+        {...props}
+      />,
+    );
+    expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
+  });
+
   it('助手 footer 提供点赞点踩，更多菜单含删除与举报', async () => {
     render(
       <MessageBubble

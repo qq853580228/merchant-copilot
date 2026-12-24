@@ -75,7 +75,8 @@ export const MessageBubble = memo(function MessageBubble({
   /**
    * 思考过程面板的开合由 React 接管（原实现把 open 直接绑在 isStreaming 上：
    * 流式期间用户点击会被下一次重渲染顶回，生成结束又被强制收起）。
-   * 规则：思考阶段默认展开、生成结束默认收起；用户手动切换后不再自动接管。
+   * 规则：思考阶段默认展开，思考完成（waiting-body）或正文首字到达即收起，
+   * 生成结束兜底收起；用户手动切换后不再自动接管。
    * hooks 须位于用户消息早返回之前，状态推导在此内联。
    */
   const assistantStreaming = message.status === 'streaming' || message.status === 'pending';
@@ -95,14 +96,16 @@ export const MessageBubble = memo(function MessageBubble({
   );
   const handleReport = () => setReportOpen(true);
 
-  const [reasoningOpen, setReasoningOpen] = useState(() => assistantStreaming && !message.content);
+  const [reasoningOpen, setReasoningOpen] = useState(
+    () => assistantStreaming && !message.content && streamPhase !== 'waiting-body',
+  );
   const reasoningUserToggledRef = useRef(false);
   const reasoningDetailsRef = useRef<HTMLDetailsElement | null>(null);
   useEffect(() => {
     if (reasoningUserToggledRef.current) return;
-    if (assistantStreaming && !message.content) setReasoningOpen(true);
-    else if (!assistantStreaming) setReasoningOpen(false);
-  }, [assistantStreaming, message.content]);
+    if (assistantStreaming && !message.content && streamPhase !== 'waiting-body') setReasoningOpen(true);
+    else if (streamPhase === 'waiting-body' || message.content || !assistantStreaming) setReasoningOpen(false);
+  }, [assistantStreaming, message.content, streamPhase]);
   // 面板挂载后同步原生 toggle 事件（React 设置 open 也会触发，值相同无副作用）
   useEffect(() => {
     if (!hasReasoningPanel) return;
@@ -113,14 +116,14 @@ export const MessageBubble = memo(function MessageBubble({
     return () => details.removeEventListener('toggle', handleToggle);
   }, [hasReasoningPanel]);
 
-  /** 参考来源开合：流式开始默认展开、done 默认收起，用户手动切换后不再接管 */
-  const [referencesOpen, setReferencesOpen] = useState(() => assistantStreaming);
+  /** 参考来源开合：流式开始默认展开、正文首字到达即收起，用户手动切换后不再接管 */
+  const [referencesOpen, setReferencesOpen] = useState(() => assistantStreaming && !message.content);
   const referencesUserToggledRef = useRef(false);
   const referencesDetailsRef = useRef<HTMLDetailsElement | null>(null);
   useEffect(() => {
     if (referencesUserToggledRef.current) return;
-    setReferencesOpen(assistantStreaming);
-  }, [assistantStreaming]);
+    setReferencesOpen(assistantStreaming && !message.content);
+  }, [assistantStreaming, message.content]);
   useEffect(() => {
     if (references.length === 0) return;
     const details = referencesDetailsRef.current;
