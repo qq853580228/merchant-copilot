@@ -247,8 +247,7 @@ export const MessageBubble = memo(function MessageBubble({
               <ReferenceCitation
                 key={`${reference.documentId}-${reference.chunkIndex}-${index}`}
                 reference={reference}
-                length={references.length}
-                index={index}
+                isLastItem={index === references.length - 1}
               />
             ))}
           </details>
@@ -266,7 +265,7 @@ export const MessageBubble = memo(function MessageBubble({
               }}
             >
               <BulbOutlined />
-              <em>
+              <em className={isStreaming && streamPhase !== 'waiting-body' ? 'thinking-sweep' : undefined}>
                 {isStreaming
                   ? '正在思考'
                   : message.reasoningMs !== undefined && message.reasoningMs !== null

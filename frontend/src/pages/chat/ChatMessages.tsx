@@ -87,16 +87,27 @@ export function ChatMessages({
     }
   }, [displayItems]);
 
-  // 仅流式输出中/未完成的回答允许重新生成；保持引用稳定以避免气泡重复渲染
+  // 展示列表中最后一条 AI 回答：仅它允许重新生成（取 id 保证回调引用稳定）
+  let lastAssistantId: string | null = null;
+  for (let index = displayItems.length - 1; index >= 0; index -= 1) {
+    const item = displayItems[index];
+    if (item.type === 'message' && item.message.role === 'assistant') {
+      lastAssistantId = item.message.id;
+      break;
+    }
+  }
+
+  // 仅最后一条未终结的 AI 回答允许重新生成；保持引用稳定以避免气泡重复渲染
   const canRegenerateMessage = useCallback(
     (message: Message) =>
       !activeStream &&
+      message.id === lastAssistantId &&
       message.role === 'assistant' &&
       message.status !== 'pending' &&
       message.status !== 'streaming' &&
       message.status !== 'error' &&
       message.status !== 'failed',
-    [activeStream],
+    [activeStream, lastAssistantId],
   );
 
   /** 每行最近一次实测行高（key → px）：换 id 补种与未测量行估算的依据 */

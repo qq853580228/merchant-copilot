@@ -384,7 +384,7 @@
 }
 
 .reasoning-panel {
-  margin: 6px 0;
+  margin-bottom: 6px;
   background: #f8f9fd;
   border: 1px solid #e6eaf4;
   border-radius: 10px;
@@ -414,6 +414,23 @@
 .reasoning-panel summary em {
   color: #98a2b5;
   font-style: normal;
+}
+
+/* 思考中：与 .thinking-state em 同款流光扫过（复用 thinking-sweep 关键帧） */
+.reasoning-panel summary em.thinking-sweep {
+  background: linear-gradient(
+    90deg,
+    #98a2b5 0%,
+    #98a2b5 40%,
+    #c5d0ef 50%,
+    #98a2b5 60%,
+    #98a2b5 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thinking-sweep 1.5s linear infinite;
 }
 
 /* 展开/收起指示箭头：收起朝右，展开后旋转 90° 朝下 */

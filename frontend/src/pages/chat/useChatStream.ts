@@ -12,6 +12,7 @@ import {
   appendStreamingContent,
   deleteStreamingContent,
   getStreamingContent,
+  markStreamingWaiting,
 } from '@/store/streamingMessage';
 import type { Message, MessagePage, StreamDone, StreamMeta } from '@/types';
 import {
@@ -208,6 +209,9 @@ export function useChatStream({
             error: typeof parsed.error === 'string' ? parsed.error : null,
           };
           setToolCalls((prev) => ({ ...prev, [assistantId]: [...(prev[assistantId] ?? []), entry] }));
+          // 按事件类型切阶段：先冲刷缓冲的 reasoning 再切 waiting-body，避免被后到的推理顶回
+          flushPendingDeltas();
+          markStreamingWaiting(assistantId);
         } catch {
           // 畸形 JSON：静默忽略，文本流照常
         }
@@ -281,9 +285,18 @@ export function useChatStream({
     const { conversationId, assistantId } = stream;
     finalizeStreamContent(conversationId, assistantId);
     if (result) {
+      // 消息 id 换成服务端 id 时，本地 toolCalls 的键同步迁移，否则轨迹查不到即消失
+      const finalId = result.messageId || assistantId;
+      if (finalId !== assistantId) {
+        setToolCalls((prev) => {
+          if (!(assistantId in prev)) return prev;
+          const { [assistantId]: entries, ...rest } = prev;
+          return { ...rest, [finalId]: entries };
+        });
+      }
       updateMessage(conversationId, assistantId, (item) => ({
         ...item,
-        id: result.messageId || item.id,
+        id: finalId,
         status: result.status || 'done',
         durationMs: result.durationMs,
         ttftMs: result.ttftMs,

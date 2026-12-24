@@ -7,12 +7,13 @@ import '@/styles/ai-widgets.css';
 
 interface ReferenceCitationProps {
   reference: RagReference;
+  isLastItem: boolean;
 }
 
 /** RAG 答案溯源：来源行可展开/收起，正文按 Markdown 渲染原文片段 */
-export function ReferenceCitation({ reference }: ReferenceCitationProps) {
+export function ReferenceCitation({ reference, isLastItem }: ReferenceCitationProps) {
   return (
-    <details className="rag-reference">
+    <details className="rag-reference" style={{marginBottom: isLastItem ? '6px' : 0}}>
       <summary>
         <RightOutlined className="rag-reference-arrow" aria-hidden />
         <span className="rag-reference-title">
