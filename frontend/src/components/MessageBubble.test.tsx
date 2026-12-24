@@ -77,7 +77,7 @@ describe('<MessageBubble />', () => {
     expect(screen.queryByLabelText('参考来源')).not.toBeInTheDocument();
   });
 
-  it('思考完成即折叠思考面板，正文首字到达即折叠参考来源', () => {
+  it('正文出现才折叠思考面板，正文首字到达即折叠参考来源', () => {
     const references = [
       {
         documentId: 1,
@@ -121,7 +121,7 @@ describe('<MessageBubble />', () => {
     expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
     expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
 
-    // reasoning_end 到达（answering）：思考完全结束，面板即折；正文未到，参考来源仍展开
+    // reasoning_end 到达（answering）：正文未到不折叠（避免工具轮后重开闪烁），参考来源仍展开
     rerender(
       <MessageBubble
         message={msg({
@@ -135,10 +135,10 @@ describe('<MessageBubble />', () => {
         {...props}
       />,
     );
-    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(false);
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
     expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
 
-    // 正文未出、工具轮后新一轮思考（phase 回 thinking）：思考卡重新展开
+    // 工具轮后新一轮思考（phase 回 thinking）：面板保持展开，无折叠-重开闪烁
     rerender(
       <MessageBubble
         message={msg({

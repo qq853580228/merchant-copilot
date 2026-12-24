@@ -78,8 +78,8 @@ export const MessageBubble = memo(function MessageBubble({
   /**
    * 思考过程面板的开合由 React 接管（原实现把 open 直接绑在 isStreaming 上：
    * 流式期间用户点击会被下一次重渲染顶回，生成结束又被强制收起）。
-   * 规则：思考阶段默认展开，reasoning_end（phase=answering）或正文首字到达即收起，
-   * 生成结束兜底收起；用户手动切换后不再自动接管。
+   * 规则：正文首字到达即收起，生成结束兜底收起；reasoning_end 不折叠（避免工具轮重开闪烁），
+   * 用户手动切换后不再自动接管。
    * hooks 须位于用户消息早返回之前，状态推导在此内联。
    */
   const assistantStreaming = message.status === 'streaming' || message.status === 'pending';
@@ -100,7 +100,7 @@ export const MessageBubble = memo(function MessageBubble({
   const handleReport = () => setReportOpen(true);
 
   const [reasoningOpen, setReasoningOpen] = useState(
-    () => assistantStreaming && !message.content && streamPhase !== 'answering',
+    () => assistantStreaming && !message.content,
   );
   const reasoningUserToggledRef = useRef(false);
   const reasoningDetailsRef = useRef<HTMLDetailsElement | null>(null);
@@ -108,7 +108,7 @@ export const MessageBubble = memo(function MessageBubble({
     if (reasoningUserToggledRef.current) return;
     if (!assistantStreaming) {
       setReasoningOpen(false);
-    } else if (streamPhase === 'answering' || message.content) {
+    } else if (message.content) {
       setReasoningOpen(false);
     } else if (streamPhase === 'thinking') {
       setReasoningOpen(true);
