@@ -39,6 +39,8 @@ interface MessageBubbleProps {
   toolEntries?: ToolCallEntry[];
   /** 流式 store 的推理静默阶段；非流式行不传（思考态隐藏/占位显示据此判定） */
   streamPhase?: 'thinking' | 'waiting-body' | 'answering' | null;
+  /** 流式 store 的 reasoning 在途标记；answering 期间据此区分正文输出与第二轮思考追加 */
+  streamReasoningActive?: boolean;
 }
 
 export const MessageBubble = memo(function MessageBubble({
@@ -56,6 +58,7 @@ export const MessageBubble = memo(function MessageBubble({
   onPreviewAttachment,
   toolEntries,
   streamPhase = null,
+  streamReasoningActive = false,
 }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -272,9 +275,19 @@ export const MessageBubble = memo(function MessageBubble({
               }}
             >
               <BulbOutlined />
-              <em className={isStreaming && streamPhase !== 'waiting-body' ? 'thinking-sweep' : undefined}>
+              <em
+                className={
+                  isStreaming &&
+                  streamPhase !== 'waiting-body' &&
+                  (streamPhase !== 'answering' || streamReasoningActive)
+                    ? 'thinking-sweep'
+                    : undefined
+                }
+              >
                 {isStreaming
-                  ? '正在思考'
+                  ? streamPhase === 'answering' && !streamReasoningActive
+                    ? '已完成'
+                    : '正在思考'
                   : message.reasoningMs !== undefined && message.reasoningMs !== null
                     ? `已思考 ${formatDuration(message.reasoningMs)}`
                     : '已完成'}

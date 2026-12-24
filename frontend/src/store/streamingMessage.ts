@@ -12,6 +12,8 @@ export interface StreamingMessageContent {
   reasoning: string;
   /** 输出类型阶段：thinking 思考中；waiting-body 等工具；answering 思考已结束（reasoning_end）正文未到 */
   phase: 'thinking' | 'waiting-body' | 'answering';
+  /** reasoning 增量在途：reasoning_end 或正文增量到达即 false（区分第一轮正文输出与第二轮思考追加） */
+  reasoningActive: boolean;
 }
 
 const entries = new Map<string, StreamingMessageContent>();
@@ -54,8 +56,9 @@ export function markStreamingWaiting(messageId: string): void {
 /** reasoning_end 事件到达：思考完全结束，切 answering（正文加载态），并刷新行高与滚动 */
 export function markReasoningEnded(messageId: string): void {
   const entry = entries.get(messageId);
-  if (!entry || entry.phase === 'answering') return;
-  entries.set(messageId, { ...entry, phase: 'answering' });
+  if (!entry) return;
+  if (entry.phase === 'answering' && !entry.reasoningActive) return;
+  entries.set(messageId, { ...entry, phase: 'answering', reasoningActive: false });
   notify(messageId);
   queueMicrotask(() => {
     streamMeasureHook.current?.();
@@ -72,11 +75,13 @@ export function appendStreamingContent(
     content: '',
     reasoning: '',
     phase: 'thinking' as const,
+    reasoningActive: false,
   };
   entries.set(messageId, {
     content: patch.content ? previous.content + patch.content : previous.content,
     reasoning: patch.reasoning ? previous.reasoning + patch.reasoning : previous.reasoning,
     phase: patch.reasoning && !previous.content ? 'thinking' : previous.phase,
+    reasoningActive: patch.content ? false : patch.reasoning ? true : previous.reasoningActive,
   });
   notify(messageId);
   queueMicrotask(() => {

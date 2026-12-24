@@ -172,6 +172,46 @@ describe('<MessageBubble />', () => {
     expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(false);
   });
 
+  it('面板标题随流式阶段切换：正文输出已完成，第二轮思考在途回到正在思考', () => {
+    const props = { canRegenerate: false, onRetry: vi.fn(), onRegenerate: vi.fn() };
+    const { rerender } = render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '利润下滑来自华东区。',
+          status: 'streaming',
+          reasoning: '先核对数据口径',
+        })}
+        streamPhase="answering"
+        {...props}
+      />,
+    );
+    // 第一轮 reasoning_end 后正文输出：标题已完成，无流光
+    expect(screen.getByText('已完成')).toBeInTheDocument();
+    expect(
+      (document.querySelector('.reasoning-panel summary em') as HTMLElement).className,
+    ).not.toContain('thinking-sweep');
+
+    // 第二轮 reasoning 增量在途：折叠卡标题回到正在思考，恢复流光
+    rerender(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '利润下滑来自华东区。',
+          status: 'streaming',
+          reasoning: '先核对数据口径，再拉取工具结果',
+        })}
+        streamPhase="answering"
+        streamReasoningActive
+        {...props}
+      />,
+    );
+    expect(screen.getByText('正在思考')).toBeInTheDocument();
+    expect(
+      (document.querySelector('.reasoning-panel summary em') as HTMLElement).className,
+    ).toContain('thinking-sweep');
+  });
+
   it('用户手动切换参考来源后，自动折叠不再接管', () => {
     const references = [
       {

@@ -110,6 +110,7 @@ export const MessageListItem = memo(function MessageListItem({
           error={failures?.[item.id]}
           toolEntries={toolEntries}
           streamPhase={streamContent?.phase ?? null}
+          streamReasoningActive={streamContent?.reasoningActive ?? false}
           canRegenerate={false}
           segment={display.segment}
           showFooter={false}
