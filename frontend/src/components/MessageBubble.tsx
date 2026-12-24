@@ -38,7 +38,7 @@ interface MessageBubbleProps {
   /** 本条助手消息的工具调用轨迹；未传入时不渲染轨迹条 */
   toolEntries?: ToolCallEntry[];
   /** 流式 store 的推理静默阶段；非流式行不传（思考态隐藏/占位显示据此判定） */
-  streamPhase?: 'thinking' | 'waiting-body' | null;
+  streamPhase?: 'thinking' | 'waiting-body' | 'answering' | null;
 }
 
 export const MessageBubble = memo(function MessageBubble({
@@ -75,7 +75,7 @@ export const MessageBubble = memo(function MessageBubble({
   /**
    * 思考过程面板的开合由 React 接管（原实现把 open 直接绑在 isStreaming 上：
    * 流式期间用户点击会被下一次重渲染顶回，生成结束又被强制收起）。
-   * 规则：思考阶段默认展开，思考完成（waiting-body）或正文首字到达即收起，
+   * 规则：思考阶段默认展开，reasoning_end（phase=answering）或正文首字到达即收起，
    * 生成结束兜底收起；用户手动切换后不再自动接管。
    * hooks 须位于用户消息早返回之前，状态推导在此内联。
    */
@@ -97,10 +97,10 @@ export const MessageBubble = memo(function MessageBubble({
   const handleReport = () => setReportOpen(true);
 
   const [reasoningOpen, setReasoningOpen] = useState(
-    () => assistantStreaming && !message.content && streamPhase !== 'waiting-body',
+    () => assistantStreaming && !message.content && streamPhase !== 'answering',
   );
   const reasoningUserToggledRef = useRef(false);
-  /** 一轮生成内自动折叠后不再自动展开：tool_call 切 waiting-body 收起后，推理恢复不顶开 */
+  /** 一轮生成内自动折叠后不再自动展开：reasoning_end 收起后，后续轮次推理恢复不顶开 */
   const reasoningAutoFoldedRef = useRef(false);
   const reasoningDetailsRef = useRef<HTMLDetailsElement | null>(null);
   useEffect(() => {
@@ -108,7 +108,7 @@ export const MessageBubble = memo(function MessageBubble({
     if (!assistantStreaming) {
       setReasoningOpen(false);
       reasoningAutoFoldedRef.current = false;
-    } else if (streamPhase === 'waiting-body' || message.content) {
+    } else if (streamPhase === 'answering' || message.content) {
       setReasoningOpen(false);
       reasoningAutoFoldedRef.current = true;
     } else if (!reasoningAutoFoldedRef.current) {
@@ -203,7 +203,9 @@ export const MessageBubble = memo(function MessageBubble({
   const isStopped = message.status === 'stopped' || message.status === 'cancelled';
   // 占位只认本地活跃流的静默阶段：报错/停止后条目已删（phase 归空），回源拉回的假 streaming 也无条目
   const showThinkingPlaceholder =
-    isStreaming && !message.content && streamPhase === 'waiting-body';
+    isStreaming &&
+    !message.content &&
+    (streamPhase === 'waiting-body' || streamPhase === 'answering');
   const showMetrics =
     message.model ||
     message.ttftMs !== undefined ||
@@ -291,6 +293,7 @@ export const MessageBubble = memo(function MessageBubble({
           content={message.content}
           isStreaming={isStreaming}
           placeholder={showThinkingPlaceholder}
+          loading={streamPhase === 'answering'}
         />
 
         {isFailed && <MessageErrorAlert message={message} error={error} onRetry={onRetry} />}

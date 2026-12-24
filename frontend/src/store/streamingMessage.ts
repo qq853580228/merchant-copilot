@@ -10,8 +10,8 @@
 export interface StreamingMessageContent {
   content: string;
   reasoning: string;
-  /** 输出类型阶段：thinking 最近事件为 reasoning；waiting-body 最近事件为 tool_call 且正文未到 */
-  phase: 'thinking' | 'waiting-body';
+  /** 输出类型阶段：thinking 思考中；waiting-body 等工具；answering 思考已结束（reasoning_end）正文未到 */
+  phase: 'thinking' | 'waiting-body' | 'answering';
 }
 
 const entries = new Map<string, StreamingMessageContent>();
@@ -44,6 +44,18 @@ export function markStreamingWaiting(messageId: string): void {
   const entry = entries.get(messageId);
   if (!entry || entry.content || entry.phase === 'waiting-body') return;
   entries.set(messageId, { ...entry, phase: 'waiting-body' });
+  notify(messageId);
+  queueMicrotask(() => {
+    streamMeasureHook.current?.();
+    streamScrollHook.current?.();
+  });
+}
+
+/** reasoning_end 事件到达：思考完全结束，切 answering（正文加载态），并刷新行高与滚动 */
+export function markReasoningEnded(messageId: string): void {
+  const entry = entries.get(messageId);
+  if (!entry || entry.phase === 'answering') return;
+  entries.set(messageId, { ...entry, phase: 'answering' });
   notify(messageId);
   queueMicrotask(() => {
     streamMeasureHook.current?.();

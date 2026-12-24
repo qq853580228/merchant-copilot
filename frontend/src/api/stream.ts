@@ -45,6 +45,8 @@ interface StreamMessageOptions {
   signal: AbortSignal;
   onMeta: (meta: StreamMeta) => void;
   onReasoning: (content: string) => void;
+  /** reasoning_end 到达：思考完全结束（无载荷） */
+  onReasoningEnd?: () => void;
   onDelta: (content: string) => void;
   /** tool_call 原样透传（不做解析），由 useChatStream 收集并兜底解析失败 */
   onToolCall?: (raw: string) => void;
@@ -100,6 +102,8 @@ async function fetchWithAuth(url: string, init: RequestInit, retried = false): P
 interface StreamEventHandlers {
   onMeta: (meta: StreamMeta) => void;
   onReasoning: (reasoning: string) => void;
+  /** reasoning_end 到达：思考完全结束（无载荷） */
+  onReasoningEnd?: () => void;
   onDelta: (content: string) => void;
   /** tool_call 原样透传（不做解析），由 useChatStream 收集并兜底解析失败 */
   onToolCall?: (raw: string) => void;
@@ -108,6 +112,7 @@ interface StreamEventHandlers {
 function createStreamEventHandler({
   onMeta,
   onReasoning,
+  onReasoningEnd,
   onDelta,
   onToolCall,
 }: StreamEventHandlers): (event: SseEvent) => StreamDone | null {
@@ -118,6 +123,10 @@ function createStreamEventHandler({
     }
     if (event.event === STREAM_EVENT.REASONING) {
       onReasoning(decodeEvent<{ content: string }>(event).content);
+      return null;
+    }
+    if (event.event === 'reasoning_end') {
+      onReasoningEnd?.();
       return null;
     }
     if (event.event === STREAM_EVENT.DELTA) {
@@ -184,6 +193,7 @@ export async function streamConversationMessage({
   signal,
   onMeta,
   onReasoning,
+  onReasoningEnd,
   onDelta,
   onToolCall,
 }: StreamMessageOptions): Promise<StreamDone> {
@@ -214,7 +224,7 @@ export async function streamConversationMessage({
 
   const result = await readSseStream(
     response,
-    createStreamEventHandler({ onMeta, onReasoning, onDelta, onToolCall }),
+    createStreamEventHandler({ onMeta, onReasoning, onReasoningEnd, onDelta, onToolCall }),
   );
   if (result) return result;
   throw new StreamRequestError('连接在回答完成前中断，请重试。', undefined, true);
@@ -235,6 +245,7 @@ export async function resumeConversationStream({
   signal,
   onMeta,
   onReasoning,
+  onReasoningEnd,
   onDelta,
   onToolCall,
 }: ResumeStreamOptions): Promise<StreamDone | null> {
@@ -251,5 +262,5 @@ export async function resumeConversationStream({
     );
   }
 
-  return readSseStream(response, createStreamEventHandler({ onMeta, onReasoning, onDelta, onToolCall }));
+  return readSseStream(response, createStreamEventHandler({ onMeta, onReasoning, onReasoningEnd, onDelta, onToolCall }));
 }

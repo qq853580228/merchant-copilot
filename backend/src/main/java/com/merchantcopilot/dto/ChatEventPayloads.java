@@ -21,6 +21,14 @@ public class ChatEventPayloads {
     public record Reasoning(String content) {
     }
 
+    /** 思考开始标记（无载荷）：首个 reasoning 增量前发送 */
+    public record ReasoningStart() {
+    }
+
+    /** 思考结束标记（无载荷）：思考完全结束时发送，前端据此折叠思考面板 */
+    public record ReasoningEnd() {
+    }
+
     /** 正文片段增量（去重处理后） */
     public record Delta(String content) {
     }

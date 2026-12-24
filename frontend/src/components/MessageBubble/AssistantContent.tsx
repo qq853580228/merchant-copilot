@@ -11,6 +11,8 @@ interface AssistantContentProps {
   isStreaming: boolean;
   /** 思考结束、正文未到的流光占位；正文与占位皆无时整卡不渲染 */
   placeholder?: boolean;
+  /** 思考已结束的正文加载态（true 显示「正在生成回答」，否则为思考态文案） */
+  loading?: boolean;
 }
 
 const remarkPlugins = [remarkGfm, remarkCjkFriendly];
@@ -21,6 +23,7 @@ export function AssistantContent({
   content,
   isStreaming,
   placeholder = false,
+  loading = false,
 }: AssistantContentProps) {
   const rehypePlugins = isStreaming
     ? [rehypeHighlight, rehypeStreamFade]
@@ -58,8 +61,8 @@ export function AssistantContent({
           </ReactMarkdown>
         </div>
       ) : (
-        <div className="thinking-state" aria-label="助手正在思考">
-          <em>正在梳理经营思路</em>
+        <div className="thinking-state" aria-label={loading ? '助手正在生成回答' : '助手正在思考'}>
+          <em>{loading ? '正在生成回答' : '正在梳理经营思路'}</em>
         </div>
       )}
     </div>

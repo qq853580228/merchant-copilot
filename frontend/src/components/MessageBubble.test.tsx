@@ -104,7 +104,7 @@ describe('<MessageBubble />', () => {
     expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
     expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
 
-    // 思考静默完成（waiting-body）：思考面板即折；正文未到，参考来源仍展开
+    // 思考未结束（waiting-body 等工具）：思考面板不折；正文未到，参考来源仍展开
     rerender(
       <MessageBubble
         message={msg({
@@ -115,6 +115,23 @@ describe('<MessageBubble />', () => {
           references,
         })}
         streamPhase="waiting-body"
+        {...props}
+      />,
+    );
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
+    expect((screen.getByLabelText('参考来源') as HTMLDetailsElement).open).toBe(true);
+
+    // reasoning_end 到达（answering）：思考完全结束，面板即折；正文未到，参考来源仍展开
+    rerender(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+          reasoning: '先核对数据口径',
+          references,
+        })}
+        streamPhase="answering"
         {...props}
       />,
     );
@@ -131,7 +148,7 @@ describe('<MessageBubble />', () => {
           reasoning: '先核对数据口径',
           references,
         })}
-        streamPhase="waiting-body"
+        streamPhase="answering"
         {...props}
       />,
     );

@@ -73,7 +73,7 @@ class ChatServiceTest {
         assertThat(metaEnv.data()).isEqualTo(
                 new ChatEventPayloads.Meta(MESSAGE_ID, "user-message-id", "demo-merchant-copilot"));
         assertThat(events.subList(1, events.size() - 1))
-                .allSatisfy(event -> assertThat(event.event()).isIn("delta", "reasoning"));
+                .allSatisfy(event -> assertThat(event.event()).isIn("delta", "reasoning", "reasoning_start", "reasoning_end"));
         assertThat(events).anySatisfy(event -> assertThat(event.event()).isEqualTo("reasoning"));
         String answer = events.stream()
                 .filter(event -> "delta".equals(event.event()))

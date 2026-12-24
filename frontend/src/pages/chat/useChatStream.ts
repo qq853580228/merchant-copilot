@@ -13,6 +13,7 @@ import {
   deleteStreamingContent,
   getStreamingContent,
   markStreamingWaiting,
+  markReasoningEnded,
 } from '@/store/streamingMessage';
 import type { Message, MessagePage, StreamDone, StreamMeta } from '@/types';
 import {
@@ -188,6 +189,11 @@ export function useChatStream({
     return {
       onReasoning: guardFor(assistantId, (reasoning: string) => {
         enqueueStreamDelta(conversationId, assistantId, { reasoning });
+      }),
+      // 思考结束：先冲刷缓冲的 reasoning 再标记，避免末段推理晚于 end 落进 store
+      onReasoningEnd: guardFor(assistantId, () => {
+        flushPendingDeltas();
+        markReasoningEnded(assistantId);
       }),
       onDelta: guardFor(assistantId, (delta: string) => {
         if (delta.length > 0) performance.mark('sse-first-chunk');

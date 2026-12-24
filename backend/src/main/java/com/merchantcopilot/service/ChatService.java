@@ -270,6 +270,9 @@ public class ChatService {
      */
     private Flux<ServerSentEvent<Object>> streamRound(List<ModelMessage> context, ChatStreamState state, int round) {
         state.beginRound();
+        // 思考起止标记（每轮独立）：首个 reasoning 增量前发 start，正文首字或轮末发 end
+        final boolean[] reasoningStarted = {false};
+        final boolean[] reasoningEnded = {false};
         return Flux.defer(() -> chatModelClient.stream(context, state.model, state.thinking, state.toolCallbacks))
                 .onErrorResume(ex -> {
                     if (state.toolCallbacks.isEmpty()) {
@@ -285,18 +288,35 @@ public class ChatService {
                 .map(this::filterTone)
                 .doOnNext(state::capture)
                 .flatMapIterable(chunk -> {
-                    List<ServerSentEvent<Object>> events = new ArrayList<>(2);
+                    List<ServerSentEvent<Object>> events = new ArrayList<>(3);
                     String reasoning = state.reasoningDelta(chunk.reasoning());
                     if (reasoning != null) {
+                        if (!reasoningStarted[0]) {
+                            reasoningStarted[0] = true;
+                            events.add(event("reasoning_start", new ChatEventPayloads.ReasoningStart()));
+                        }
                         events.add(event("reasoning", new ChatEventPayloads.Reasoning(reasoning)));
                     }
                     if (chunk.content() != null && !chunk.content().isEmpty()) {
+                        if (reasoningStarted[0] && !reasoningEnded[0]) {
+                            reasoningEnded[0] = true;
+                            events.add(event("reasoning_end", new ChatEventPayloads.ReasoningEnd()));
+                        }
                         events.add(event("delta", new ChatEventPayloads.Delta(chunk.content())));
                     }
                     return events;
                 })
                 .doOnNext(e -> publishToStreamTask(state.conversationId, List.of(e)))
-                .concatWith(Flux.defer(() -> nextStep(context, state, round)));
+                .concatWith(Flux.defer(() -> {
+                    // 轮末兜底：思考未随正文收尾（如推理后直接进工具轮）补发 end 再进下一轮
+                    if (reasoningStarted[0] && !reasoningEnded[0]) {
+                        reasoningEnded[0] = true;
+                        ServerSentEvent<Object> end = event("reasoning_end", new ChatEventPayloads.ReasoningEnd());
+                        publishToStreamTask(state.conversationId, List.of(end));
+                        return Flux.just(end).concatWith(nextStep(context, state, round));
+                    }
+                    return nextStep(context, state, round);
+                }));
     }
 
     /** 轮次结束分支：执行工具进入下一轮，或收尾（done 事件 + 终态落库） */
