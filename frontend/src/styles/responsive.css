@@ -320,7 +320,9 @@
   .assistant-body > .reasoning-panel,
   .assistant-body > .assistant-content,
   .assistant-body > .message-error,
-  .assistant-body > .message-footer {
+  .assistant-body > .message-footer,
+  .assistant-body > .tool-call-trace,
+  .assistant-body > .rag-references {
     grid-column: 1 / -1;
   }
 
