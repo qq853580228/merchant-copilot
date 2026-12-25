@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, DatePicker, Form, Input, message, Modal, Select, Space, Switch, Table } from 'antd';
+import { Button, DatePicker, Form, Input, message, Modal, Select, Space, Switch, Table, Tag } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { http, unwrap } from '@/api/http';
@@ -123,6 +123,19 @@ export function UsersPage() {
           style={{ minWidth: 220 }}
           options={(rolesQuery.data ?? []).map((role) => ({ value: role.code, label: role.name }))}
           onChange={(codes) => void updateRoles(record.id, codes)}
+          tagRender={(props) => {
+          // 只剩一项时，关闭按钮隐藏
+          const closable = value.length > 1;
+          return (
+            <Tag
+              closable={closable}
+              onClose={props.onClose}
+              style={{ marginRight: 3 }}
+            >
+              {props.label}
+            </Tag>
+          );
+        }}
         />
       ),
     },
