@@ -128,6 +128,12 @@ export function useChatStream({
         ...item,
         content: entry.content || item.content,
         reasoning: entry.reasoning || item.reasoning,
+        // 思考已结束但 done 未到（停止/失败）：补本地估算的思考耗时，服务端值随后到达会覆盖
+        ...(entry.reasoningEndedAt !== null &&
+        entry.reasoningStartedAt !== null &&
+        (item.reasoningMs === null || item.reasoningMs === undefined)
+          ? { reasoningMs: entry.reasoningEndedAt - entry.reasoningStartedAt }
+          : {}),
         // 只把 pending 提升为 streaming，绝不把终态改回生成中
         ...(item.status === 'pending' ? { status: 'streaming' } : {}),
       }));
@@ -334,9 +340,15 @@ export function useChatStream({
 
     // 先让服务端记录「用户主动停止」，再中断 SSE；请求失败也要中断连接
     const stopRequest = stream.serverMessageId
-      ? requestStopMessage(stream.conversationId, stream.serverMessageId).catch(() => undefined)
+      ? requestStopMessage(stream.conversationId, stream.serverMessageId)
       : Promise.resolve();
-    void stopRequest.finally(() => controller?.abort());
+    void stopRequest
+      .then(() => {
+        // 停止接口成功后服务端已写入思考耗时：拉取消息覆盖本地估算，与刷新后口径一致
+        void queryClient.invalidateQueries({ queryKey: messagesKey(stream.conversationId) });
+      })
+      .catch(() => undefined)
+      .finally(() => controller?.abort());
   }
 
   /**
@@ -367,8 +379,14 @@ export function useChatStream({
     if (!prepareStream()) return;
     const now = new Date().toISOString();
     const assistantId = replaceAssistantId || createClientMessageId();
-    // 重新生成复用消息 id：清掉上一世可能残留的流式条目，避免正文拼接错乱
+    // 重新生成复用消息 id：清掉上一世可能残留的流式条目与工具轨迹，避免正文/轨迹拼接错乱
     deleteStreamingContent(assistantId);
+    setToolCalls((prev) => {
+      if (!(assistantId in prev)) return prev;
+      const rest = { ...prev };
+      delete rest[assistantId];
+      return rest;
+    });
     const placeholder: Message = {
       id: assistantId,
       conversationId,

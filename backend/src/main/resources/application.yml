@@ -52,7 +52,7 @@ mybatis:
 app:
   ai:
     ollama:
-      default-chat-model: qwen2.5vl:3b
+      default-chat-model: qwen3:8b
     # 前端可切换的模型清单；默认模型由 spring.ai.openai.chat.model 决定
     models:
       # - id: qwen-plus

@@ -83,7 +83,10 @@ export const MessageBubble = memo(function MessageBubble({
    * hooks 须位于用户消息早返回之前，状态推导在此内联。
    */
   const assistantStreaming = message.status === 'streaming' || message.status === 'pending';
-  const hasReasoningPanel = message.reasoning !== undefined && message.reasoning !== null;
+  // 正文未到的流式窗口（含尚未收到首个推理增量）也展示面板，作为发送后的加载交互
+  const hasReasoningPanel =
+    (message.reasoning !== undefined && message.reasoning !== null) ||
+    (assistantStreaming && !message.content);
   const references = message.references ?? [];
 
   /** 消息级举报弹窗（AI 回答 / 用户消息共用） */
@@ -140,6 +143,18 @@ export const MessageBubble = memo(function MessageBubble({
     details.addEventListener('toggle', handleToggle);
     return () => details.removeEventListener('toggle', handleToggle);
   }, [references.length]);
+
+  /** 重新生成复用同一消息 id（组件不重挂载）：新流开始时清除上一世的用户接管标记，开合回默认展开 */
+  const prevAssistantStreamingRef = useRef(assistantStreaming);
+  useEffect(() => {
+    const started = !prevAssistantStreamingRef.current && assistantStreaming;
+    prevAssistantStreamingRef.current = assistantStreaming;
+    if (!started) return;
+    reasoningUserToggledRef.current = false;
+    referencesUserToggledRef.current = false;
+    setReasoningOpen(true);
+    setReferencesOpen(true);
+  }, [assistantStreaming]);
 
   async function handleCopy() {
     if (!message.content) return;
@@ -282,7 +297,9 @@ export const MessageBubble = memo(function MessageBubble({
                 {isStreaming
                   ? streamPhase === 'answering' && !streamReasoningActive
                     ? '已完成'
-                    : '正在思考'
+                    : message.reasoning
+                      ? '正在思考'
+                      : '正在分析'
                   : message.reasoningMs !== undefined && message.reasoningMs !== null
                     ? `已思考 ${formatDuration(message.reasoningMs)}`
                     : '已完成'}

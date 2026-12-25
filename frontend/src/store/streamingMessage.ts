@@ -14,6 +14,9 @@ export interface StreamingMessageContent {
   phase: 'thinking' | 'waiting-body' | 'answering';
   /** reasoning 增量在途：reasoning_end 或正文增量到达即 false（区分第一轮正文输出与第二轮思考追加） */
   reasoningActive: boolean;
+  /** 首个 reasoning 增量与末个 reasoning_end 的本地时间戳（ms）：done 未到（停止/失败）时估算思考耗时 */
+  reasoningStartedAt: number | null;
+  reasoningEndedAt: number | null;
 }
 
 const entries = new Map<string, StreamingMessageContent>();
@@ -58,7 +61,12 @@ export function markReasoningEnded(messageId: string): void {
   const entry = entries.get(messageId);
   if (!entry) return;
   if (entry.phase === 'answering' && !entry.reasoningActive) return;
-  entries.set(messageId, { ...entry, phase: 'answering', reasoningActive: false });
+  entries.set(messageId, {
+    ...entry,
+    phase: 'answering',
+    reasoningActive: false,
+    reasoningEndedAt: Date.now(),
+  });
   notify(messageId);
   queueMicrotask(() => {
     streamMeasureHook.current?.();
@@ -76,12 +84,19 @@ export function appendStreamingContent(
     reasoning: '',
     phase: 'thinking' as const,
     reasoningActive: false,
+    reasoningStartedAt: null,
+    reasoningEndedAt: null,
   };
   entries.set(messageId, {
     content: patch.content ? previous.content + patch.content : previous.content,
     reasoning: patch.reasoning ? previous.reasoning + patch.reasoning : previous.reasoning,
     phase: patch.reasoning && !previous.content ? 'thinking' : previous.phase,
     reasoningActive: patch.content ? false : patch.reasoning ? true : previous.reasoningActive,
+    reasoningStartedAt:
+      patch.reasoning && previous.reasoningStartedAt === null
+        ? Date.now()
+        : previous.reasoningStartedAt,
+    reasoningEndedAt: previous.reasoningEndedAt,
   });
   notify(messageId);
   queueMicrotask(() => {

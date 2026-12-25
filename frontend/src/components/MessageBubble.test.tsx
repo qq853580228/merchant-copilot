@@ -410,6 +410,21 @@ describe('<MessageBubble />', () => {
     }
   });
 
+  it('正文前加载交互：流式无正文时思考面板先展示正在分析问题', () => {
+    render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '', status: 'streaming', reasoning: null })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('正在分析问题…')).toBeInTheDocument();
+    // 未开始思考的加载窗口用中性文案：不思考模型不再自称「正在思考」后闪消
+    expect(screen.getByText('正在分析')).toBeInTheDocument();
+    expect(screen.queryByText('正在思考')).not.toBeInTheDocument();
+  });
+
   it('流式期间渐显只作用于尾部段落，代码块内不生成渐显字符', () => {
     render(
       <MessageBubble
