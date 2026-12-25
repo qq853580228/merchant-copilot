@@ -70,6 +70,11 @@ app:
     ollama:
       default-chat-model: ${AI_DEFAULT_MODEL:Qwen/Qwen3.5-4B}
     # 前端可切换的模型清单；默认模型由 spring.ai.openai.chat.model 决定
+    aitone:
+      enabled: true
+      temperature: 0.3
+      repetitionPenalty: 1.1
+      postFilterEnabled: true
     models:
       # - id: qwen-plus
       #   label: 通义千问 Plus
@@ -95,6 +100,8 @@ app:
       - id: Qwen/Qwen3.5-4B
         label: Qwen3.5-4B
         description: 硅基流动免费大模型，支持图片理解、工具调用
+        aitone:
+          enabled: true
   upload:
     # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）
     dir: ${UPLOAD_DIR:./data/uploads}
