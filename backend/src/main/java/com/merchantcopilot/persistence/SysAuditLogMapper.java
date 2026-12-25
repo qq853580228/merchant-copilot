@@ -38,8 +38,8 @@ public interface SysAuditLogMapper {
             SELECT COUNT(*) FROM sys_audit_log
             <where>
                 <if test="keyword != null and keyword != ''">username LIKE CONCAT('%', #{keyword}, '%')</if>
-                <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
-                <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
+                <if test="createdFrom != null">AND created_at &gt;= CAST(#{createdFrom} AS TIMESTAMP)</if>
+                <if test="createdTo != null">AND created_at &lt;= CAST(#{createdTo} AS TIMESTAMP)</if>
             </where>
             </script>
             """)
