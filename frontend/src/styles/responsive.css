@@ -317,12 +317,9 @@
     margin-top: 10px;
   }
 
-  .assistant-body > .reasoning-panel,
-  .assistant-body > .assistant-content,
-  .assistant-body > .message-error,
-  .assistant-body > .message-footer,
-  .assistant-body > .tool-call-trace,
-  .assistant-body > .rag-references {
+  /* 内容统一收进 assistant-main：grid 只放头像/标题/main 三件，新增子元素永不再漏占位 */
+  .assistant-body > .assistant-main,
+  .assistant-body > .message-error {
     grid-column: 1 / -1;
   }
 
