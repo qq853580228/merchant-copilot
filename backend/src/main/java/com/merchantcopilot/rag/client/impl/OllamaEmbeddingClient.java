@@ -2,6 +2,7 @@ package com.merchantcopilot.rag.client.impl;
 
 import java.util.Map;
 
+import org.springframework.util.StringUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -45,6 +46,14 @@ public class OllamaEmbeddingClient implements EmbeddingClient {
 
     public OllamaEmbeddingClient(AiProperties properties) {
         this.config = properties.getRag();
+
+        if (!StringUtils.hasText(config.getOllamaUrl())) {
+            throw new IllegalStateException(
+                    "app.ai.rag.ollama-url 未配置；"
+                            + "当 embedding-provider=ollama 时必须配置 Ollama 地址"
+            );
+        }
+
         this.restClient = RestClient.builder()
                 .baseUrl(config.getOllamaUrl())
                 .build();
@@ -52,6 +61,10 @@ public class OllamaEmbeddingClient implements EmbeddingClient {
 
     @Override
     public float[] embed(String text) {
+        if (!StringUtils.hasText(text)) {
+            throw new IllegalArgumentException("Embedding 文本不能为空");
+        }
+
         String body = restClient.post()
                 .uri("/api/embed")
                 .body(Map.of(

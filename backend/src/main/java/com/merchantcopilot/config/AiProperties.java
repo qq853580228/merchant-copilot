@@ -24,7 +24,9 @@ public class AiProperties {
     }
 
     public boolean contains(String modelId) {
-        return modelId != null && models.stream().anyMatch(option -> modelId.equals(option.getId()));
+        return modelId != null
+                && models.stream()
+                .anyMatch(option -> modelId.equals(option.getId()));
     }
 
     public Rag getRag() {
@@ -60,6 +62,7 @@ public class AiProperties {
     }
 
     public static class ModelOption {
+
         private String id;
         private String label;
         private String description;
@@ -89,38 +92,41 @@ public class AiProperties {
         }
     }
 
-    /** RAG 知识库：Ollama embedding + Qdrant 向量检索 */
+    /** RAG 知识库：Embedding + Qdrant 向量检索 */
     public static class Rag {
+
         private Boolean enabled = false;
 
         private String qdrantUrl = "http://localhost:6333";
         private String qdrantApiKey;
-        private String collectionName = "merchant_rag";
+        private String collectionName = "merchant_rag_bge_m3";
 
         /**
          * Embedding 提供方：
          * ollama / openai-compatible
          */
-        private String embeddingProvider = "ollama";
+        private String embeddingProvider = "openai-compatible";
 
         /**
          * OpenAI 兼容 Embedding 地址，例如：
          * https://api.siliconflow.cn/v1
          */
-        private String embeddingBaseUrl;
+        private String embeddingBaseUrl = "https://api.siliconflow.cn/v1";
 
         private String embeddingApiKey;
 
-        private String ollamaUrl = "http://localhost:11434";
-        private String embeddingModel = "nomic-embed-text";
-        private Integer embeddingDimension = 768;
+        /** 仅 embedding-provider=ollama 时使用 */
+        private String ollamaUrl;
+
+        private String embeddingModel = "BAAI/bge-m3";
+        private Integer embeddingDimension = 1024;
 
         private Integer chunkSize = 500;
         private Integer chunkOverlap = 50;
         private Integer topK = 3;
 
         public boolean isEnabled() {
-            return enabled;
+            return Boolean.TRUE.equals(enabled);
         }
 
         public void setEnabled(boolean enabled) {
@@ -192,7 +198,7 @@ public class AiProperties {
         }
 
         public int getEmbeddingDimension() {
-            return embeddingDimension == null ? 768 : embeddingDimension;
+            return embeddingDimension == null ? 1024 : embeddingDimension;
         }
 
         public void setEmbeddingDimension(Integer embeddingDimension) {
@@ -226,6 +232,7 @@ public class AiProperties {
 
     /** SSE 断流续传：DB 持久化 + Caffeine 热缓存 */
     public static class Sse {
+
         private boolean enabled = true;
         private int bufferSize = 100;
         private int taskTtlMinutes = 30;
@@ -257,6 +264,7 @@ public class AiProperties {
 
     /** Function Calling 工具注册（骨架） */
     public static class Tool {
+
         private boolean enabled = true;
 
         public boolean isEnabled() {
@@ -270,6 +278,7 @@ public class AiProperties {
 
     /** AI 话术降噪（可插拔） */
     public static class Aitone {
+
         private boolean enabled = false;
         private double temperature = 0.3;
         private double repetitionPenalty = 1.1;
