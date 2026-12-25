@@ -61,8 +61,8 @@ public interface ImportMapper {
             <where>
                 <if test="merchantId != null">merchant_id = #{merchantId}</if>
                 <if test="keyword != null and keyword != ''">AND filename LIKE CONCAT('%', #{keyword}, '%')</if>
-                <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
-                <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
+                <if test="createdFrom != null">AND created_at &gt;= CAST(#{createdFrom} AS timestamp)</if>
+                <if test="createdTo != null">AND created_at &lt;= CAST(#{createdTo} AS timestamp)</if>
             </where>
             ORDER BY id DESC
             LIMIT #{limit} OFFSET #{offset}
@@ -79,8 +79,8 @@ public interface ImportMapper {
             <where>
                 <if test="merchantId != null">merchant_id = #{merchantId}</if>
                 <if test="keyword != null and keyword != ''">AND filename LIKE CONCAT('%', #{keyword}, '%')</if>
-                <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
-                <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
+                <if test="createdFrom != null">AND created_at &gt;= CAST(#{createdFrom} AS timestamp)</if>
+                <if test="createdTo != null">AND created_at &lt;= CAST(#{createdTo} AS timestamp)</if>
             </where>
             </script>
             """)

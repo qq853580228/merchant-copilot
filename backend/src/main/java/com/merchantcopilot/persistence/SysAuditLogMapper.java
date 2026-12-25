@@ -1,12 +1,14 @@
 package com.merchantcopilot.persistence;
 
-import com.merchantcopilot.model.SysAuditLog;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
-import java.util.List;
+import com.merchantcopilot.model.SysAuditLog;
 
 /** 审计日志（T3.2） */
 @Mapper
@@ -30,8 +32,8 @@ public interface SysAuditLogMapper {
             """)
     List<SysAuditLog> selectRecent(@Param("limit") int limit, @Param("offset") int offset,
                                    @Param("keyword") String keyword,
-                                   @Param("createdFrom") String createdFrom,
-                                   @Param("createdTo") String createdTo);
+                                   @Param("createdFrom") LocalDateTime createdFrom,
+                                   @Param("createdTo") LocalDateTime createdTo);
 
     @Select("""
             <script>
@@ -44,6 +46,6 @@ public interface SysAuditLogMapper {
             </script>
             """)
     long countRecent(@Param("keyword") String keyword,
-                     @Param("createdFrom") String createdFrom,
-                     @Param("createdTo") String createdTo);
+                     @Param("createdFrom") LocalDateTime createdFrom,
+                     @Param("createdTo") LocalDateTime createdTo);
 }

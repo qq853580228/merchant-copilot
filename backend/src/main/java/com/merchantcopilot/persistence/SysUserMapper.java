@@ -77,8 +77,8 @@ public interface SysUserMapper {
                             WHERE ur.user_id = sys_user.id AND r.role_code = #{role})
             </if>
             <if test="status != null">AND status = #{status}</if>
-            <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
-            <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
+            <if test="createdFrom != null">AND created_at &gt;= CAST(#{createdFrom} AS timestamp)</if>
+            <if test="createdTo != null">AND created_at &lt;= CAST(#{createdTo} AS timestamp)</if>
             ORDER BY id
             LIMIT #{limit} OFFSET #{offset}
             </script>
@@ -101,8 +101,8 @@ public interface SysUserMapper {
                             WHERE ur.user_id = sys_user.id AND r.role_code = #{role})
             </if>
             <if test="status != null">AND status = #{status}</if>
-            <if test="createdFrom != null">AND created_at &gt;= #{createdFrom}</if>
-            <if test="createdTo != null">AND created_at &lt;= #{createdTo}</if>
+            <if test="createdFrom != null">AND created_at &gt;= CAST(#{createdFrom} AS timestamp)</if>
+            <if test="createdTo != null">AND created_at &lt;= CAST(#{createdTo} AS timestamp)</if>
             </script>
             """)
     long countFiltered(@Param("keyword") String keyword, @Param("role") String role,
