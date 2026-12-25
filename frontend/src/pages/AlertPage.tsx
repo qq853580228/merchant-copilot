@@ -28,6 +28,7 @@ import {
 import { REQUEST_KEY } from '@/constants/api';
 import { Can } from '@/components/Can';
 import { toast } from '@/utils/toast';
+import { dateTimeFormat } from '@/utils/util';
 // 复用看板设计语言（.analytics-page 等类名）；样式随本页入口打包
 import './analytics/index.css';
 
@@ -268,7 +269,7 @@ export function AlertPage() {
                     description={item.body}
                   />
                   <span style={{ color: '#9aa2b1', fontSize: 12 }}>
-                    {new Date(item.createdAt).toLocaleString('zh-CN')}
+                    {dateTimeFormat(item.createdAt)}
                   </span>
                 </List.Item>
               )}

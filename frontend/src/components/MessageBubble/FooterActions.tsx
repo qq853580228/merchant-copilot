@@ -11,6 +11,7 @@ import {
 } from '@ant-design/icons';
 import { Button, Dropdown, Tooltip, type MenuProps } from 'antd';
 import { FeedbackButtons } from '@/components/feedback/FeedbackButtons';
+import { formatMessageTime } from '@/utils/util';
 import type { Message } from '@/types';
 
 interface FooterActionsProps {
@@ -75,11 +76,7 @@ export function FooterActions({
       style={variant === 'user' ? undefined : { paddingLeft: '4px' }}
     >
       <time>
-        {new Date(message.createdAt).toLocaleTimeString('zh-CN', {
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
-        })}
+        {formatMessageTime(message.createdAt)}
       </time>
     </div>
   );

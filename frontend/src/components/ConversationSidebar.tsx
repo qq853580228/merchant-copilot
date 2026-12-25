@@ -28,7 +28,6 @@ import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
 import type { Conversation } from '@/types';
 import type { User } from '@/types/auth';
-// import { formatConversationTime } from '@/utils/chat';
 import { AppBrandCopy } from '@/components/AppBrandCopy';
 
 interface ConversationSidebarProps {
@@ -329,9 +328,6 @@ export function ConversationSidebar({
                         {conversation.title}
                       </span>
                     </span>
-                    {/* <span className="conversation-time">
-                      {formatConversationTime(conversation.updatedAt || conversation.createdAt)}
-                    </span> */}
                   </span>
                 </button>
                 {/* 消息生成中转圈、悬浮一律省略号；点击⋯ 打开操作菜单 */}

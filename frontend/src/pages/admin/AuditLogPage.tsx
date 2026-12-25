@@ -3,6 +3,7 @@ import { Button, DatePicker, Form, Input, Space, Table, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { http, unwrap } from '@/api/http';
+import { dateTimeFormat, offsetDate } from '@/utils/util';
 
 /** 审计日志表格（T3.2）：登录/导入/改密留痕，契约见 /api/admin/audit-logs */
 interface AuditLogItem {
@@ -31,14 +32,6 @@ const ACTION_LABELS: Record<string, string> = {
   IMPORT: '数据导入',
 };
 
-/** 本地日期 yyyy-MM-dd（offsetDays 前/后 N 天），区间组装在查询参数里完成 */
-function defaultDay(offsetDays: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
 interface AuditFilter {
   keyword: string;
   fromDate: string;
@@ -46,7 +39,7 @@ interface AuditFilter {
 }
 
 function defaultFilter(): AuditFilter {
-  return { keyword: '', fromDate: defaultDay(-3), toDate: defaultDay(0) };
+  return { keyword: '', fromDate: offsetDate(-3), toDate: offsetDate(0) };
 }
 
 export function AuditLogPage() {
@@ -117,7 +110,7 @@ export function AuditLogPage() {
     {
       title: '创建时间',
       dataIndex: 'createdAt',
-      render: (value: string) => new Date(value).toLocaleString('zh-CN'),
+      render: (value: string) => dateTimeFormat(value),
     },
   ];
 

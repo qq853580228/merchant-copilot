@@ -18,6 +18,7 @@ import {
 } from '@/api/client';
 import { ROUTE_PATH } from '@/constants/route';
 import { toast } from '@/utils/toast';
+import { dateTimeFormat, offsetDate } from '@/utils/util';
 // 复用看板设计语言（.analytics-page 等类名）；样式随本页入口打包，避免依赖看板懒加载 chunk
 import './analytics/index.css';
 
@@ -28,14 +29,6 @@ const HISTORY_QUERY_KEY = ['imports', 'history'] as const;
 /** 导入成功后看板聚合数会变化，一并失效让下次进入看板拿到新数据 */
 const AFFECTED_QUERY_KEYS = [HISTORY_QUERY_KEY, ['analytics']] as const;
 
-/** 本地日期 yyyy-MM-dd（offsetDays 前/后 N 天），区间组装在查询参数里完成 */
-function defaultDay(offsetDays: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
 interface ImportFilter {
   keyword: string;
   fromDate: string;
@@ -43,7 +36,7 @@ interface ImportFilter {
 }
 
 function defaultFilter(): ImportFilter {
-  return { keyword: '', fromDate: defaultDay(-3), toDate: defaultDay(0) };
+  return { keyword: '', fromDate: offsetDate(-3), toDate: offsetDate(0) };
 }
 
 const HISTORY_COLUMNS = [
@@ -65,7 +58,7 @@ const HISTORY_COLUMNS = [
     title: '导入时间',
     dataIndex: 'createdAt',
     key: 'createdAt',
-    render: (value: string) => new Date(value).toLocaleString('zh-CN'),
+    render: (value: string) => dateTimeFormat(value),
   },
 ];
 

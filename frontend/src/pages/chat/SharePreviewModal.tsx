@@ -7,6 +7,7 @@ import { buildMessageDisplayItems } from '@/pages/chat/messages';
 import { MessageList } from '@/components/MessageList';
 import '@/styles/ai-widgets.css';
 import { APP_ANALYSIS, APP_NAME } from '@/constants/app';
+import { dateTimeFormat } from '@/utils/util';
 
 interface SharePreviewModalProps {
   open: boolean;
@@ -93,7 +94,7 @@ export function SharePreviewModal({
           <p className="share-preview-subtitle">
             {getConversationTitle(visibleMessages[0]?.content || '分享的对话')}{' '}
             <span>·</span>{' '}
-            {new Date(visibleMessages[0]?.createdAt || Date.now()).toLocaleString('zh-CN')}
+            {dateTimeFormat(visibleMessages[0]?.createdAt || Date.now())}
           </p>
         </div>
         <div className="share-preview-messages">

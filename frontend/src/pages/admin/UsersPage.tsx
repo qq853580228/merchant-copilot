@@ -3,6 +3,7 @@ import { Button, DatePicker, Form, Input, message, Modal, Select, Space, Switch,
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { http, unwrap } from '@/api/http';
+import { dateTimeFormat, offsetDate } from '@/utils/util';
 
 interface AdminUserItem {
   id: number;
@@ -28,14 +29,6 @@ interface RoleOption {
 
 const PAGE_SIZE = 20;
 
-/** 本地日期 yyyy-MM-dd（offsetDays 前/后 N 天），区间组装在查询参数里完成 */
-function defaultDay(offsetDays: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
 interface UserFilter {
   keyword: string;
   role: string;
@@ -45,7 +38,7 @@ interface UserFilter {
 }
 
 function defaultFilter(): UserFilter {
-  return { keyword: '', role: '', status: '', fromDate: defaultDay(-30), toDate: defaultDay(0) };
+  return { keyword: '', role: '', status: '', fromDate: offsetDate(-30), toDate: offsetDate(0) };
 }
 
 export function UsersPage() {
@@ -134,12 +127,12 @@ export function UsersPage() {
     {
       title: '创建时间',
       dataIndex: 'createdAt',
-      render: (value: string) => new Date(value).toLocaleString('zh-CN'),
+      render: (value: string) => dateTimeFormat(value),
     },
     {
       title: '修改时间',
       dataIndex: 'updatedAt',
-      render: (value: string) => new Date(value).toLocaleString('zh-CN'),
+      render: (value: string) => dateTimeFormat(value),
     },
     {
       title: '状态',
