@@ -246,99 +246,101 @@ export const MessageBubble = memo(function MessageBubble({
           {isStopped && <span className="stopped-label">已停止</span>}
         </div>
 
-        {toolEntries && <ToolCallTrace entries={toolEntries} />}
+        <div className="assistant-main">
+          {toolEntries && <ToolCallTrace entries={toolEntries} />}
 
-        {references.length > 0 && (
-          <details
-            ref={referencesDetailsRef}
-            className="rag-references"
-            open={referencesOpen}
-            aria-label="参考来源"
-          >
-            <summary
-              onClick={() => {
-                referencesUserToggledRef.current = true;
-              }}
+          {references.length > 0 && (
+            <details
+              ref={referencesDetailsRef}
+              className="rag-references"
+              open={referencesOpen}
+              aria-label="参考来源"
             >
-              <span className="rag-references-label">参考来源</span>
-              <RightOutlined className="rag-references-arrow" />
-            </summary>
-            {references.map((reference, index) => (
-              <ReferenceCitation
-                key={`${reference.documentId}-${reference.chunkIndex}-${index}`}
-                reference={reference}
-                isLastItem={index === references.length - 1}
-              />
-            ))}
-          </details>
-        )}
-
-        {hasReasoningPanel && (
-          <details
-            ref={reasoningDetailsRef}
-            className="reasoning-panel"
-            open={reasoningOpen}
-          >
-            <summary
-              onClick={() => {
-                reasoningUserToggledRef.current = true;
-              }}
-            >
-              <BulbOutlined />
-              <em
-                className={
-                  isStreaming &&
-                  streamPhase !== 'waiting-body' &&
-                  (streamPhase !== 'answering' || streamReasoningActive)
-                    ? 'thinking-sweep'
-                    : undefined
-                }
+              <summary
+                onClick={() => {
+                  referencesUserToggledRef.current = true;
+                }}
               >
-                {isStreaming
-                  ? streamPhase === 'answering' && !streamReasoningActive
-                    ? '已完成'
-                    : message.reasoning
-                      ? '正在思考'
-                      : '正在分析'
-                  : message.reasoningMs !== undefined && message.reasoningMs !== null
-                    ? `已思考 ${formatDuration(message.reasoningMs)}`
-                    : '已完成'}
-              </em>
-              <RightOutlined className="reasoning-arrow" />
-            </summary>
-            <div className="reasoning-content">{message.reasoning || '正在分析问题…'}</div>
-          </details>
-        )}
-
-        <AssistantContent content={message.content} isStreaming={isStreaming} />
-
-        {isFailed && <MessageErrorAlert message={message} error={error} onRetry={onRetry} />}
-
-        {showFooter && footerMode === 'report-only' && (
-          <ReportOnlyFooter onReport={handleReport} />
-        )}
-
-        {showFooter &&
-          footerMode === 'full' &&
-          (showMetrics || Boolean(message.content)) &&
-          !isStreaming &&
-          !isFailed && (
-            <FooterActions
-              variant="assistant"
-              message={message}
-              copied={copied}
-              onCopy={() => void handleCopy()}
-              speaking={speaking}
-              speechSupported={speechSupported}
-              onSpeak={handleSpeak}
-              onShare={onShare}
-              onDelete={onDelete}
-              canRegenerate={canRegenerate}
-              onRegenerate={onRegenerate}
-              onReport={handleReport}
-            />
+                <span className="rag-references-label">参考来源</span>
+                <RightOutlined className="rag-references-arrow" />
+              </summary>
+              {references.map((reference, index) => (
+                <ReferenceCitation
+                  key={`${reference.documentId}-${reference.chunkIndex}-${index}`}
+                  reference={reference}
+                  isLastItem={index === references.length - 1}
+                />
+              ))}
+            </details>
           )}
-        {reportModal}
+
+          {hasReasoningPanel && (
+            <details
+              ref={reasoningDetailsRef}
+              className="reasoning-panel"
+              open={reasoningOpen}
+            >
+              <summary
+                onClick={() => {
+                  reasoningUserToggledRef.current = true;
+                }}
+              >
+                <BulbOutlined />
+                <em
+                  className={
+                    isStreaming &&
+                    streamPhase !== 'waiting-body' &&
+                    (streamPhase !== 'answering' || streamReasoningActive)
+                      ? 'thinking-sweep'
+                      : undefined
+                  }
+                >
+                  {isStreaming
+                    ? streamPhase === 'answering' && !streamReasoningActive
+                      ? '已完成'
+                      : message.reasoning
+                        ? '正在思考'
+                        : '正在分析'
+                    : message.reasoningMs !== undefined && message.reasoningMs !== null
+                      ? `已思考 ${formatDuration(message.reasoningMs)}`
+                      : '已完成'}
+                </em>
+                <RightOutlined className="reasoning-arrow" />
+              </summary>
+              <div className="reasoning-content">{message.reasoning || '正在分析问题…'}</div>
+            </details>
+          )}
+
+          <AssistantContent content={message.content} isStreaming={isStreaming} />
+
+          {isFailed && <MessageErrorAlert message={message} error={error} onRetry={onRetry} />}
+
+          {showFooter && footerMode === 'report-only' && (
+            <ReportOnlyFooter onReport={handleReport} />
+          )}
+
+          {showFooter &&
+            footerMode === 'full' &&
+            (showMetrics || Boolean(message.content)) &&
+            !isStreaming &&
+            !isFailed && (
+              <FooterActions
+                variant="assistant"
+                message={message}
+                copied={copied}
+                onCopy={() => void handleCopy()}
+                speaking={speaking}
+                speechSupported={speechSupported}
+                onSpeak={handleSpeak}
+                onShare={onShare}
+                onDelete={onDelete}
+                canRegenerate={canRegenerate}
+                onRegenerate={onRegenerate}
+                onReport={handleReport}
+              />
+            )}
+          {reportModal}
+        </div>
       </div>
     </article>
   );
