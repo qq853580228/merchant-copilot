@@ -81,7 +81,7 @@ app:
     dir: ${UPLOAD_DIR:./data/uploads}
   preview:
     # 文档转 PDF 预览（docx/xlsx 等，jodconverter + LibreOffice）；未安装 LibreOffice 时前端自动降级
-    enabled: ${DOC_PREVIEW_ENABLED:true}
+    enabled: ${DOC_PREVIEW_ENABLED:false}
     # LibreOffice 安装目录，留空自动探测标准安装路径
     office-home: ${LIBREOFFICE_HOME:}
     cleanup:
