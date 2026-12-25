@@ -27,28 +27,13 @@ FROM eclipse-temurin:21-jre
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     fontconfig \
-    curl \
-    wget \
-    ca-certificates \
-    libcups2 \
-    libnss3 \
-    libx11-6 \
-    libxext6 \
-    libxcb1 \
+    libreoffice \
+    libreoffice-writer \
+    libreoffice-calc \
+    libreoffice-impress \
     fonts-wqy-zenhei \
     fonts-wqy-microhei \
     && rm -rf /var/lib/apt/lists/*
-
-# 改成当前存在的版本，注意版本号
-RUN set -eux; \
-    LO_VER="26.8.4"; \
-    LO_PKG="LibreOffice_${LO_VER}_Linux_x86-64_deb"; \
-    cd /tmp; \
-    wget --no-verbose "https://download.documentfoundation.org/libreoffice/stable/${LO_VER}/deb/x86_64/${LO_PKG}.tar.gz"; \
-    tar -xf "${LO_PKG}.tar.gz"; \
-    cd "${LO_PKG}/DEBS"; \
-    dpkg -i *.deb || apt -f install -y --no-install-recommends -y; \
-    rm -rf /tmp/*
 
 RUN groupadd --system app \
     && useradd --system --gid app --home-dir /app app
@@ -63,7 +48,6 @@ COPY --from=build /app/artifact/app.jar /app/app.jar
 ENV SPRING_PROFILES_ACTIVE=prod \
     JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0" \
     UPLOAD_DIR=/app/data/uploads \
-    LIBREOFFICE_HOME=/usr/lib/libreoffice \
     TMPDIR=/app/data/tmp
 
 EXPOSE 8080
