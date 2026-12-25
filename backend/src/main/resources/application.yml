@@ -51,6 +51,17 @@ mybatis:
 
 app:
   ai:
+    rag:
+      enabled: ${RAG_ENABLED:false}
+      qdrant-url: ${QDRANT_URL:http://localhost:6333}
+      qdrant-api-key: ${QDRANT_API_KEY:}
+      ollama-url: ${OLLAMA_URL:http://localhost:11434}
+      embedding-model: ${EMBEDDING_MODEL:nomic-embed-text}
+      embedding-dimension: ${EMBEDDING_DIMENSION:768}
+      collection-name: ${QDRANT_COLLECTION_NAME:merchant_rag}
+      chunk-size: ${RAG_CHUNK_SIZE:500}
+      chunk-overlap: ${RAG_CHUNK_OVERLAP:50}
+      top-k: ${RAG_TOP_K:3}
     ollama:
       default-chat-model: qwen3:8b
     # 前端可切换的模型清单；默认模型由 spring.ai.openai.chat.model 决定
