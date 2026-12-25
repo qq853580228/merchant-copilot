@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 // 独立 H2 库名：schema.sql 对共享库重复执行会报表已存在（参照 OpenAiConfigurationIntegrationTest）
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:tenant_schema_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:tenant_schema_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
 })
 @ActiveProfiles("test")
 class TenantSchemaIntegrationTest {

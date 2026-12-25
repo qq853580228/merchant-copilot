@@ -238,7 +238,7 @@ export function listRagDocuments(): Promise<RagDocumentInfo[]> {
   return http.get<RagDocumentInfo[]>('/api/rag/documents').then(unwrap);
 }
 
-/** 删除文档（幂等）：MySQL 软删 + Qdrant 删点，刷新列表由调用方触发 */
+/** 删除文档（幂等）：数据库软删 + Qdrant 删点，刷新列表由调用方触发 */
 export function deleteRagDocument(documentId: number): Promise<void> {
   return http.delete(`/api/rag/documents/${documentId}`).then(() => undefined);
 }

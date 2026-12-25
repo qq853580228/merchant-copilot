@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 // 独立 H2 库名：schema.sql 对共享库重复执行会报表已存在（参照 TenantSchemaIntegrationTest）
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:t02_merchant_ctx_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:t02_merchant_ctx_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
 })
 @ActiveProfiles("test")
 class MerchantContextIntegrationTest {

@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 // 独立 H2 库名（参照 AuthPasswordTest）；Boot 4.2 无 @AutoConfigureMockMvc，手动装配安全过滤链
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:t13_admin_user_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:t13_admin_user_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
 })
 @ActiveProfiles("test")
 class AdminUserControllerTest {

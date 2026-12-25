@@ -1,25 +1,22 @@
 services:
-  mysql:
-    image: mysql:8.4
-    container_name: merchant-copilot-mysql
+  postgres:
+    image: postgres:16-alpine
+    container_name: merchant-copilot-postgres
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-merchant_copilot}
-      MYSQL_USER: ${MYSQL_USER:-merchant}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-merchant123}
+      POSTGRES_DB: ${POSTGRES_DB:-merchant_copilot}
+      POSTGRES_USER: ${POSTGRES_USER:-merchant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-merchant123}
       TZ: Asia/Shanghai
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
-    command:
-      - --character-set-server=utf8mb4
-      - --collation-server=utf8mb4_0900_ai_ci
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - mysql-data:/var/lib/mysql
-      # 首次启动自动导入全量 schema + 演示数据
+      - postgres-data:/var/lib/postgresql/data
+      # 首次启动自动导入全量 schema + 演示数据（RAG / SSE 表随后导入）
       - ./backend/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./backend/sql/init_rag_sse.sql:/docker-entrypoint-initdb.d/02-init-rag-sse.sql:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-root123456}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-merchant} -d ${POSTGRES_DB:-merchant_copilot}"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -43,15 +40,15 @@ services:
     container_name: merchant-copilot-backend
     restart: unless-stopped
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-merchant_copilot}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-      DB_USERNAME: ${MYSQL_USER:-merchant}
-      DB_PASSWORD: ${MYSQL_PASSWORD:-merchant123}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-merchant_copilot}
+      DB_USERNAME: ${POSTGRES_USER:-merchant}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-merchant123}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       # 演示用：启动时播种 / 覆盖 admin 密码为 666666（与本地 dev 一致）
@@ -79,5 +76,5 @@ services:
       - "${FRONTEND_PORT:-8080}:80"
 
 volumes:
-  mysql-data:
+  postgres-data:
   redis-data:

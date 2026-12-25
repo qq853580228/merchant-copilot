@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 首轮流式注入 delayElements 强制切换线程，验证工具执行时的 SecurityContext 回填。
  */
 @SpringBootTest(properties =
-        "spring.datasource.url=jdbc:h2:mem:t1_1_tool_call;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
+        "spring.datasource.url=jdbc:h2:mem:t1_1_tool_call;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
 class ChatToolCallingIntegrationTest {
 

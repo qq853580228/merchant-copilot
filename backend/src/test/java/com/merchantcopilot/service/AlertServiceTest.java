@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 // 独立 H2 库名：schema.sql 对共享库重复执行会报表已存在（参照 ImportServiceTest）
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:t21_alert_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:t21_alert_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
 })
 @ActiveProfiles("test")
 class AlertServiceTest {
@@ -63,25 +63,25 @@ class AlertServiceTest {
         alertService.markAllRead(1L);
 
         Integer m1Unread = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM biz_notification WHERE merchant_id = ? AND read = 0",
+                "SELECT COUNT(*) FROM biz_notification WHERE merchant_id = ? AND read = FALSE",
                 Integer.class, 1L);
         assertThat(m1Unread).isZero();
-        Integer m2Read = jdbcTemplate.queryForObject(
+        Boolean m2Read = jdbcTemplate.queryForObject(
                 "SELECT read FROM biz_notification WHERE merchant_id = ? AND title = ?",
-                Integer.class, 2L, "T21-c-m2");
-        assertThat(m2Read).isZero();
+                Boolean.class, 2L, "T21-c-m2");
+        assertThat(m2Read).isFalse();
     }
 
     private void insertRule(long merchantId, String metric, String threshold, String direction) {
         jdbcTemplate.update(
                 "INSERT INTO biz_alert_rule (merchant_id, metric, threshold, direction, enabled) "
-                        + "VALUES (?, ?, ?, ?, 1)",
+                        + "VALUES (?, ?, ?, ?, TRUE)",
                 merchantId, metric, new BigDecimal(threshold), direction);
     }
 
     private int unreadWithTitleCount(long merchantId, String titlePart) {
         return jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM biz_notification WHERE merchant_id = ? AND title LIKE ? AND read = 0",
+                "SELECT COUNT(*) FROM biz_notification WHERE merchant_id = ? AND title LIKE ? AND read = FALSE",
                 Integer.class, merchantId, "%" + titlePart + "%");
     }
 }

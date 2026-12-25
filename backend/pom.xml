@@ -85,9 +85,10 @@
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
         </dependency>
+        <!-- Flyway 10 起 PostgreSQL 支持拆到独立数据库模块 -->
         <dependency>
             <groupId>org.flywaydb</groupId>
-            <artifactId>flyway-mysql</artifactId>
+            <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
         <!-- Spring Boot 4 起 Flyway 自动配置拆分为独立模块；
              只引 flyway-core 时 spring.flyway.* 会被静默忽略，迁移不会执行 -->
@@ -96,8 +97,8 @@
             <artifactId>spring-boot-flyway</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.mysql</groupId>
-            <artifactId>mysql-connector-j</artifactId>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
 

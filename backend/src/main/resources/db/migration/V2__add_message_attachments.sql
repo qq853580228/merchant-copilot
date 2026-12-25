@@ -1,2 +1,2 @@
 ALTER TABLE ai_message
-    ADD COLUMN attachments TEXT NULL;
+    ADD COLUMN IF NOT EXISTS attachments TEXT NULL;

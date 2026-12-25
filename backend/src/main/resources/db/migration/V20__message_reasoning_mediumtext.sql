@@ -1,15 +1,6 @@
 -- 修复 Data too long for column 'reasoning'：
--- 存量库该列可能是旧版 VARCHAR（V7 幂等守卫只判断列存在、不判断类型，会跳过），
--- 或 TEXT 上限 64KB 被长思考文本击穿，统一升为 MEDIUMTEXT（16MB）
-SET @alter_reasoning := (
-    SELECT IF(data_type <> 'mediumtext',
-        'ALTER TABLE ai_message MODIFY COLUMN reasoning MEDIUMTEXT NULL COMMENT ''思考过程文本''',
-        'SELECT 1')
-    FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE()
-      AND TABLE_NAME = 'ai_message'
-      AND COLUMN_NAME = 'reasoning'
-);
-PREPARE stmt FROM @alter_reasoning;
-EXECUTE stmt;
-DEALLOCATE PREPARE stmt;
+-- MySQL 需要把 TEXT 升级为 MEDIUMTEXT（16MB）；PostgreSQL 的 TEXT 本身无长度上限，
+-- 这里统一 ALTER 为 TEXT，同时兼容存量库中旧的 VARCHAR 定义（幂等）。
+ALTER TABLE IF EXISTS ai_message
+    ALTER COLUMN reasoning TYPE TEXT;
+COMMENT ON COLUMN ai_message.reasoning IS '思考过程文本';

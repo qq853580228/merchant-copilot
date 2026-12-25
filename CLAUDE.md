@@ -117,5 +117,5 @@ cd frontend && npm run dev                              # :5173，/api 代理到
 cd frontend && npm run lint                             # --max-warnings 0
 cd frontend && npm run test -- --run                    # 全量前端测试（仅阶段收官时人工跑）
 cd frontend && npm run build                            # tsc + vite（仅收尾时人工跑）
-docker compose up -d mysql redis                        # 仅首次
+docker compose up -d postgres redis                      # 仅首次
 ```

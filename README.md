@@ -37,7 +37,7 @@
 | **前端工程化** | Vite 5 + TS 严格模式 + ESLint + Prettier + Husky + lint-staged + Vitest + Testing Library + manualChunks 拆包 |
 | **企业规范** | 多环境配置（dev / local / prod）、统一异常处理、全局 401/403 处理、请求信号量并发控制、失败重试退避、同 requestKey 竞态 abort |
 | **移动端适配** | `responsive.css` 三档断点（960 / 800 / 600px）：小屏自动切换顶栏 + 抽屉侧边栏，欢迎页 / 消息流 / 输入区逐档收紧 |
-| **可部署** | Docker Compose 一键起 MySQL + Redis + 后端 + 前端（nginx SPA 回退），GitHub Actions CI 跑前后端测试与构建 |
+| **可部署** | Docker Compose 一键起 PostgreSQL + Redis + 后端 + 前端（nginx SPA 回退），GitHub Actions CI 跑前后端测试与构建 |
 
 ---
 
@@ -54,7 +54,7 @@
 - Spring Boot 4.2 + Java 21
 - Spring Security + JWT（jjwt）+ MyBatis + Flyway（迁移至 V14）
 - Spring AI（OpenAI 兼容 ChatModel，`AI_PROVIDER=none` 时降级内置演示模型）
-- Redis（会话 / 限流 / 登录失败锁定）、MySQL 8、H2（local profile 内存库）
+- Redis（会话 / 限流 / 登录失败锁定）、PostgreSQL 16、H2（local/test 内存库，PostgreSQL 兼容模式）
 
 **基础设施**
 - Docker / Docker Compose、nginx（前端 SPA 托管 + `/api` 反代）
@@ -81,7 +81,7 @@ flowchart LR
         AI[AI 适配层<br/>Spring AI / 演示模型]
     end
     subgraph Data["数据层"]
-        DB[(MySQL 8<br/>Flyway 迁移)]
+        DB[(PostgreSQL 16<br/>Flyway 迁移)]
         KV[(Redis 7)]
     end
 
@@ -96,7 +96,7 @@ flowchart LR
     AI -. SSE 流式 .-> CTRL
 ```
 
-请求链路：浏览器 → nginx（同源 `/api`）→ Spring Security 过滤链（JWT 解析 + 权限加载）→ Controller → Service → MySQL/Redis/AI；AI 回复通过 SSE 流式回推前端（含 tool_calls 工具事件），前端按事件增量渲染。
+请求链路：浏览器 → nginx（同源 `/api`）→ Spring Security 过滤链（JWT 解析 + 权限加载）→ Controller → Service → PostgreSQL/Redis/AI；AI 回复通过 SSE 流式回推前端（含 tool_calls 工具事件），前端按事件增量渲染。
 
 ---
 
@@ -132,9 +132,9 @@ merchant-copilot/
 │   │   ├── application.yml    # 基础配置 + 默认值
 │   │   ├── application-dev.yml / application-local.yml / application-prod.yml
 │   │   └── db/migration/      # Flyway 迁移脚本（至 V14，含 sys_audit_log）
-│   └── sql/init.sql           # 全量 schema + 演示数据（MySQL initdb / 手动导入）
+│   └── sql/init.sql           # 全量 schema + 演示数据（PostgreSQL 手动导入 / 容器 initdb）
 ├── docs/                      # 产品计划 / 任务卡 / 性能笔记
-├── compose.yml                # MySQL + Redis + 后端 + 前端 全栈
+├── compose.yml                # PostgreSQL + Redis + 后端 + 前端 全栈
 ├── .github/workflows/ci.yml   # CI
 ├── .env.example               # Compose / 后端环境变量范本
 └── frontend/.env.example      # 前端 VITE_ 变量范本
@@ -148,9 +148,9 @@ merchant-copilot/
 - Node ≥ 18.18
 - JDK 21
 - Docker & Docker Compose（方式一/二需要；**方式零不需要**）
-- MySQL 8 / Redis 7（仅方式一需要）
+- PostgreSQL 16 / Redis 7（仅方式一需要）
 
-### 方式零：零依赖本地体验（无需 Docker / MySQL / Redis）
+### 方式零：零依赖本地体验（无需 Docker / PostgreSQL / Redis）
 
 只想快速看效果、或本机不方便装 Docker 时用这个模式：H2 内存库自动建表播数，验证码存进程内存，关闭 Redis 限流。
 
@@ -175,8 +175,8 @@ npm run dev
 ### 方式一：本地开发（推荐用于二次开发）
 
 ```bash
-# 1. 只起依赖（MySQL + Redis）—— compose 会在首次启动自动导入 init.sql
-docker compose up -d mysql redis
+# 1. 只起依赖（PostgreSQL + Redis）—— compose 会在首次启动自动导入 init.sql
+docker compose up -d postgres redis
 
 # 2. 后端（:8080，默认 dev profile：验证码固定 6666、自动播种 admin/666666）
 cd backend
@@ -192,7 +192,7 @@ npm run dev
 
 ### 方式二：全栈 Docker Compose（一键演示）
 
-一条命令拉起 MySQL + Redis + 后端 + 前端（nginx 托管静态资源并反代 `/api`，含 SSE 流式对话）。
+一条命令拉起 PostgreSQL + Redis + 后端 + 前端（nginx 托管静态资源并反代 `/api`，含 SSE 流式对话）。
 
 ```bash
 cp .env.example .env
@@ -202,7 +202,7 @@ docker compose up -d --build
 # 打开 http://localhost:8080 （FRONTEND_PORT 可改）
 ```
 
-- 首次启动 MySQL 会自动执行 `backend/sql/init.sql`（schema + 演示数据）。
+- 首次启动 PostgreSQL 会自动执行 `backend/sql/init.sql` 与 `backend/sql/init_rag_sse.sql`（schema + 演示数据）。
 - 后端启动时播种并统一账号为 `admin / 666666`（仅演示；生产请设 `SEED_ADMIN_ENABLED=false` 并自行创建管理员）。
 - 演示使用**真实图片验证码**（登录页看图填写），AI 默认为内置演示模型（`AI_PROVIDER=none`），零配置即可体验全流程。
 - 切换真实模型：在 `.env` 设置 `AI_PROVIDER=openai` + `AI_API_KEY` + `AI_BASE_URL` + `AI_MODEL` 后重启后端。
@@ -247,8 +247,8 @@ cd frontend && npm run build           # tsc + vite（收尾时人工跑）
 
 | 变量 | 说明 |
 | --- | --- |
-| `MYSQL_*` / `REDIS_PORT` / `FRONTEND_PORT` | Compose 拓扑与端口 |
-| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | 后端数据源（Compose 内指向 mysql 容器） |
+| `POSTGRES_*` / `REDIS_PORT` / `FRONTEND_PORT` | Compose 拓扑与端口 |
+| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | 后端数据源（Compose 内指向 postgres 容器） |
 | `JWT_SECRET` | JWT 签名密钥，全栈 compose / 生产必填（≥64 字符） |
 | `SEED_ADMIN_ENABLED` / `SEED_ADMIN_PASSWORD` | 演示管理员播种开关与密码 |
 | `AI_PROVIDER` / `AI_API_KEY` / `AI_BASE_URL` / `AI_MODEL` | 模型接入：`none`（演示模型）/ `openai`（OpenAI 兼容） |

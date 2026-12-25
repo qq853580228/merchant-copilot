@@ -1,2 +1,2 @@
-ALTER TABLE sys_user
-    MODIFY COLUMN avatar TEXT NULL;
+ALTER TABLE IF EXISTS sys_user
+    ALTER COLUMN avatar TYPE TEXT;

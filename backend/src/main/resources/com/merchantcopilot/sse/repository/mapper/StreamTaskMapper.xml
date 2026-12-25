@@ -24,12 +24,13 @@
     LIMIT 1
   </select>
 
+  <!-- PostgreSQL 没有 MySQL 的 ON UPDATE CURRENT_TIMESTAMP，更新时间需显式写入 -->
   <update id="updateBuffer">
-    UPDATE sse_stream_task SET buffer = #{buffer} WHERE id = #{id}
+    UPDATE sse_stream_task SET buffer = #{buffer}, update_time = CURRENT_TIMESTAMP WHERE id = #{id}
   </update>
 
   <update id="updateStatus">
-    UPDATE sse_stream_task SET status = #{status} WHERE id = #{id}
+    UPDATE sse_stream_task SET status = #{status}, update_time = CURRENT_TIMESTAMP WHERE id = #{id}
   </update>
 
   <update id="markDeletedBefore">

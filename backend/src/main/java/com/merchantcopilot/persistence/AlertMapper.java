@@ -23,7 +23,7 @@ public interface AlertMapper {
     List<AlertRuleResponse> listRules(@Param("merchantId") Long merchantId);
 
     @Select("SELECT id, merchant_id, metric, threshold, direction, enabled, created_at "
-            + "FROM biz_alert_rule WHERE merchant_id = #{merchantId} AND enabled = 1 ORDER BY id")
+            + "FROM biz_alert_rule WHERE merchant_id = #{merchantId} AND enabled = TRUE ORDER BY id")
     List<AlertRuleResponse> listEnabledRules(@Param("merchantId") Long merchantId);
 
     @Select("SELECT id, merchant_id, metric, threshold, direction, enabled, created_at "
@@ -51,14 +51,14 @@ public interface AlertMapper {
     int insertNotification(@Param("merchantId") Long merchantId, @Param("title") String title,
             @Param("body") String body);
 
-    @Select("SELECT id, title, body, `read`, created_at FROM biz_notification "
+    @Select("SELECT id, title, body, read, created_at FROM biz_notification "
             + "WHERE merchant_id = #{merchantId} ORDER BY id DESC LIMIT 100")
     List<NotificationResponse> listNotifications(@Param("merchantId") Long merchantId);
 
     @Select("SELECT COUNT(*) FROM biz_notification "
-            + "WHERE merchant_id = #{merchantId} AND title = #{title} AND `read` = 0")
+            + "WHERE merchant_id = #{merchantId} AND title = #{title} AND read = FALSE")
     long countUnreadByTitle(@Param("merchantId") Long merchantId, @Param("title") String title);
 
-    @Update("UPDATE biz_notification SET `read` = 1 WHERE merchant_id = #{merchantId} AND `read` = 0")
+    @Update("UPDATE biz_notification SET read = TRUE WHERE merchant_id = #{merchantId} AND read = FALSE")
     int markAllRead(@Param("merchantId") Long merchantId);
 }

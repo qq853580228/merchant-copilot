@@ -23,7 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** T4.1 统一响应信封（PRODUCT_PLAN §1.9）：成功 200 信封 / 错密码 20001 / 校验失败 10001 */
 @SpringBootTest(properties = {
-        "spring.datasource.url=jdbc:h2:mem:t41_envelope_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
+        "spring.datasource.url=jdbc:h2:mem:t41_envelope_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"
 })
 @ActiveProfiles("test")
 class ResponseEnvelopeTest {

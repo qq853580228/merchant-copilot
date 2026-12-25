@@ -1,12 +1,12 @@
 # 开发环境配置（默认激活）
 spring:
   datasource:
-    # 本地 MySQL：localhost:3306/merchant_copilot（rag_document / rag_chunk / sse_stream_task 同库）
+    # 本地 PostgreSQL：localhost:5432/merchant_copilot（rag_document / rag_chunk / sse_stream_task 同库）
     # 可被环境变量 DB_URL / DB_USERNAME / DB_PASSWORD 覆盖
-    url: "${DB_URL:jdbc:mysql://localhost:${MYSQL_PORT:3306}/${MYSQL_DATABASE:merchant_copilot}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}"
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:root}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: "${DB_URL:jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:merchant_copilot}}"
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
   ai:
     model:
       # 本地 Ollama：走 OpenAI 兼容接口，对应实现 OpenAiChatModelClient
