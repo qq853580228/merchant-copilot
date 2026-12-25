@@ -167,7 +167,7 @@ public class OpenAiChatModelClient implements ChatModelClient {
                 .toList();
     }
 
-    /** Spring AI 会把百炼的 reasoning_content 放进消息元数据或 ReasoningPart */
+    /** Spring AI 会把 reasoning_content 放进消息元数据或 ReasoningPart */
     private static String reasoningOf(AssistantMessage message) {
         Object metadata = message.getMetadata().get("reasoningContent");
         if (metadata instanceof String text && !text.isBlank()) {
