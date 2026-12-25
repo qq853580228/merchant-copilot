@@ -39,10 +39,9 @@ spring:
           enabled: false
     openai:
       api-key: ${AI_API_KEY}
-      # OpenAI 兼容服务根地址需包含版本段，例如百炼：https://.../compatible-mode/v1
-      base-url: ${AI_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
+      base-url: ${AI_BASE_URL:https://api.siliconflow.cn/v1}
       chat:
-        model: ${AI_MODEL:GLM-4.7-Flash}
+        model: ${AI_MODEL:Qwen/Qwen3.5-4B}
 
 mybatis:
   configuration:
@@ -69,7 +68,7 @@ app:
       chunk-overlap: ${RAG_CHUNK_OVERLAP:50}
       top-k: ${RAG_TOP_K:3}
     ollama:
-      default-chat-model: qwen3:8b
+      default-chat-model: ${AI_DEFAULT_MODEL:Qwen/Qwen3.5-4B}
     # 前端可切换的模型清单；默认模型由 spring.ai.openai.chat.model 决定
     models:
       # - id: qwen-plus
@@ -93,6 +92,9 @@ app:
       # - id: qwen3:8b
       #   label: Qwen3-8B 本地 (Ollama)
       #   description: 本地大模型，无需API密钥，消耗本机显卡
+      - id: Qwen/Qwen3.5-4B
+        label: Qwen3.5-4B
+        description: 硅基流动免费大模型，支持图片理解、工具调用
   upload:
     # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）
     dir: ${UPLOAD_DIR:./data/uploads}

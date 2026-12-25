@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import { http, unwrap } from '@/api/http';
 import { dateTimeFormat, offsetDate } from '@/utils/util';
+import { useAuthStore } from '@/store/auth';
 
 interface AdminUserItem {
   id: number;
@@ -48,6 +49,7 @@ export function UsersPage() {
   const [resetUser, setResetUser] = useState<AdminUserItem | null>(null);
   const [resetPwd, setResetPwd] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
+  const user = useAuthStore((state) => state.user);
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users', page, filter],
@@ -141,6 +143,7 @@ export function UsersPage() {
       render: (value: number, record: AdminUserItem) => (
         <Switch
           checked={value === 1}
+          disabled={record.id === user?.id}
           onChange={(checked) => void updateStatus(record.id, checked)}
         />
       ),
