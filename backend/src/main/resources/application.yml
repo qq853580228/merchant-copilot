@@ -38,9 +38,9 @@ spring:
           # 这样 tool_calls 才会透传到 ChatService，由其发 tool_call SSE 事件并回灌 role=tool 消息
           enabled: false
     openai:
-      api-key: ${AI_API_KEY:}
+      api-key: ${AI_API_KEY}
       # OpenAI 兼容服务根地址需包含版本段，例如百炼：https://.../compatible-mode/v1
-      base-url: ${AI_BASE_URL:https://open.bigmodel.cn/api/anthropic}
+      base-url: ${AI_BASE_URL:https://open.bigmodel.cn/api/paas/v4}
       chat:
         model: ${AI_MODEL:GLM-4.7-Flash}
 
@@ -70,12 +70,12 @@ app:
       # - id: qwen-vl-plus
       #   label: 通义千问 VL Plus
       #   description: 支持图片理解，适合分析经营截图
-      - id: qwen2.5vl:3b
-        label: Qwen2.5-VL-3B 本地 (Ollama)
-        description: 轻量视觉语言模型，支持图片理解，消耗本机显卡
-      - id: qwen3:8b
-        label: Qwen3-8B 本地 (Ollama)
-        description: 本地大模型，无需API密钥，消耗本机显卡
+      # - id: qwen2.5vl:3b
+      #   label: Qwen2.5-VL-3B 本地 (Ollama)
+      #   description: 轻量视觉语言模型，支持图片理解，消耗本机显卡
+      # - id: qwen3:8b
+      #   label: Qwen3-8B 本地 (Ollama)
+      #   description: 本地大模型，无需API密钥，消耗本机显卡
   upload:
     # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）
     dir: ${UPLOAD_DIR:./data/uploads}
