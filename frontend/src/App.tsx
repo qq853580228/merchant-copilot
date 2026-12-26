@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ConfigProvider, App as AntApp } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
 import { RouterProvider } from 'react-router-dom';
+import { DeploymentUpdatePrompt } from '@/components/DeploymentUpdatePrompt';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ToastBridge } from '@/components/ToastBridge';
 import { isRetryableError } from '@/api/http';
@@ -31,6 +32,7 @@ export default function App() {
         <ConfigProvider locale={zhCN} theme={themeConfig}>
           <AntApp>
             <ToastBridge />
+            <DeploymentUpdatePrompt />
             <RouterProvider router={router} />
           </AntApp>
         </ConfigProvider>
