@@ -139,14 +139,15 @@
   font-size: var(--text-2xs);
 }
 
-.thinking-toggle {
+.composer-mode-trigger.ant-btn {
   display: inline-flex;
-  gap: 5px;
+  flex: none;
+  gap: 2px;
   align-items: center;
-  color: #778195;
-  font-size: var(--text-2xs);
-  white-space: nowrap;
-  cursor: pointer;
+  padding: 0 4px;
+  color: #56617a;
+  font-size: var(--text-sm);
+  font-weight: 550;
 }
 
 .user-attachments {
