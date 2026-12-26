@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+declare const __APP_BUILD_VERSION__: string;
+
 interface ImportMetaEnv {
   /** 后端 API 基础地址，留空则走 Vite 代理 /api */
   readonly VITE_API_BASE_URL?: string;
