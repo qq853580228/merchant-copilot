@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { getRagDocumentContent } from '@/api/client';
-import ReactMarkdown from 'react-markdown';
-import remarkCjkFriendly from 'remark-cjk-friendly';
-import remarkGfm from 'remark-gfm';
+import { Markdown } from '@/components/Markdown';
 
 /** 文档预览页（/knowledge/doc/:id）：渲染 sourcePath + 分块拼接后的纯文本内容 */
 export function KnowledgeDocPreviewPage() {
@@ -33,7 +31,7 @@ export function KnowledgeDocPreviewPage() {
       {doc && (
         <section className="knowledge-section">
           <h3>{doc.sourcePath}</h3>
-          <ReactMarkdown remarkPlugins={[remarkGfm, remarkCjkFriendly]}>{doc.content}</ReactMarkdown>
+          <Markdown>{doc.content}</Markdown>
         </section>
       )}
     </div>
