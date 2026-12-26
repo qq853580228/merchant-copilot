@@ -399,6 +399,10 @@
   .composer-disclaimer {
     font-size: var(--text-2xs);
   }
+
+  .character-count {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

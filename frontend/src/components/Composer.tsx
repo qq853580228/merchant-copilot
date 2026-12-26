@@ -217,9 +217,9 @@ export function Composer({
             )}
           </div>
           <div className="composer-actions">
-            {/* <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>
+            <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>
               {value.length} / {MAX_LENGTH}
-            </span> */}
+            </span>
             {isStreaming ? (
               <Button
                 type="primary"
