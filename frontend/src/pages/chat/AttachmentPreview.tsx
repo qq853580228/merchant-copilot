@@ -9,17 +9,16 @@ import {
 import { Button, Empty, Spin, Tooltip } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Document, Page, pdfjs } from 'react-pdf';
+import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker';
 import { assetUrl } from '@/api/client';
 import { AttachmentIcon } from '@/components/AttachmentIcon';
 import type { MessageAttachment } from '@/types';
 import { useAttachmentContent } from './useAttachmentContent';
 import { useAttachmentView } from './useAttachmentView';
 
-// react-pdf 基于 pdfjs 官方 worker 渲染，交由 Vite 作为静态资源打包
-pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.min.mjs',
-  import.meta.url,
-).toString();
+// react-pdf 基于 pdfjs 官方 worker 渲染；PageOne 对 .mjs 回 octet-stream 导致
+// module worker MIME 校验失败，改用 Vite ?worker 打包（产物为 .js）绕开
+pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
 
 interface AttachmentPreviewProps {
   attachment: MessageAttachment;
