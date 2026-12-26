@@ -1,6 +1,6 @@
 import {
   CloseOutlined,
-  DownOutlined,
+  RightOutlined ,
   PaperClipOutlined,
   SendOutlined,
   StopOutlined,
@@ -211,7 +211,7 @@ export function Composer({
                   aria-label={`回答模式：${thinking ? '专家' : '快速'}，点击切换`}
                 >
                   {thinking ? '专家' : '快速'}
-                  <DownOutlined />
+                  <RightOutlined  />
                 </Button>
               </Dropdown>
             )}
