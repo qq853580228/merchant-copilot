@@ -16,8 +16,9 @@ export function AssistantContent({ content, isStreaming }: AssistantContentProps
   const rehypePlugins = isStreaming
     ? [rehypeHighlight, rehypeStreamFade]
     : rehypePluginsNormal;
-  // 无正文时不渲染正文卡，正文前阶段由思考面板与工具轨迹填充
-  if (!content) return null;
+  // 无正文或仅有空白字符（部分模型会先返回换行 delta）时不渲染正文卡，
+  // 否则会画出没有内容的空气泡；正文前阶段由思考面板与工具轨迹填充
+  if (!content?.trim()) return null;
   return (
     <div className="assistant-content">
       <div className="markdown-body">
