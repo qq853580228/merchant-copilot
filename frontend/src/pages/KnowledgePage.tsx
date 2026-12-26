@@ -93,7 +93,7 @@ export function KnowledgePage() {
             return false;
           }}
         >
-          <Button icon={<InboxOutlined />} loading={uploading} type="primary">
+          <Button icon={<InboxOutlined />} disabled={uploading} loading={uploading} type="primary">
             选择文件上传
           </Button>
         </Upload>
