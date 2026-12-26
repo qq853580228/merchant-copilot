@@ -1,5 +1,11 @@
-import { CloseOutlined, PaperClipOutlined, SendOutlined, StopOutlined } from '@ant-design/icons';
-import { Button, Image, Input, Select, Switch, Upload } from 'antd';
+import {
+  CloseOutlined,
+  DownOutlined,
+  PaperClipOutlined,
+  SendOutlined,
+  StopOutlined,
+} from '@ant-design/icons';
+import { Button, Dropdown, Image, Input, Select, Upload } from 'antd';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
 import type { KeyboardEvent } from 'react';
 import { useEffect, useRef } from 'react';
@@ -168,9 +174,7 @@ export function Composer({
                 disabled={disabled || isStreaming || attachments.length >= 4}
                 aria-label="上传图片或文档"
                 title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
-              >
-                图片/文件
-              </Button>
+              />
             </Upload>
             {showModelSelect && (
               <Select
@@ -185,22 +189,37 @@ export function Composer({
               />
             )}
             {showModelSelect && (
-              <label className="thinking-toggle">
-                <Switch
+              <Dropdown
+                trigger={['click']}
+                placement="top"
+                disabled={isStreaming}
+                menu={{
+                  selectable: true,
+                  selectedKeys: [thinking ? 'expert' : 'fast'],
+                  items: [
+                    { key: 'fast', label: '快速' },
+                    { key: 'expert', label: '专家' },
+                  ],
+                  onClick: ({ key }) => onThinkingChange(key === 'expert'),
+                }}
+              >
+                <Button
                   size="small"
-                  checked={thinking}
-                  onChange={onThinkingChange}
+                  type="text"
+                  className="composer-mode-trigger"
                   disabled={isStreaming}
-                  aria-label="深度思考"
-                />
-                <span>深度思考</span>
-              </label>
+                  aria-label={`回答模式：${thinking ? '专家' : '快速'}，点击切换`}
+                >
+                  {thinking ? '专家' : '快速'}
+                  <DownOutlined />
+                </Button>
+              </Dropdown>
             )}
           </div>
           <div className="composer-actions">
-            <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>
+            {/* <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>
               {value.length} / {MAX_LENGTH}
-            </span>
+            </span> */}
             {isStreaming ? (
               <Button
                 type="primary"
