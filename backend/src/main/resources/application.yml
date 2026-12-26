@@ -21,6 +21,8 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       timeout: 2s
+  jackson:
+    time-zone: Asia/Shanghai
   mvc:
     async:
       request-timeout: 0

@@ -35,6 +35,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-wqy-microhei \
     && rm -rf /var/lib/apt/lists/*
 
+ENV TZ=Asia/Shanghai
+
 RUN groupadd --system app \
     && useradd --system --gid app --home-dir /app app
 
