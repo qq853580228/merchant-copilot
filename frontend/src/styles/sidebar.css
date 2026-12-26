@@ -208,10 +208,10 @@
 /* 未读红点：会话在后台继续生成/生成完成但用户尚未查看；置于右上角，避开操作按钮 */
 .conversation-unread-dot {
   position: absolute;
-  top: 7px;
-  right: 10px;
-  width: 8px;
-  height: 8px;
+  top: 0px;
+  right: 0px;
+  width: 6px;
+  height: 6px;
   background: #ff4d4f;
   border-radius: 50%;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
