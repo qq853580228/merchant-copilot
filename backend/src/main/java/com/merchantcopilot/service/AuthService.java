@@ -1,5 +1,16 @@
 package com.merchantcopilot.service;
 
+import java.time.Duration;
+import java.time.Instant;
+
+import org.springframework.dao.DataAccessException;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
 import com.merchantcopilot.config.AuthProperties;
 import com.merchantcopilot.dto.LoginRequest;
 import com.merchantcopilot.dto.LoginResponse;
@@ -18,18 +29,8 @@ import com.merchantcopilot.persistence.SysUserMapper;
 import com.merchantcopilot.persistence.SysUserRoleMapper;
 import com.merchantcopilot.security.CurrentUserService;
 import com.merchantcopilot.security.JwtTokenProvider;
+
 import io.jsonwebtoken.Claims;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
-
-import org.springframework.dao.DataAccessException;
-import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.HttpStatus;
-
-import java.time.Duration;
-import java.time.Instant;
 
 @Service
 public class AuthService {
@@ -93,7 +94,12 @@ public class AuthService {
                     "连续错误次数过多，账号已锁定 10 分钟");
         }
         SysUser user = userMapper.findByUsername(request.username());
-        if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (user == null) {
+            recordLoginFailure(request.username());
+            auditLogService.record(null, null, request.username(), "LOGIN_FAILED", null);
+            throw AuthException.unauthorized("USER_NOT_FOUND", "用户名不存在");
+        }
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             recordLoginFailure(request.username());
             auditLogService.record(null, null, request.username(), "LOGIN_FAILED", null);
             throw AuthException.unauthorized("INVALID_CREDENTIALS", "用户名或密码错误");

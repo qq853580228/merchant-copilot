@@ -2,6 +2,7 @@
 export class ErrorCodePromptStrategy {
   private readonly messages = new Map<number, string>([
     [20001, '密码错误，请重试'],
+    [20007, '账号不存在，请检查后重试'],
     [20004, '验证码已过期，请重新获取'],
   ]);
 
