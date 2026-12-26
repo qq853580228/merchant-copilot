@@ -1,7 +1,5 @@
 import { RightOutlined } from '@ant-design/icons';
-import ReactMarkdown from 'react-markdown';
-import remarkCjkFriendly from 'remark-cjk-friendly';
-import remarkGfm from 'remark-gfm';
+import { Markdown } from '@/components/Markdown';
 import type { RagReference } from '@/types/sse';
 import '@/styles/ai-widgets.css';
 
@@ -26,9 +24,7 @@ export function ReferenceCitation({ reference, isLastItem }: ReferenceCitationPr
         )}
       </summary>
       <div className="rag-reference-content">
-        <ReactMarkdown remarkPlugins={[remarkGfm, remarkCjkFriendly]}>
-          {reference.content}
-        </ReactMarkdown>
+        <Markdown>{reference.content}</Markdown>
       </div>
     </details>
   );

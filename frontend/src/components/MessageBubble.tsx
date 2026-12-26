@@ -12,6 +12,7 @@ import { ToolCallTrace, type ToolCallEntry } from '@/pages/chat/ToolCallTrace';
 import type { Message, MessageAttachment, MessageSegment } from '@/types';
 import { formatDuration } from '@/utils/chat';
 import { BrandLogo } from '@/components/BrandLogo';
+import { Markdown } from '@/components/Markdown';
 import { APP_NAME } from '@/constants/app';
 
 interface MessageBubbleProps {
@@ -307,7 +308,11 @@ export const MessageBubble = memo(function MessageBubble({
                 </em>
                 <RightOutlined className="reasoning-arrow" />
               </summary>
-              <div className="reasoning-content">{message.reasoning || '正在分析问题…'}</div>
+              <div className="reasoning-content">
+                {message.reasoning ?
+                  <Markdown>{message.reasoning}</Markdown>
+                  : '正在分析问题…'}
+              </div>
             </details>
           )}
 

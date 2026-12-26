@@ -1,8 +1,6 @@
-import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
-import remarkCjkFriendly from 'remark-cjk-friendly';
-import remarkGfm from 'remark-gfm';
 import { GenerativeUi } from '@/components/GenerativeUi';
+import { Markdown } from '@/components/Markdown';
 import { readUiBlock } from '@/components/MessageBubble/helpers';
 import { rehypeStreamFade } from '@/utils/streamFade';
 
@@ -11,7 +9,6 @@ interface AssistantContentProps {
   isStreaming: boolean;
 }
 
-const remarkPlugins = [remarkGfm, remarkCjkFriendly];
 const rehypePluginsNormal = [rehypeHighlight];
 
 /** 助手正文：Markdown 渲染（ui 代码块 → 生成式 UI） */
@@ -24,8 +21,7 @@ export function AssistantContent({ content, isStreaming }: AssistantContentProps
   return (
     <div className="assistant-content">
       <div className="markdown-body">
-        <ReactMarkdown
-          remarkPlugins={remarkPlugins}
+        <Markdown
           rehypePlugins={rehypePlugins}
           components={{
             a: ({ href, children }) => (
@@ -48,7 +44,7 @@ export function AssistantContent({ content, isStreaming }: AssistantContentProps
           }}
         >
           {content}
-        </ReactMarkdown>
+        </Markdown>
       </div>
     </div>
   );
