@@ -16,8 +16,9 @@ services:
       - --collation-server=utf8mb4_0900_ai_ci
     volumes:
       - mysql-data:/var/lib/mysql
-      # 首次启动自动导入全量 schema + 演示数据
+      # 首次启动自动导入全量 schema + 演示数据（RAG / SSE 表随后导入）
       - ./backend/sql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./backend/sql/init_rag_sse.sql:/docker-entrypoint-initdb.d/02-init-rag-sse.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-root123456}"]
       interval: 5s
