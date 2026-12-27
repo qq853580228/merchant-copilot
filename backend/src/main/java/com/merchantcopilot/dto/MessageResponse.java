@@ -12,7 +12,7 @@ import java.util.List;
 public record MessageResponse(String id, String conversationId, String role, String content, String status,
         String model, Instant createdAt, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning,
         List<MessageAttachment> attachments, List<ChatEventPayloads.Reference> references, boolean deleted,
-        List<ChatEventPayloads.ToolCall> toolCalls) {
+        List<ChatEventPayloads.ToolCall> toolCalls, String errorMessage) {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder()
             .findAndAddModules()
@@ -24,7 +24,7 @@ public record MessageResponse(String id, String conversationId, String role, Str
                 message.getContent(), message.getStatus().getValue(), message.getModel(), message.getCreatedAt(),
                 message.getDurationMs(), message.getTtftMs(), message.getReasoningMs(), message.getReasoning(),
                 parseAttachments(message.getAttachments()), parseReferences(message.getRagRefs()),
-                message.isDeleted(), parseToolCalls(message.getToolCalls()));
+                message.isDeleted(), parseToolCalls(message.getToolCalls()), message.getErrorMessage());
     }
 
     private static List<ChatEventPayloads.ToolCall> parseToolCalls(String json) {

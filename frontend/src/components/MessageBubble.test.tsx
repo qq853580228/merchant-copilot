@@ -535,6 +535,24 @@ describe('<MessageBubble />', () => {
     expect(screen.getByRole('button', { name: /重试/ })).toBeInTheDocument();
   });
 
+  it('刷新后无内存失败信息时展示落库的错误文案', () => {
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '',
+          status: 'error',
+          errorMessage: 'AI 服务暂时不可用，请稍后重试',
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('AI 服务暂时不可用，请稍后重试')).toBeInTheDocument();
+    expect(screen.queryByText('这次回答没有完成，请重试。')).not.toBeInTheDocument();
+  });
+
   it('canRegenerate 时展示「重新生成」按钮', () => {
     const onRegenerate = vi.fn();
     const message = msg({ role: 'assistant', content: '回答', status: 'done' });

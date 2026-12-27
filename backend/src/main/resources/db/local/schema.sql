@@ -25,6 +25,7 @@ CREATE TABLE ai_message (
     attachments TEXT,
     rag_refs TEXT,
     tool_calls TEXT,
+    error_message VARCHAR(255),
     deleted TINYINT NOT NULL DEFAULT 0,
     CONSTRAINT fk_message_conversation FOREIGN KEY (conversation_id)
         REFERENCES ai_conversation (id) ON DELETE CASCADE

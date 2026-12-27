@@ -19,7 +19,7 @@ public interface MessageMapper {
     String COLUMNS = """
             id, conversation_id, message_role AS role, content, message_status AS status,
             model, created_at, duration_ms, ttft_ms, reasoning_ms, reasoning, attachments, rag_refs,
-            tool_calls, deleted
+            tool_calls, error_message, deleted
             """;
 
     @Select("SELECT " + COLUMNS + " FROM ai_message WHERE conversation_id = #{conversationId} "
@@ -60,7 +60,7 @@ public interface MessageMapper {
             UPDATE ai_message
             SET deleted = 1, content = '', attachments = NULL,
                 model = NULL, reasoning = NULL, reasoning_ms = NULL, duration_ms = NULL, ttft_ms = NULL,
-                rag_refs = NULL, tool_calls = NULL
+                rag_refs = NULL, tool_calls = NULL, error_message = NULL
             WHERE conversation_id = #{conversationId}
               AND id IN
               <foreach collection='ids' item='id' open='(' separator=',' close=')'>
@@ -108,7 +108,7 @@ public interface MessageMapper {
             UPDATE ai_message
             SET content = '', message_status = 'streaming', model = #{model},
                 duration_ms = NULL, ttft_ms = NULL, reasoning_ms = NULL, reasoning = NULL,
-                rag_refs = NULL, tool_calls = NULL
+                rag_refs = NULL, tool_calls = NULL, error_message = NULL
             WHERE id = #{id} AND message_role = 'ASSISTANT'
             """)
     int resetForRegeneration(@Param("id") String id, @Param("model") String model);
@@ -117,13 +117,14 @@ public interface MessageMapper {
             UPDATE ai_message
             SET content = #{content}, message_status = #{status}, model = #{model},
                 duration_ms = #{durationMs}, ttft_ms = #{ttftMs}, reasoning_ms = #{reasoningMs},
-                reasoning = #{reasoning}
+                reasoning = #{reasoning}, error_message = #{errorMessage}
             WHERE id = #{id} AND message_role = 'ASSISTANT' AND message_status = 'streaming'
             """)
     int completeStreaming(@Param("id") String id, @Param("content") String content,
             @Param("status") MessageStatus status, @Param("model") String model,
             @Param("durationMs") Long durationMs, @Param("ttftMs") Long ttftMs,
-            @Param("reasoningMs") Long reasoningMs, @Param("reasoning") String reasoning);
+            @Param("reasoningMs") Long reasoningMs, @Param("reasoning") String reasoning,
+            @Param("errorMessage") String errorMessage);
 
     /** 写入本轮 RAG 引用 JSON（无命中传 null，重新生成时清掉上一轮残留） */
     @Update("UPDATE ai_message SET rag_refs = #{ragRefs} "

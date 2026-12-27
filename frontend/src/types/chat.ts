@@ -52,6 +52,8 @@ export interface Message {
   reasoningMs?: number | null;
   attachments?: MessageAttachment[] | null;
   reasoning?: string | null;
+  /** 生成失败的用户提示文案（随消息落库），刷新后仍展示同一条报错 */
+  errorMessage?: string | null;
   /** RAG 引用来源（来自流式 meta 事件，刷新后不落库） */
   references?: RagReference[] | null;
   /** 已被用户删除（软删除），仅用于在对话内展示删除痕迹 */

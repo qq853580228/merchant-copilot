@@ -306,9 +306,10 @@ public class ConversationService {
 
     @Transactional
     public void completeMessage(String messageId, String conversationId, String content, MessageStatus status,
-            String model, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning, String owner) {
+            String model, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning, String owner,
+            String errorMessage) {
         int updated = messageMapper.completeStreaming(messageId, content, status, model, durationMs, ttftMs,
-                reasoningMs, reasoning);
+                reasoningMs, reasoning, errorMessage);
         if (updated > 0) {
             conversationMapper.touch(conversationId, owner, Instant.now());
         }
