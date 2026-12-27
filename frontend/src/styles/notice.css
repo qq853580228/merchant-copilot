@@ -33,11 +33,26 @@
   mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent);
 }
 
+/* 文案未溢出（宽屏）时静态展示：不做边缘淡出，避免文字被裁出渐隐感 */
+.notice-marquee-static {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 .notice-track {
   display: inline-flex;
   width: max-content;
+}
+
+/* 仅文案溢出时滚动：复制一份文案配合 -50% 位移形成无缝循环 */
+.notice-track-scrolling {
   animation: notice-scroll 26s linear infinite;
   will-change: transform;
+}
+
+.notice-track-static {
+  justify-content: center;
+  width: 100%;
 }
 
 .notice-text {
@@ -46,8 +61,12 @@
   white-space: nowrap;
 }
 
+.notice-track-static .notice-text {
+  padding-inline-end: 0;
+}
+
 /* 悬停暂停，方便完整阅读文案 */
-.notice-bar:hover .notice-track {
+.notice-bar:hover .notice-track-scrolling {
   animation-play-state: paused;
 }
 
@@ -97,6 +116,7 @@
     width: 100%;
     padding-inline-end: 0;
     overflow: hidden;
+    text-align: center;
     text-overflow: ellipsis;
   }
 }
