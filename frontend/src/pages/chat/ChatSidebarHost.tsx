@@ -34,7 +34,6 @@ export function ChatSidebarHost({
         width={286}
         open={drawerOpen}
         onClose={onCloseDrawer}
-        focusTriggerOnClose={false}
         closable={false}
         styles={{ body: { padding: 0 } }}
       >
