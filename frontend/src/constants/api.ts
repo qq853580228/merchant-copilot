@@ -35,6 +35,7 @@ export const API_PATH = {
   logout: '/api/auth/logout',
   me: '/api/auth/me',
   captcha: '/api/auth/captcha',
+  password: '/api/auth/password',
 
   aiModels: '/api/ai/models',
   uploadFile: '/api/uploads/files',

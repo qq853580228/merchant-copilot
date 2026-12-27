@@ -160,6 +160,19 @@ describe('401 无感刷新 + 重放', () => {
   });
 });
 
+describe('凭证类接口的 401 不触发刷新', () => {
+  it('修改密码返回 401（旧密码错误）时不刷新、不清理登录态、不重放', async () => {
+    auth.accessToken = 'valid-token';
+    auth.refreshToken = 'refresh-1';
+    mock.onPut(API_PATH.password).reply(401, { code: 401, message: '旧密码错误' });
+
+    await expect(http.put(API_PATH.password, {})).rejects.toBeDefined();
+    expect(mockPlain.history.post).toHaveLength(0);
+    expect(auth.clearAuth).not.toHaveBeenCalled();
+    expect(mock.history.put).toHaveLength(1);
+  });
+});
+
 describe('并发信号量', () => {
   it('同时发起的请求数不超过 MAX_CONCURRENCY', async () => {
     let inFlight = 0;

@@ -57,7 +57,7 @@ export function disableConversationShare(id: string): Promise<void> {
 }
 
 export function changePassword(payload: { oldPassword: string; newPassword: string }): Promise<void> {
-  return http.put('/api/auth/password', payload).then(() => undefined);
+  return http.put(API_PATH.password, payload).then(() => undefined);
 }
 
 export function fetchProfile(): Promise<{ username: string; nickname: string | null; avatar: string | null }> {

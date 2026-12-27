@@ -37,7 +37,7 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
       form.resetFields();
       onClose();
     } catch {
-      message.error('密码修改失败');
+      // 失败原因（如“旧密码错误”）已由 http 拦截器统一提示，此处不再重复弹出
     } finally {
       setSaving(false);
     }
@@ -65,7 +65,18 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
         <Form.Item
           name="newPassword"
           label="新密码"
-          rules={[{ required: true, message: '请输入新密码' }]}
+          dependencies={['oldPassword']}
+          rules={[
+            { required: true, message: '请输入新密码' },
+            ({ getFieldValue }) => ({
+              validator(_, value) {
+                if (!value || value !== getFieldValue('oldPassword')) {
+                  return Promise.resolve();
+                }
+                return Promise.reject(new Error('新密码不能与旧密码相同'));
+              },
+            }),
+          ]}
         >
           <Input.Password />
         </Form.Item>

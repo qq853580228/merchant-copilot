@@ -128,6 +128,15 @@ export async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
+/** 认证/凭证入口：401 表示凭证错误而非登录过期，不触发 token 刷新与跳转 */
+const AUTH_ENDPOINTS = new Set<string>([
+  API_PATH.login,
+  API_PATH.register,
+  API_PATH.captcha,
+  API_PATH.refresh,
+  API_PATH.password,
+]);
+
 /** 不带拦截器的实例，专用于刷新 token，避免拦截器递归 */
 export const plainHttp: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
@@ -214,13 +223,9 @@ http.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // 401 且非认证入口（登录/注册/验证码/刷新）→ 无感刷新后重放
-    // 认证入口本身返回 401 属于凭证错误，不能走刷新，否则会吞掉“用户名或密码错误”
-    const isAuthEndpoint =
-      config.url === API_PATH.login ||
-      config.url === API_PATH.register ||
-      config.url === API_PATH.captcha ||
-      config.url === API_PATH.refresh;
+    // 401 且非认证/凭证入口（登录/注册/验证码/刷新/改密）→ 无感刷新后重放
+    // 这些接口本身的 401 属于凭证错误，不能走刷新，否则会吞掉“用户名或密码错误”“旧密码错误”
+    const isAuthEndpoint = AUTH_ENDPOINTS.has(config.url ?? '');
     if (error.response?.status === HTTP_STATUS.UNAUTHORIZED && !isAuthEndpoint) {
       // 已重放过一次仍 401：刷新无效，不再循环，直接清理登录态并跳登录
       if (config._retry) {
