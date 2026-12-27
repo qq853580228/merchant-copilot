@@ -13,6 +13,7 @@ import { AttachmentIcon } from '@/components/AttachmentIcon';
 import { AttachmentPreviewGroup } from '@/components/AttachmentPreviewGroup';
 import type { AiModel, MessageAttachment } from '@/types/chat';
 import { isImageAttachment } from '@/utils/attachments';
+import { isMobileViewport } from '@/utils/isMobileViewport';
 import { toast } from '@/utils/toast';
 
 const MAX_LENGTH = 4000;
@@ -85,6 +86,8 @@ export function Composer({
   };
 
   useEffect(() => {
+    // 移动端仅新建会话（focusKey 为空）聚焦，进入详情不弹键盘；PC 保持聚焦
+    if (focusKey && isMobileViewport()) return;
     if (textareaRef.current) {
       textareaRef.current.focus();
     }
