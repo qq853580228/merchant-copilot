@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App as AntApp } from 'antd';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { KnowledgePage } from '../KnowledgePage';
 import type { RagSearchHit } from '@/api/client';
@@ -26,9 +27,11 @@ vi.mock('@/api/client', async (importOriginal) => {
 
 function renderPage() {
   return render(
-    <AntApp>
-      <KnowledgePage />
-    </AntApp>,
+    <MemoryRouter>
+      <AntApp>
+        <KnowledgePage />
+      </AntApp>
+    </MemoryRouter>,
   );
 }
 
@@ -92,17 +95,15 @@ describe('KnowledgePage', () => {
     expect(mocks.listRagDocuments).toHaveBeenCalledTimes(1);
   });
 
-  it('文档标题：点击后 window.open 新页签打开预览', async () => {
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
+  it('文档标题：渲染为站内预览页链接', async () => {
     mocks.listRagDocuments.mockResolvedValue([
       { documentId: 7, sourcePath: 'demo.txt', createTime: '2026-12-18T10:00:00' },
     ]);
     renderPage();
 
-    fireEvent.click(await screen.findByText('demo.txt'));
+    const link = await screen.findByRole('link', { name: 'demo.txt' });
 
-    expect(openSpy).toHaveBeenCalledWith('/knowledge/doc/7', '_blank');
-    openSpy.mockRestore();
+    expect(link).toHaveAttribute('href', '/knowledge/doc/7');
   });
 
   it('删除文档：确认后调 deleteRagDocument 并刷新列表', async () => {

@@ -6,6 +6,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { AttachmentPreview } from './AttachmentPreview';
 import type { MessageAttachment } from '@/types';
 
+// jsdom 没有 Worker，模块顶层的 new PdfWorker() 会抛 ReferenceError
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({
+  default: class PdfWorkerStub {
+    port = {};
+  },
+}));
+
 // react-pdf 依赖 pdfjs worker 与 canvas，测试中用桩组件替代，只验证请求行为
 vi.mock('react-pdf', async () => {
   const React = await import('react');
