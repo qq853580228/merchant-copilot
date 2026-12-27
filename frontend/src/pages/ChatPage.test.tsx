@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntApp } from 'antd';
@@ -44,6 +44,11 @@ vi.mock('@/api/stream', async (importOriginal) => {
     streamConversationMessage: mocks.streamConversationMessage,
   };
 });
+
+// jsdom 没有 Worker，PDF 预览的 worker 构造器在测试中替换为空实现
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?worker', () => ({
+  default: class PdfWorkerMock {},
+}));
 
 // react-pdf 依赖 pdfjs worker 与 canvas，测试中用桩组件替代
 vi.mock('react-pdf', async () => {
@@ -429,6 +434,74 @@ describe('阅读模式「回到底部」按钮', () => {
     // 点击即恢复跟随 → 按钮隐藏
     await waitFor(() => expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument());
     scrollToSpy.mockRestore();
+  }, 15000);
+
+  it('折叠内容后滚动条消失，无需 scroll 事件也会退出阅读模式', async () => {
+    const observers: Array<{ callback: ResizeObserverCallback; targets: Element[] }> = [];
+    class ResizeObserverMock {
+      private readonly observation: { callback: ResizeObserverCallback; targets: Element[] };
+
+      constructor(callback: ResizeObserverCallback) {
+        this.observation = { callback, targets: [] };
+        observers.push(this.observation);
+      }
+
+      observe(target: Element) {
+        this.observation.targets.push(target);
+      }
+
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+
+    try {
+      mocks.listMessagePage.mockResolvedValue({
+        items: [
+          {
+            id: 'm1',
+            conversationId: 'c1',
+            role: 'user',
+            content: '转化率下降该先检查什么',
+            status: 'done',
+            createdAt: '2026-12-15T00:00:00.000Z',
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      });
+      renderChat(ROUTE_PATH.conversation('c1'));
+      await screen.findByLabelText('输入经营问题');
+      await waitFor(() => expect(document.querySelector('.virtual-message-list')).not.toBeNull());
+
+      const container = document.querySelector('.messages-scroll') as HTMLElement;
+      Object.defineProperty(container, 'scrollHeight', { value: 1000, configurable: true });
+      Object.defineProperty(container, 'clientHeight', { value: 400, configurable: true });
+      Object.defineProperty(container, 'scrollTop', {
+        value: 600,
+        writable: true,
+        configurable: true,
+      });
+      fireEvent.scroll(container);
+      container.scrollTop = 100;
+      fireEvent.scroll(container);
+      await screen.findByLabelText('回到底部');
+
+      // 折叠后总高度小于视口，浏览器钳制 scrollTop，但不派发 scroll 事件。
+      Object.defineProperty(container, 'scrollHeight', { value: 300, configurable: true });
+      container.scrollTop = 0;
+      act(() => {
+        for (const observer of observers) {
+          if (observer.targets.includes(container)) {
+            observer.callback([], {} as ResizeObserver);
+          }
+        }
+      });
+
+      await waitFor(() => expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument());
+    } finally {
+      vi.unstubAllGlobals();
+    }
   }, 15000);
 });
 

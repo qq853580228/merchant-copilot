@@ -22,7 +22,7 @@ const FOLLOW_END_EPS_PX = 1;
  *   要么位移后仍贴合末尾（距离 ≤ 1px），都不会落进「变小且不贴合」分支。
  * - 流式新增内容长高只改总高度、不改滚动偏移，不会被误判为用户上移。
  *
- * 恢复跟随只由滚动事件按「贴合末尾」几何判定（见 handleMessagesScroll）。
+ * 恢复跟随由滚动事件或内容尺寸变化按「贴合末尾」几何判定。
  */
 function shouldPinToBottom(
   container: HTMLElement,
@@ -102,6 +102,49 @@ export function useMessageScroll({
     container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
   }
 
+  // 展开/折叠内容可能只改变列表高度而不触发 scroll；尺寸变化后重新判定，
+  // 避免滚动条已消失、阅读模式与「回到底部」按钮却仍残留。
+  useEffect(() => {
+    if (!activeId) return;
+    const container = messageScrollRef.current;
+    if (!container) return;
+
+    const syncFollowState = () => {
+      if (shouldAutoScrollRef.current) return;
+      const distanceToBottom =
+        container.scrollHeight - container.scrollTop - container.clientHeight;
+      if (distanceToBottom > FOLLOW_END_EPS_PX) return;
+      shouldAutoScrollRef.current = true;
+      lastKnownScrollTopRef.current = container.scrollTop;
+      setIsFollowing(true);
+    };
+    const observer = new ResizeObserver(syncFollowState);
+    observer.observe(container);
+    if (container.firstElementChild) observer.observe(container.firstElementChild);
+    return () => observer.disconnect();
+  }, [activeId]);
+
+  /**
+   * 跟随态贴底的唯一写入口：首屏定位、流式布局效果、流式微任务钩子共用，
+   * 避免「判定 → 同步按钮态 → 写位置 → 回写观测基准」这套逻辑在三处重复。
+   *
+   * - detectUserUp：是否用 shouldPinToBottom 识别用户上移。首屏定位传 false，
+   *   此时只服从跟随态（用户上移由 wheel/touchmove 提前停跟），否则虚拟列表
+   *   与富文本的持续测量会把滚动事件误判成阅读。
+   * - 贴底闸门可能刚切入阅读模式（用户上移），判定后把跟随态同步给「回到底部」按钮。
+   * - 流式期间直接赋值贴底：每批增量都要同步跟上，走 scrollTo 对象参数没有收益；
+   *   写入后回写实际位置，避免下次以贴底前的旧值为基准误判「用户上移」。
+   */
+  function followToEnd(container: HTMLElement, detectUserUp = true) {
+    const shouldPin = detectUserUp
+      ? shouldPinToBottom(container, lastKnownScrollTopRef, shouldAutoScrollRef)
+      : shouldAutoScrollRef.current;
+    if (detectUserUp) setIsFollowing(shouldAutoScrollRef.current);
+    if (!shouldPin) return;
+    container.scrollTop = container.scrollHeight;
+    lastKnownScrollTopRef.current = container.scrollTop;
+  }
+
   // 进入会话：首屏消息到达后直接贴底，不做平滑动画。
   // 依赖只用 isSuccess，避免向上翻页合并消息时被 cleanup 中断。
   useEffect(() => {
@@ -119,13 +162,8 @@ export function useMessageScroll({
     setIsFollowing(true);
     lastKnownScrollTopRef.current = null;
 
-    const pin = () => {
-      // 首屏贴底同样服从跟随状态：用户已用滚动条/键盘离开底部时立即让路，
-      // 否则虚拟列表与富文本（图表/表格）的持续测量会在头 2.5 秒把阅读位置反复拽回底部
-      if (!shouldAutoScrollRef.current) return;
-      container.scrollTop = container.scrollHeight;
-      lastKnownScrollTopRef.current = container.scrollTop;
-    };
+    // 首屏定位不识别用户上移，只服从跟随态：用户已用滚动条/键盘离开底部时立即让路
+    const pin = () => followToEnd(container, false);
     pin();
 
     // 虚拟列表和富文本（图表/表格）高度会随后续测量变化，稳定前持续校正
@@ -193,14 +231,7 @@ export function useMessageScroll({
 
     const container = messageScrollRef.current;
     if (!container) return;
-    const shouldPin = shouldPinToBottom(container, lastKnownScrollTopRef, shouldAutoScrollRef);
-    // 贴底闸门可能刚切入阅读模式（用户上移），同步给「回到底部」按钮
-    setIsFollowing(shouldAutoScrollRef.current);
-    if (!shouldPin) return;
-    // 流式期间直接赋值贴底：每批增量都要同步跟上，走 scrollTo 对象参数没有收益
-    container.scrollTop = container.scrollHeight;
-    // 记录贴底后的实际位置，避免下次以贴底前的旧值为基准误判「用户上移」
-    lastKnownScrollTopRef.current = container.scrollTop;
+    followToEnd(container);
   }, [activeId, messages, activeStream, messagesQuery.data]);
 
   /**
@@ -214,13 +245,7 @@ export function useMessageScroll({
     if (!activeStreamRef.current) return;
     const container = messageScrollRef.current;
     if (!container) return;
-    const shouldPin = shouldPinToBottom(container, lastKnownScrollTopRef, shouldAutoScrollRef);
-    // 贴底闸门可能刚切入阅读模式（用户上移），同步给「回到底部」按钮
-    setIsFollowing(shouldAutoScrollRef.current);
-    if (!shouldPin) return;
-    container.scrollTop = container.scrollHeight;
-    // 记录贴底后的实际位置，避免下次以贴底前的旧值为基准误判「用户上移」
-    lastKnownScrollTopRef.current = container.scrollTop;
+    followToEnd(container);
   };
   useEffect(() => {
     streamScrollHook.current = scrollStreamToBottom;

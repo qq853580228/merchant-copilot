@@ -64,8 +64,9 @@ describe('<DataImportPage />', () => {
     renderImportPage();
 
     expect(await screen.findByText('sales.xlsx')).toBeInTheDocument();
+    // 默认按最近 3 天过滤，只校验分页参数，避免用例依赖当天日期
     expect(mocks.listImportBatches).toHaveBeenCalledWith(
-      { page: 0, size: 10 },
+      expect.objectContaining({ page: 0, size: 10 }),
       expect.anything(),
     );
   });
