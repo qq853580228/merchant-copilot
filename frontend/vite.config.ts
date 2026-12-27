@@ -65,6 +65,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // antd + jsdom 单用例渲染耗时较长（低配机器 10~20s），放宽默认超时避免误报
+    testTimeout: 30000,
     include: ['src/**/*.test.{ts,tsx}'],
     // 直连线上后端的冒烟用例单独跑：npm run test:integration
     exclude: [...configDefaults.exclude, 'src/**/*.integration.test.ts'],

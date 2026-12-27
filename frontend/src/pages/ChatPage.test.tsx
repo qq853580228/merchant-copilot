@@ -299,7 +299,8 @@ describe('侧边栏悬浮交互', () => {
     await waitFor(() =>
       expect(operationButton().querySelector('.anticon-loading')).not.toBeNull(),
     );
-  }, 15000);
+    // 含多次 hover/unhover 交互，低配机器单用例约 19s，单独放宽
+  }, 30000);
 
   it('点击标题进入会话，且不误开操作菜单', async () => {
     mocks.listConversations.mockResolvedValue({
