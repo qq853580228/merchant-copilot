@@ -87,6 +87,10 @@
   .welcome-page {
     margin-top: 18px;
   }
+
+  .tool-call-trace {
+    margin-top: 10px;
+  }
 }
 
 @media (max-width: 600px) {
