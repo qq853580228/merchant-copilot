@@ -387,6 +387,37 @@ describe('后台生成完成才亮未读红点', () => {
   }, 20000);
 });
 
+/**
+ * 可控 ResizeObserver：jsdom 无布局、不会自动交付回调，
+ * 测试里手动对指定目标触发一次回调，模拟展开/折叠内容引起的尺寸变化。
+ */
+function stubControllableResizeObserver() {
+  const observations: Array<{ callback: ResizeObserverCallback; targets: Element[] }> = [];
+  class ResizeObserverMock {
+    private readonly observation: { callback: ResizeObserverCallback; targets: Element[] };
+
+    constructor(callback: ResizeObserverCallback) {
+      this.observation = { callback, targets: [] };
+      observations.push(this.observation);
+    }
+
+    observe(target: Element) {
+      this.observation.targets.push(target);
+    }
+
+    unobserve() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+  return (target: Element) => {
+    for (const observation of observations) {
+      if (observation.targets.includes(target)) {
+        observation.callback([], {} as ResizeObserver);
+      }
+    }
+  };
+}
+
 describe('阅读模式「回到底部」按钮', () => {
   it('离开底部时出现，点击后贴底并隐藏', async () => {
     mocks.listMessagePage.mockResolvedValue({
@@ -438,23 +469,7 @@ describe('阅读模式「回到底部」按钮', () => {
   }, 15000);
 
   it('折叠内容后滚动条消失，无需 scroll 事件也会退出阅读模式', async () => {
-    const observers: Array<{ callback: ResizeObserverCallback; targets: Element[] }> = [];
-    class ResizeObserverMock {
-      private readonly observation: { callback: ResizeObserverCallback; targets: Element[] };
-
-      constructor(callback: ResizeObserverCallback) {
-        this.observation = { callback, targets: [] };
-        observers.push(this.observation);
-      }
-
-      observe(target: Element) {
-        this.observation.targets.push(target);
-      }
-
-      unobserve() {}
-      disconnect() {}
-    }
-    vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+    const fireResize = stubControllableResizeObserver();
 
     try {
       mocks.listMessagePage.mockResolvedValue({
@@ -491,14 +506,61 @@ describe('阅读模式「回到底部」按钮', () => {
       // 折叠后总高度小于视口，浏览器钳制 scrollTop，但不派发 scroll 事件。
       Object.defineProperty(container, 'scrollHeight', { value: 300, configurable: true });
       container.scrollTop = 0;
-      act(() => {
-        for (const observer of observers) {
-          if (observer.targets.includes(container)) {
-            observer.callback([], {} as ResizeObserver);
-          }
-        }
+      act(() => fireResize(container));
+
+      await waitFor(() => expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 15000);
+
+  it('展开内容把视口推出末尾时进入阅读模式并显示按钮', async () => {
+    const fireResize = stubControllableResizeObserver();
+
+    try {
+      mocks.listMessagePage.mockResolvedValue({
+        items: [
+          {
+            id: 'm1',
+            conversationId: 'c1',
+            role: 'user',
+            content: '转化率下降该先检查什么',
+            status: 'done',
+            createdAt: '2026-12-15T00:00:00.000Z',
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      });
+      renderChat(ROUTE_PATH.conversation('c1'));
+      await screen.findByLabelText('输入经营问题');
+      await waitFor(() => expect(document.querySelector('.virtual-message-list')).not.toBeNull());
+
+      const container = document.querySelector('.messages-scroll') as HTMLElement;
+      Object.defineProperty(container, 'scrollHeight', { value: 1000, configurable: true });
+      Object.defineProperty(container, 'clientHeight', { value: 400, configurable: true });
+      Object.defineProperty(container, 'scrollTop', {
+        value: 600,
+        writable: true,
+        configurable: true,
+      });
+      // 贴底跟随态，按钮不出现
+      fireEvent.scroll(container);
+      expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument();
+
+      // 首屏贴底阶段会持续把内容钉在末尾，等它结束后再模拟展开
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2600));
       });
 
+      // 展开后总高度变大、滚动偏移不变（浏览器不派发 scroll）→ 视口离开末尾
+      Object.defineProperty(container, 'scrollHeight', { value: 1600, configurable: true });
+      act(() => fireResize(container));
+      expect(await screen.findByLabelText('回到底部')).toBeInTheDocument();
+
+      // 手动滚回末尾 → 恢复跟随，按钮隐藏
+      container.scrollTop = 1200;
+      fireEvent.scroll(container);
       await waitFor(() => expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument());
     } finally {
       vi.unstubAllGlobals();
