@@ -20,6 +20,8 @@ interface UseMessageSelectionParams {
   messages: Message[];
   /** 过滤掉软删除后的消息，分享/导出只针对仍然可见的内容 */
   visibleMessages: Message[];
+  /** 正在生成的助手消息 id；pending/streaming 状态也会按生成中处理 */
+  streamingMessageId?: string | null;
   sharing: boolean;
   setSharing: Dispatch<SetStateAction<boolean>>;
   /** 离屏渲染分享内容的容器 */
@@ -32,6 +34,7 @@ export function useMessageSelection({
   activeId,
   messages,
   visibleMessages,
+  streamingMessageId,
   sharing,
   setSharing,
   exportRef,
@@ -48,13 +51,47 @@ export function useMessageSelection({
     setSelectedMessageIds(new Set());
   }, [activeId]);
 
-  const messageGroups = useMemo(() => buildMessageGroups(messages), [messages]);
+  /** 正在生成的回答暂时退出可选集合，避免通过问答组联动或全选被间接选中 */
+  const selectionDisabledIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const item of messages) {
+      if (
+        item.id === streamingMessageId ||
+        (item.role === 'assistant' && (item.status === 'pending' || item.status === 'streaming'))
+      ) {
+        ids.add(item.id);
+      }
+    }
+    return ids;
+  }, [messages, streamingMessageId]);
+  const selectableMessages = useMemo(
+    () => messages.filter((item) => !selectionDisabledIds.has(item.id)),
+    [messages, selectionDisabledIds],
+  );
+  const selectableVisibleMessages = useMemo(
+    () => visibleMessages.filter((item) => !selectionDisabledIds.has(item.id)),
+    [visibleMessages, selectionDisabledIds],
+  );
+
+  // 重新生成等场景下，若回答在生成前已被选中，进入生成态时立即移除该选择
+  useEffect(() => {
+    if (selectionDisabledIds.size === 0) return;
+    setSelectedMessageIds((current) => {
+      const next = new Set([...current].filter((id) => !selectionDisabledIds.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [selectionDisabledIds]);
+
+  const messageGroups = useMemo(() => buildMessageGroups(selectableMessages), [selectableMessages]);
 
   /** messageId -> 所属「一问一答」组的全部 id，供列表内联勾选时按组联动；内容未变时复用上一份 Map */
   const messageGroupMap = useGroupMap(messageGroups);
 
-  /** 可分享的消息：生成失败的 AI 回答不进入分享勾选、预览与链接 */
-  const shareableMessages = useMemo(() => visibleMessages.filter(isShareable), [visibleMessages]);
+  /** 可分享的消息：生成失败或仍在生成的 AI 回答不进入分享勾选、预览与链接 */
+  const shareableMessages = useMemo(
+    () => selectableVisibleMessages.filter(isShareable),
+    [selectableVisibleMessages],
+  );
   /** 分享模式下的分组基于可分享消息重建，失败回答所在的组只保留可分享部分 */
   const shareMessageGroups = useMemo(() => buildMessageGroups(shareableMessages), [shareableMessages]);
   const shareGroupMap = useGroupMap(shareMessageGroups);
@@ -110,6 +147,7 @@ export function useMessageSelection({
     const { activeId, selectedMessageIds, selectedShareMessages, sharing } = shareLatestRef.current;
     if (!activeId || selectedMessageIds.size === 0 || sharing) return;
     const orderedIds = selectedShareMessages.map((item) => item.id);
+    if (orderedIds.length === 0) return;
     setSharing(true);
     try {
       const { token } = await createConversationShare(activeId);
@@ -141,18 +179,34 @@ export function useMessageSelection({
         handleCopySelectedShare();
         return;
       }
-      enterSelectMode('share', shareGroupMap.get(target.id) ?? [target.id]);
+      const preselectedIds = shareGroupMap.get(target.id) ?? [target.id];
+      enterSelectMode(
+        'share',
+        preselectedIds.filter((id) => !selectionDisabledIds.has(id)),
+      );
     },
-    [activeId, shareGroupMap, enterSelectMode, selectMode, selectedMessageIds.size, handleCopySelectedShare],
+    [
+      activeId,
+      shareGroupMap,
+      selectionDisabledIds,
+      enterSelectMode,
+      selectMode,
+      selectedMessageIds.size,
+      handleCopySelectedShare,
+    ],
   );
 
   /** 消息级删除：进入删除勾选模式并自动选中当前消息所在的「一问一答」 */
   const handleDeleteMessage = useCallback(
     (target: Message) => {
       if (!activeId) return;
-      enterSelectMode('delete', messageGroupMap.get(target.id) ?? [target.id]);
+      const preselectedIds = messageGroupMap.get(target.id) ?? [target.id];
+      enterSelectMode(
+        'delete',
+        preselectedIds.filter((id) => !selectionDisabledIds.has(id)),
+      );
     },
-    [activeId, messageGroupMap, enterSelectMode],
+    [activeId, messageGroupMap, selectionDisabledIds, enterSelectMode],
   );
 
   /**
@@ -161,28 +215,30 @@ export function useMessageSelection({
    */
   const toggleMessageSelection = useCallback(
     (messageId: string, groupIds: string[]) => {
+      if (selectionDisabledIds.has(messageId)) return;
+      const selectableGroupIds = groupIds.filter((id) => !selectionDisabledIds.has(id));
       if (selectMode === 'delete') {
         const next = new Set(selectedMessageIds);
         if (selectedMessageIds.has(messageId)) next.delete(messageId);
-        else groupIds.forEach((id) => next.add(id));
+        else selectableGroupIds.forEach((id) => next.add(id));
         setSelectedMessageIds(next);
         return;
       }
-      const allSelected = groupIds.every((id) => selectedMessageIds.has(id));
+      const allSelected = selectableGroupIds.every((id) => selectedMessageIds.has(id));
       if (allSelected) {
         const next = new Set(selectedMessageIds);
-        groupIds.forEach((id) => next.delete(id));
+        selectableGroupIds.forEach((id) => next.delete(id));
         setSelectedMessageIds(next);
         return;
       }
-      const adding = groupIds.filter((id) => !selectedMessageIds.has(id));
+      const adding = selectableGroupIds.filter((id) => !selectedMessageIds.has(id));
       if (selectedMessageIds.size + adding.length > MAX_SHARE_MESSAGES) {
         toast.warning(`单次最多勾选 ${MAX_SHARE_MESSAGES} 条消息`);
         return;
       }
       setSelectedMessageIds(new Set([...selectedMessageIds, ...adding]));
     },
-    [selectMode, selectedMessageIds],
+    [selectMode, selectedMessageIds, selectionDisabledIds],
   );
 
   /** 全选当前已加载的消息（受上限约束）；已全选时清空 */
@@ -201,7 +257,8 @@ export function useMessageSelection({
   /** 删除已勾选的消息（软删除，对话内保留删除痕迹） */
   async function handleDeleteSelectedMessages() {
     if (!activeId || selectedMessageIds.size === 0) return;
-    const ids = Array.from(selectedMessageIds);
+    const ids = Array.from(selectedMessageIds).filter((id) => !selectionDisabledIds.has(id));
+    if (ids.length === 0) return;
     try {
       await deleteConversationMessages(activeId, ids);
       // 与后端一致：保留行并标记为已删除，由折叠逻辑渲染删除痕迹

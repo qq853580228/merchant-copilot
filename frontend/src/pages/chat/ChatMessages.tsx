@@ -236,6 +236,7 @@ export function ChatMessages({
                     messageGroupMap={messageGroupMap}
                     selectMode={selectMode}
                     selectedMessageIds={selectedMessageIds}
+                    streamingMessageId={activeStream?.assistantId ?? null}
                     failures={failures}
                     toolCalls={toolCalls}
                     canRegenerate={canRegenerateMessage}

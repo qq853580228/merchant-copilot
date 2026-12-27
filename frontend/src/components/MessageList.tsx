@@ -15,6 +15,8 @@ interface MessageListItemProps {
   messageGroupMap?: Map<string, string[]>;
   selectMode?: MessageSelectMode | null;
   selectedMessageIds?: Set<string>;
+  /** 正在生成的助手消息 id：勾选模式下临时禁用该条选择 */
+  streamingMessageId?: string | null;
   failures?: Record<string, FailureInfo>;
   /** 本地收集的 tool_call 轨迹（按助手消息 id 分组）；分享预览不传即不渲染 */
   toolCalls?: Record<string, ToolCallEntry[]>;
@@ -42,6 +44,7 @@ export const MessageListItem = memo(function MessageListItem({
   messageGroupMap,
   selectMode,
   selectedMessageIds,
+  streamingMessageId,
   failures,
   toolCalls,
   canRegenerate,
@@ -90,17 +93,22 @@ export const MessageListItem = memo(function MessageListItem({
   const toolEntries = item.role === 'assistant' ? toolCalls?.[item.id] : undefined;
 
   if (selectMode) {
-    // 分享模式下不在可分享分组里的消息（如生成失败的回答）不提供勾选
-    const selectable = selectMode !== 'share' || !messageGroupMap || messageGroupMap.has(item.id);
+    const answering =
+      item.id === streamingMessageId ||
+      (item.role === 'assistant' && (item.status === 'pending' || item.status === 'streaming'));
+    // 生成中的回答不参与分享/删除勾选；分享模式下失败回答等不在可分享分组里的消息也不提供勾选
+    const selectable =
+      !answering && (selectMode !== 'share' || !messageGroupMap || messageGroupMap.has(item.id));
     const checked =
       selectMode === 'delete'
         ? Boolean(selectedMessageIds?.has(item.id))
         : groupIds.length > 0 && groupIds.every((id) => selectedMessageIds?.has(id));
+    const visibleChecked = selectable && checked;
     return (
-      <div className={`share-select-row ${checked ? 'is-checked' : ''}`}>
+      <div className={`share-select-row ${visibleChecked ? 'is-checked' : ''}`}>
         <Checkbox
           className="share-select-checkbox"
-          checked={selectable && checked}
+          checked={visibleChecked}
           disabled={!selectable}
           aria-label={selectMode === 'delete' ? '选择要删除的消息' : '选择这组问答'}
           onChange={() => onToggleSelect?.(item.id, groupIds)}

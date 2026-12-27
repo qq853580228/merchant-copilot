@@ -304,6 +304,7 @@ export function ChatPage() {
     activeId,
     messages,
     visibleMessages,
+    streamingMessageId: activeStream?.assistantId ?? null,
     sharing,
     setSharing,
     exportRef,
