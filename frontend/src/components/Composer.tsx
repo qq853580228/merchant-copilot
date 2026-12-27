@@ -1,6 +1,6 @@
 import {
   CloseOutlined,
-  DownOutlined,
+  RightOutlined ,
   PaperClipOutlined,
   SendOutlined,
   StopOutlined,
@@ -268,15 +268,15 @@ export function Composer({
                   aria-label={`回答模式：${thinking ? '专家' : '快速'}，点击切换`}
                 >
                   {thinking ? '专家' : '快速'}
-                  <DownOutlined />
+                  <RightOutlined  />
                 </Button>
               </Dropdown>
             )}
           </div>
           <div className="composer-actions">
-            {/* <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>
+            <span className={`character-count ${value.length >= MAX_LENGTH ? 'is-limit' : ''}`}>
               {value.length} / {MAX_LENGTH}
-            </span> */}
+            </span>
             {isStreaming ? (
               <Button
                 type="primary"

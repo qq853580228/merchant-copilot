@@ -137,7 +137,7 @@ public class ChatService {
                         ragSearchResults = ragService.search(MerchantContext.current(), request.content());
                     }
                 } catch (Exception e) {
-                    log.warn("RAG 检索失败，不影响主流程: {}", e.getMessage());
+                    log.warn("RAG 检索失败，不影响主流程: {}", e);
                     ragContext = "";
                 }
             }

@@ -21,6 +21,8 @@ spring:
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD:}
       timeout: 2s
+  jackson:
+    time-zone: Asia/Shanghai
   mvc:
     async:
       request-timeout: 0
@@ -50,9 +52,31 @@ mybatis:
 
 app:
   ai:
+    rag:
+      enabled: ${RAG_ENABLED:false}
+
+      qdrant-url: ${QDRANT_URL:http://localhost:6333}
+      qdrant-api-key: ${QDRANT_API_KEY:}
+      collection-name: ${QDRANT_COLLECTION_NAME:merchant_rag}
+
+      embedding-provider: ${EMBEDDING_PROVIDER:ollama}
+      embedding-base-url: ${EMBEDDING_BASE_URL:https://api.siliconflow.cn/v1}
+      embedding-api-key: ${EMBEDDING_API_KEY:}
+      ollama-url: ${OLLAMA_URL:}
+      embedding-model: ${EMBEDDING_MODEL:nomic-embed-text}
+      embedding-dimension: ${EMBEDDING_DIMENSION:768}
+
+      chunk-size: ${RAG_CHUNK_SIZE:500}
+      chunk-overlap: ${RAG_CHUNK_OVERLAP:50}
+      top-k: ${RAG_TOP_K:3}
     ollama:
       default-chat-model: ${AI_DEFAULT_MODEL:Qwen/Qwen3.5-4B}
     # 前端可切换的模型清单；默认模型由 spring.ai.openai.chat.model 决定
+    aitone:
+      enabled: true
+      temperature: 0.3
+      repetitionPenalty: 1.1
+      postFilterEnabled: true
     models:
       # - id: qwen-plus
       #   label: 通义千问 Plus
@@ -78,6 +102,8 @@ app:
       - id: Qwen/Qwen3.5-4B
         label: Qwen3.5-4B
         description: 硅基流动免费大模型，支持图片理解、工具调用
+        aitone:
+          enabled: true
   upload:
     # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）
     dir: ${UPLOAD_DIR:./data/uploads}

@@ -27,7 +27,15 @@ public class QdrantRestVectorStoreClient implements VectorStoreClient {
 
     public QdrantRestVectorStoreClient(AiProperties properties) {
         this.config = properties.getRag();
-        this.restClient = RestClient.builder().baseUrl(config.getQdrantUrl()).build();
+        RestClient.Builder builder = RestClient.builder()
+        .baseUrl(config.getQdrantUrl());
+
+        if (config.getQdrantApiKey() != null
+                && !config.getQdrantApiKey().isBlank()) {
+            builder.defaultHeader("api-key", config.getQdrantApiKey());
+        }
+
+        this.restClient = builder.build();
     }
 
     @Override
