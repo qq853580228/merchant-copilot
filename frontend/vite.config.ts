@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 const buildVersion = Date.now().toString();
 
@@ -66,6 +66,8 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    // 直连线上后端的冒烟用例单独跑：npm run test:integration
+    exclude: [...configDefaults.exclude, 'src/**/*.integration.test.ts'],
     setupFiles: ['./src/test/setup.ts'],
     env: {
       // 测试环境关闭演示登录，使登录页渲染真实验证码分支（与生产一致）
