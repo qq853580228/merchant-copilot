@@ -1,4 +1,5 @@
 import { http, unwrap } from './http';
+import { waitUntilBackendReady } from '@/api/warmup';
 import { API_PATH } from '@/constants/api';
 import type { ApiResponse } from '@/types/api';
 import type {
@@ -14,8 +15,9 @@ let captchaInFlight: Promise<CaptchaResponse> | null = null;
 
 export function fetchCaptcha(): Promise<CaptchaResponse> {
   if (!captchaInFlight) {
-    captchaInFlight = http
-      .get<CaptchaResponse>(API_PATH.captcha)
+    // 冷启动期先等服务唤醒：验证码是登录页首屏请求，否则访客一进来就遇到失败
+    captchaInFlight = waitUntilBackendReady()
+      .then(() => http.get<CaptchaResponse>(API_PATH.captcha))
       .then(unwrap)
       .finally(() => {
         captchaInFlight = null;

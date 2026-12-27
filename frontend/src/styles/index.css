@@ -1,6 +1,7 @@
 /* 全局样式入口：按模块拆分，避免单文件持续膨胀 */
 @import './tokens.css';
 @import './layout.css';
+@import './notice.css';
 @import './sidebar.css';
 @import './welcome.css';
 @import './chat.css';

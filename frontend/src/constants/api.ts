@@ -4,7 +4,16 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\
 
 export const REQUEST = {
   DEFAULT_TIMEOUT: 15_000,
+  /** 后端冷启动期（Render 免费实例唤醒中）的最长等待，需覆盖实例启动耗时 */
+  WAKE_TIMEOUT: 90_000,
   MAX_CONCURRENCY: 6,
+} as const;
+
+/** 冷启动唤醒探测：单次探测超时、失败重试间隔与最大尝试次数 */
+export const WARMUP = {
+  PROBE_TIMEOUT: 90_000,
+  RETRY_DELAY: 5_000,
+  MAX_ATTEMPTS: 10,
 } as const;
 
 export const API_PATH = {
@@ -26,9 +35,13 @@ export const API_PATH = {
   logout: '/api/auth/logout',
   me: '/api/auth/me',
   captcha: '/api/auth/captcha',
+  password: '/api/auth/password',
 
   aiModels: '/api/ai/models',
   uploadFile: '/api/uploads/files',
+
+  /** 后端健康检查（已放行匿名访问），用于冷启动唤醒探测 */
+  health: '/actuator/health',
 
   feedback: '/api/feedback',
   report: '/api/report',

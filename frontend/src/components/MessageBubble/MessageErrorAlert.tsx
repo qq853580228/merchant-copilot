@@ -20,7 +20,7 @@ export function MessageErrorAlert({ message, error, onRetry }: MessageErrorAlert
       className="message-error"
       type="error"
       showIcon
-      message={error?.message || '这次回答没有完成，请重试。'}
+      message={error?.message || message.errorMessage || '这次回答没有完成，请重试。'}
       action={
         error?.retryable !== false && (
           <Button

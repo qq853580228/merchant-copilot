@@ -9,6 +9,8 @@ spring:
   sql:
     init:
       mode: always
+      # 与 local 共用同一份 DDL，避免 test/local 两份 schema 漂移
+      schema-locations: classpath:db/local/schema.sql
   ai:
     model:
       chat: none

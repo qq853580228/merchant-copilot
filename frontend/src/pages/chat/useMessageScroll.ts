@@ -102,27 +102,34 @@ export function useMessageScroll({
     container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
   }
 
-  // 展开/折叠内容可能只改变列表高度而不触发 scroll；尺寸变化后重新判定，
-  // 避免滚动条已消失、阅读模式与「回到底部」按钮却仍残留。
+  /**
+   * 展开/折叠内容只改变列表高度、滚动偏移不变，浏览器也不派发 scroll；
+   * 跟随态若只由 scroll 事件驱动就会与几何事实脱节：
+   * - 折叠后滚动条消失却仍是阅读模式，「回到底部」按钮残留；
+   * - 展开后视口已离开末尾却仍算跟随，按钮不出现，用户没有回底入口。
+   * 因此尺寸变化时按几何重新判定两个方向。
+   * 首屏贴底与流式贴底期间内容长高会短暂离开末尾（贴底尚未执行），
+   * 这段时间不判阅读，否则每帧增量都会闪一下按钮。
+   */
   useEffect(() => {
     if (!activeId) return;
     const container = messageScrollRef.current;
     if (!container) return;
 
     const syncFollowState = () => {
-      if (shouldAutoScrollRef.current) return;
-      const distanceToBottom =
-        container.scrollHeight - container.scrollTop - container.clientHeight;
-      if (distanceToBottom > FOLLOW_END_EPS_PX) return;
-      shouldAutoScrollRef.current = true;
+      const atEnd =
+        container.scrollHeight - container.scrollTop - container.clientHeight <= FOLLOW_END_EPS_PX;
+      if (atEnd === shouldAutoScrollRef.current) return;
+      if (!atEnd && (initialPinningRef.current || activeStreamRef.current)) return;
+      shouldAutoScrollRef.current = atEnd;
       lastKnownScrollTopRef.current = container.scrollTop;
-      setIsFollowing(true);
+      setIsFollowing(atEnd);
     };
     const observer = new ResizeObserver(syncFollowState);
     observer.observe(container);
     if (container.firstElementChild) observer.observe(container.firstElementChild);
     return () => observer.disconnect();
-  }, [activeId]);
+  }, [activeId, activeStreamRef]);
 
   /**
    * 跟随态贴底的唯一写入口：首屏定位、流式布局效果、流式微任务钩子共用，

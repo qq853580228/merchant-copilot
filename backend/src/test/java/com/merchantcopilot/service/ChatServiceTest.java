@@ -32,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNotNull;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -92,7 +93,7 @@ class ChatServiceTest {
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
                 argThat(content -> content.contains("经营摘要（演示）")), eq(MessageStatus.DONE),
                 eq("demo-merchant-copilot"), anyLong(), isNotNull(), isNotNull(),
-                argThat(reasoning -> reasoning != null && !reasoning.isBlank()), eq("1"));
+                argThat(reasoning -> reasoning != null && !reasoning.isBlank()), eq("1"), isNull());
         verify(rateLimiter).check("1");
     }
 
@@ -122,8 +123,10 @@ class ChatServiceTest {
         Envelope env = (Envelope) events.get(2).data();
         assertThat(env.code()).isEqualTo(50001);
         assertThat(env.data()).isNull();
+        assertThat(env.message()).isEqualTo("AI 服务暂时不可用，请稍后重试");
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID), eq("已生成部分"),
-                eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull(), any(), any(), eq("1"));
+                eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull(), any(), any(), eq("1"),
+                eq("AI 服务暂时不可用，请稍后重试"));
     }
 
     @Test
@@ -153,7 +156,8 @@ class ChatServiceTest {
 
         // 页面刷新/关闭导致的连接中断不应终止生成，后台继续跑完并落库完整内容
         verify(conversationService, timeout(5000)).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
-                eq("部分内容"), eq(MessageStatus.DONE), eq("slow-model"), anyLong(), isNotNull(), any(), any(), eq("1"));
+                eq("部分内容"), eq(MessageStatus.DONE), eq("slow-model"), anyLong(), isNotNull(), any(), any(), eq("1"),
+                isNull());
     }
 
     @Test
@@ -181,7 +185,8 @@ class ChatServiceTest {
                 .verify(Duration.ofSeconds(5));
 
         verify(conversationService, timeout(2000)).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
-                eq("部分内容"), eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull(), any(), any(), eq("1"));
+                eq("部分内容"), eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull(), any(), any(), eq("1"),
+                isNull());
     }
 
     @Test

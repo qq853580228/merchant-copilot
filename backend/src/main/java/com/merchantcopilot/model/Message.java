@@ -23,6 +23,8 @@ public class Message {
     private String ragRefs;
     /** 工具调用轨迹 JSON（name/status/error 数组），随助手消息持久化；刷新后仍可回看 */
     private String toolCalls;
+    /** 生成失败的用户提示文案，仅失败终态有值；刷新后仍展示同一条报错 */
+    private String errorMessage;
     /** 是否已被用户删除（软删除，仅用于在对话中展示删除痕迹） */
     private boolean deleted;
 
@@ -152,6 +154,14 @@ public class Message {
 
     public void setToolCalls(String toolCalls) {
         this.toolCalls = toolCalls;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
     }
 
     public boolean isDeleted() {

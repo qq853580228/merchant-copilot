@@ -30,7 +30,7 @@ app:
       admin-username: admin
       admin-password: "666666"
   ai:
-    # RAG：向量存 Qdrant，原文/元数据存主库 rag_document / rag_chunk 表（sql/init_rag_sse.sql 已建），
+    # RAG：向量存 Qdrant，原文/元数据存主库 rag_document / rag_chunk 表（backend/sql/init_rag_sse.sql 已建），
     # 与主链路共用 spring.datasource，无独立 RAG 数据源
     rag:
       enabled: true
@@ -42,5 +42,12 @@ app:
       chunk-size: 500
       chunk-overlap: 50
       top-k: 3
+    models:
+      - id: qwen2.5vl:3b
+        label: Qwen2.5-VL-3B 本地 (Ollama)
+        description: 轻量视觉语言模型，支持图片理解，消耗本机显卡
+      - id: qwen3:8b
+        label: Qwen3-8B 本地 (Ollama)
+        description: 本地大模型，无需API密钥，消耗本机显卡
   cors:
     allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"

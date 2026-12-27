@@ -255,11 +255,16 @@ public class ChatService {
 
     /** 幂等落库：done/error/stop 三条路径竞争时只有首个生效 */
     private void finishOnce(ChatStreamState state, MessageStatus status) {
+        finishOnce(state, status, null);
+    }
+
+    /** errorMessage 仅失败终态写入，刷新后仍展示与流式时一致的报错文案 */
+    private void finishOnce(ChatStreamState state, MessageStatus status, String errorMessage) {
         if (state.finished.compareAndSet(false, true)) {
             stopRequested.remove(state.messageId);
             conversationService.completeMessage(state.messageId, state.conversationId, state.answer.toString(),
                     status, state.model, state.durationMs(), state.ttftOrNull(), state.measuredReasoningOrNull(),
-                    state.persistedReasoning(), state.owner);
+                    state.persistedReasoning(), state.owner, errorMessage);
             conversationService.saveToolCalls(state.messageId, state.persistedToolCallsJson());
         }
     }
@@ -369,10 +374,7 @@ public class ChatService {
 
     /** 流式异常统一收尾：落库 ERROR 终态 → 发 error 事件 → 关续传任务 */
     private Flux<ServerSentEvent<Object>> streamError(Throwable error, ChatStreamState state) {
-        finishOnce(state, MessageStatus.ERROR);
-        log.warn("Chat stream failed for message {}: {}", state.messageId, error.getMessage(), error);
-
-        // 根据错误类型返回不同的错误信息
+        // 先解析面向用户的文案，再随失败终态落库：刷新后仍展示同一条报错
         String errorMessage = "AI 服务暂时不可用，请稍后重试";
         int errorCode = ErrorCode.INTERNAL_ERROR.getCode();
         if (error instanceof IllegalArgumentException) {
@@ -384,6 +386,10 @@ public class ChatService {
         } else if (error.getMessage() != null && error.getMessage().contains("timeout")) {
             errorMessage = "AI 服务响应超时，请稍后重试";
         }
+
+        finishOnce(state, MessageStatus.ERROR, errorMessage);
+        log.warn("Chat stream failed for message {}: {}", state.messageId, error.getMessage(), error);
+
         ServerSentEvent<Object> errorEvent = state.errorEvent(errorCode, errorMessage);
         publishToStreamTask(state.conversationId, List.of(errorEvent));
         completeStreamTask(state.conversationId);

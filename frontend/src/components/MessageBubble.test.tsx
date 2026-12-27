@@ -464,6 +464,28 @@ describe('<MessageBubble />', () => {
     expect(disconnected).toHaveLength(0);
   });
 
+  it('流式收到尚未成形的列表标记时不把上一段渲染成标题', () => {
+    const props = { canRegenerate: false, onRetry: vi.fn(), onRegenerate: vi.fn() };
+    const { rerender } = render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '本月利润下滑原因：\n-', status: 'streaming' })}
+        {...props}
+      />,
+    );
+    // 段落后面刚收到一个 "-" 时，Markdown 会把上一段当 setext 标题解析（16px/650），
+    // 等列表内容到齐再弹回正文样式，慢速流式下整段会闪一下
+    expect(document.querySelector('.markdown-body h1, .markdown-body h2')).toBeNull();
+    expect(document.querySelector('.markdown-body p')).toHaveTextContent('本月利润下滑原因：');
+
+    rerender(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '本月利润下滑原因：\n- 库存周转放慢', status: 'streaming' })}
+        {...props}
+      />,
+    );
+    expect(document.querySelector('.markdown-body li')).toHaveTextContent('库存周转放慢');
+  });
+
   it('失败态展示重试按钮并触发 onRetry', () => {
     const onRetry = vi.fn();
     const message = msg({ role: 'assistant', content: '', status: 'error' });
@@ -511,6 +533,24 @@ describe('<MessageBubble />', () => {
     expect(screen.getByText('掌柜')).toBeInTheDocument();
     expect(screen.getByText('已返回部分内容')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /重试/ })).toBeInTheDocument();
+  });
+
+  it('刷新后无内存失败信息时展示落库的错误文案', () => {
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '',
+          status: 'error',
+          errorMessage: 'AI 服务暂时不可用，请稍后重试',
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('AI 服务暂时不可用，请稍后重试')).toBeInTheDocument();
+    expect(screen.queryByText('这次回答没有完成，请重试。')).not.toBeInTheDocument();
   });
 
   it('canRegenerate 时展示「重新生成」按钮', () => {
