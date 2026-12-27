@@ -19,8 +19,6 @@ import { toast } from '@/utils/toast';
 const MAX_LENGTH = 4000;
 const ACCEPT_TYPES =
   'image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.xls,.csv';
-// 移动端：image/* mime 会让系统选择器只开相册，纯扩展名走文件选择器，图片文档都能选
-const ACCEPT_TYPES_MOBILE = '.png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.xlsx,.xls,.csv';
 
 interface ComposerProps {
   value: string;
@@ -67,6 +65,10 @@ export function Composer({
   onStop,
 }: ComposerProps) {
   const textareaRef = useRef<TextAreaRef>(null);
+  const imagePickerRef = useRef<HTMLInputElement>(null);
+  const filePickerRef = useRef<HTMLInputElement>(null);
+  const pickFile = (kind: 'image' | 'file') =>
+    (kind === 'image' ? imagePickerRef : filePickerRef).current?.click();
   const canSend =
     !disabled &&
     !isStreaming &&
@@ -163,27 +165,74 @@ export function Composer({
         />
         <div className="composer-toolbar">
           <div className="composer-toolbar-left">
-            <Upload
-              accept={isMobileViewport() ? ACCEPT_TYPES_MOBILE : ACCEPT_TYPES}
-              multiple={false}
-              showUploadList={false}
-              disabled={disabled || isStreaming || uploading || attachments.length >= 4}
-              beforeUpload={(file) => {
-                onUpload(file);
-                return false;
+            {isMobileViewport() ? (
+              <Dropdown
+                trigger={['click']}
+                placement="top"
+                menu={{
+                  items: [
+                    { key: 'image', label: '图片' },
+                    { key: 'file', label: '文件' },
+                  ],
+                  onClick: ({ key }) => pickFile(key as 'image' | 'file'),
+                }}
+              >
+                <Button
+                  size="small"
+                  type="text"
+                  className="composer-upload-button"
+                  icon={<PaperClipOutlined />}
+                  loading={uploading}
+                  disabled={disabled || isStreaming || attachments.length >= 4}
+                  aria-label="上传图片或文档"
+                  title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
+                />
+              </Dropdown>
+            ) : (
+              <Upload
+                accept={ACCEPT_TYPES}
+                multiple={false}
+                showUploadList={false}
+                disabled={disabled || isStreaming || uploading || attachments.length >= 4}
+                beforeUpload={(file) => {
+                  onUpload(file);
+                  return false;
+                }}
+              >
+                <Button
+                  size="small"
+                  type="text"
+                  className="composer-upload-button"
+                  icon={<PaperClipOutlined />}
+                  loading={uploading}
+                  disabled={disabled || isStreaming || attachments.length >= 4}
+                  aria-label="上传图片或文档"
+                  title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
+                />
+              </Upload>
+            )}
+            <input
+              ref={imagePickerRef}
+              type="file"
+              hidden
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) onUpload(file);
+                event.target.value = '';
               }}
-            >
-              <Button
-                size="small"
-                type="text"
-                className="composer-upload-button"
-                icon={<PaperClipOutlined />}
-                loading={uploading}
-                disabled={disabled || isStreaming || attachments.length >= 4}
-                aria-label="上传图片或文档"
-                title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
-              />
-            </Upload>
+            />
+            <input
+              ref={filePickerRef}
+              type="file"
+              hidden
+              accept=".pdf,.docx,.xlsx,.xls,.csv"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) onUpload(file);
+                event.target.value = '';
+              }}
+            />
             {showModelSelect && (
               <Select
                 size="small"

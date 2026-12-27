@@ -9,6 +9,8 @@ interface ChatSidebarHostProps {
   snapTick: number;
   drawerOpen: boolean;
   onCloseDrawer: () => void;
+  /** 关闭动画完全结束（antd afterOpenChange(false)），此时 rc-drawer 的焦点归还已执行完 */
+  onDrawerClosed: () => void;
 }
 
 export function ChatSidebarHost({
@@ -17,6 +19,7 @@ export function ChatSidebarHost({
   snapTick,
   drawerOpen,
   onCloseDrawer,
+  onDrawerClosed,
 }: ChatSidebarHostProps) {
   return (
     <>
@@ -34,6 +37,9 @@ export function ChatSidebarHost({
         width={286}
         open={drawerOpen}
         onClose={onCloseDrawer}
+        afterOpenChange={(open) => {
+          if (!open) onDrawerClosed();
+        }}
         closable={false}
         styles={{ body: { padding: 0 } }}
       >

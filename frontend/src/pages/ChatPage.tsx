@@ -65,6 +65,8 @@ export function ChatPage() {
   const [renameOpen, setRenameOpen] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  /** 抽屉关闭动画进行中：rc-drawer 会在动画结束时把焦点还给触发按钮，期间不让输入框抢聚焦 */
+  const [drawerClosing, setDrawerClosing] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const creatingConversationRef = useRef(false);
 
@@ -107,6 +109,12 @@ export function ChatPage() {
     },
   });
 
+  const closeDrawer = () => {
+    // 仅在抽屉确实开着时标记关闭动画，否则 afterOpenChange(false) 不会触发、标记会卡死
+    if (drawerOpen) setDrawerClosing(true);
+    setDrawerOpen(false);
+  };
+
   // 会话列表操作（选择/新建/删除/重命名/置顶）收进 hook
   const {
     deletingId,
@@ -122,7 +130,7 @@ export function ChatPage() {
       setDraft('');
       clear();
     },
-    closeDrawer: () => setDrawerOpen(false),
+    closeDrawer,
     creatingConversationRef,
   });
 
@@ -490,7 +498,8 @@ export function ChatPage() {
           collapsed={sidebarCollapsed}
           snapTick={sidebarSnapTick}
           drawerOpen={drawerOpen}
-          onCloseDrawer={() => setDrawerOpen(false)}
+          onCloseDrawer={closeDrawer}
+          onDrawerClosed={() => setDrawerClosing(false)}
         />
 
         <ChatMain
@@ -567,7 +576,7 @@ export function ChatPage() {
             showModelSelect,
             thinking,
             focusKey: activeId,
-            deferFocus: drawerOpen,
+            deferFocus: drawerOpen || drawerClosing,
             onThinkingChange: setThinking,
             onChange: setDraft,
             onModelChange,
