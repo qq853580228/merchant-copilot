@@ -153,7 +153,6 @@ export function Composer({
           placeholder="输入经营问题，例如：最近转化率下降，我该先检查什么？"
           autoSize={{ minRows: 1, maxRows: 6 }}
           maxLength={MAX_LENGTH}
-          autoFocus
           aria-label="输入经营问题"
         />
         <div className="composer-toolbar">
