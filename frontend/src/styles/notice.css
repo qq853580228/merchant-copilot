@@ -1,0 +1,102 @@
+/* ===== 全局顶部通栏提示（横向滚动）：冷启动 / 系统公告等全局提示复用 ===== */
+
+.notice-bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 34px;
+  color: #3d4f6d;
+  font-size: var(--text-xs);
+  background: linear-gradient(90deg, #eef3ff 0%, #f5f2ff 100%);
+  border-bottom: 1px solid #e2e8f6;
+}
+
+.notice-warning {
+  color: #8a5b12;
+  background: linear-gradient(90deg, #fff7e8 0%, #fff1e6 100%);
+  border-bottom-color: #f6e3c2;
+}
+
+.notice-marquee {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0,
+    #000 16px,
+    #000 calc(100% - 16px),
+    transparent
+  );
+  mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent);
+}
+
+.notice-track {
+  display: inline-flex;
+  width: max-content;
+  animation: notice-scroll 26s linear infinite;
+  will-change: transform;
+}
+
+.notice-text {
+  display: inline-block;
+  padding-inline-end: 96px;
+  white-space: nowrap;
+}
+
+/* 悬停暂停，方便完整阅读文案 */
+.notice-bar:hover .notice-track {
+  animation-play-state: paused;
+}
+
+.notice-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-inline: 4px 6px;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  opacity: 0.72;
+}
+
+.notice-close:hover {
+  background: rgba(28, 37, 56, 0.08);
+  opacity: 1;
+}
+
+@keyframes notice-scroll {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* 尊重系统弱动画偏好：不滚动，单行省略展示 */
+@media (prefers-reduced-motion: reduce) {
+  .notice-track {
+    width: 100%;
+    animation: none;
+  }
+
+  .notice-text {
+    display: none;
+  }
+
+  .notice-text:first-child {
+    display: block;
+    width: 100%;
+    padding-inline-end: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

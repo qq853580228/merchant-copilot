@@ -7,6 +7,22 @@
   background: var(--canvas);
 }
 
+/* 顶部全局提示（如后端冷启动）与页面容器：提示占位后页面占满剩余高度 */
+.app-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.app-frame > .app-shell,
+.app-frame > .login-page,
+.app-frame > .share-page {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
 /* 顶栏仅移动端显示（桌面为左侧边栏布局，品牌区在侧边栏顶部） */
 .app-topbar {
   position: relative;

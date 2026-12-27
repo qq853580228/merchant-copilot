@@ -42,5 +42,12 @@ app:
       chunk-size: 500
       chunk-overlap: 50
       top-k: 3
+    models:
+      - id: qwen2.5vl:3b
+        label: Qwen2.5-VL-3B 本地 (Ollama)
+        description: 轻量视觉语言模型，支持图片理解，消耗本机显卡
+      - id: qwen3:8b
+        label: Qwen3-8B 本地 (Ollama)
+        description: 本地大模型，无需API密钥，消耗本机显卡
   cors:
     allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"
