@@ -567,6 +567,7 @@ export function ChatPage() {
             showModelSelect,
             thinking,
             focusKey: activeId,
+            deferFocus: drawerOpen,
             onThinkingChange: setThinking,
             onChange: setDraft,
             onModelChange,

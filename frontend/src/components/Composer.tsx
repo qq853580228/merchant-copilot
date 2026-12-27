@@ -31,6 +31,8 @@ interface ComposerProps {
   showModelSelect: boolean;
   thinking: boolean;
   focusKey?: string | null;
+  /** 移动端侧边栏抽屉展开期间延迟聚焦，避免关闭动画归还焦点把键盘顶掉 */
+  deferFocus?: boolean;
   onChange: (value: string) => void;
   onModelChange: (model: string) => void;
   onThinkingChange: (thinking: boolean) => void;
@@ -52,6 +54,7 @@ export function Composer({
   showModelSelect,
   thinking,
   focusKey,
+  deferFocus,
   onChange,
   onModelChange,
   onThinkingChange,
@@ -88,10 +91,11 @@ export function Composer({
   useEffect(() => {
     // 移动端仅新建会话（focusKey 为空）聚焦，进入详情不弹键盘；PC 保持聚焦
     if (focusKey && isMobileViewport()) return;
+    if (deferFocus) return;
     if (textareaRef.current) {
       textareaRef.current.focus();
     }
-  }, [focusKey]);
+  }, [focusKey, deferFocus]);
 
   return (
     <div className="composer-area">
