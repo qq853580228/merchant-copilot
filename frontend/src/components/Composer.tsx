@@ -19,6 +19,8 @@ import { toast } from '@/utils/toast';
 const MAX_LENGTH = 4000;
 const ACCEPT_TYPES =
   'image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.xls,.csv';
+// 移动端：image/* mime 会让系统选择器只开相册，纯扩展名走文件选择器，图片文档都能选
+const ACCEPT_TYPES_MOBILE = '.png,.jpg,.jpeg,.webp,.gif,.pdf,.docx,.xlsx,.xls,.csv';
 
 interface ComposerProps {
   value: string;
@@ -162,7 +164,7 @@ export function Composer({
         <div className="composer-toolbar">
           <div className="composer-toolbar-left">
             <Upload
-              accept={ACCEPT_TYPES}
+              accept={isMobileViewport() ? ACCEPT_TYPES_MOBILE : ACCEPT_TYPES}
               multiple={false}
               showUploadList={false}
               disabled={disabled || isStreaming || uploading || attachments.length >= 4}
