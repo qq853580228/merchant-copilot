@@ -16,6 +16,8 @@ interface ChatShareModalsProps {
   onClosePreview: () => void;
   onCopyImage: () => Promise<void>;
   onDownloadImage: () => Promise<void>;
+  /** 内容过多时禁用图片导出，仅保留链接分享 */
+  imageDisabled: boolean;
   onCloseShareUrl: () => void;
   onCopyShareUrl: () => void | Promise<void>;
 }
@@ -32,6 +34,7 @@ export function ChatShareModals({
   onClosePreview,
   onCopyImage,
   onDownloadImage,
+  imageDisabled,
   onCloseShareUrl,
   onCopyShareUrl,
 }: ChatShareModalsProps) {
@@ -44,6 +47,7 @@ export function ChatShareModals({
         onClose={onClosePreview}
         onCopyImage={onCopyImage}
         onDownloadImage={onDownloadImage}
+        imageDisabled={imageDisabled}
       />
 
       <Modal

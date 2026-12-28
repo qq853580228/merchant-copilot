@@ -10,6 +10,13 @@ export const messagesKey = (conversationId: string) => ['messages', conversation
 export const MESSAGE_PAGE_SIZE = 10;
 /** 单次分享/导出最多勾选的消息条数，避免生成的链接过长被渠道截断 */
 export const MAX_SHARE_MESSAGES = 50;
+/**
+ * 图片分享最多覆盖的消息条数（约 15 组问答）。
+ * html2canvas 需要把整列内容栅格化，内容越高耗时与画布内存增长越快：
+ * 30 条时高度通常已到 6000~8000px，倍率逼近 iOS 约 16M 像素的画布上限，
+ * 再多只能降倍率，出现糊图、空白图或数秒卡顿，因此超过后只提供链接分享。
+ */
+export const MAX_SHARE_IMAGE_MESSAGES = 30;
 
 export interface ActiveStream {
   conversationId: string;

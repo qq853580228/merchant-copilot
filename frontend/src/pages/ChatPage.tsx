@@ -16,6 +16,7 @@ import { ChatSidebarHost } from './chat/ChatSidebarHost';
 import { ChatTopbar } from './chat/ChatTopbar';
 import type { ToolCallEntry } from './chat/ToolCallTrace';
 import {
+  MAX_SHARE_IMAGE_MESSAGES,
   MAX_SHARE_MESSAGES,
   MESSAGE_PAGE_SIZE,
   buildMessageDisplayItems,
@@ -289,6 +290,7 @@ export function ChatPage() {
     shareGroupMap,
     allShareSelected,
     selectedShareMessages,
+    imageExportDisabled,
     previewingShare,
     setPreviewingShare,
     exitSelectMode,
@@ -553,6 +555,9 @@ export function ChatPage() {
                   selectedCount: selectedMessageIds.size,
                   allSelected: allShareSelected,
                   maxShareMessages: MAX_SHARE_MESSAGES,
+                  maxImageMessages: MAX_SHARE_IMAGE_MESSAGES,
+                  imageDisabled: imageExportDisabled,
+                  hasOlderMessages: Boolean(messagesQuery.data?.hasMore),
                   sharing,
                   onToggleAll: toggleAllVisibleShare,
                   onExportImage: () => setPreviewingShare(true),
@@ -615,6 +620,7 @@ export function ChatPage() {
         onClosePreview={() => setPreviewingShare(false)}
         onCopyImage={handleCopyShareImage}
         onDownloadImage={handleDownloadShareImage}
+        imageDisabled={imageExportDisabled}
         onCloseShareUrl={closeShareUrl}
         onCopyShareUrl={handleCopyShareUrl}
       />

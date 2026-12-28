@@ -7,6 +7,11 @@ interface ShareSelectBarProps {
   selectedCount: number;
   allSelected: boolean;
   maxShareMessages: number;
+  /** 图片分享最多覆盖的消息条数，超出后只保留链接分享 */
+  maxImageMessages: number;
+  imageDisabled: boolean;
+  /** 还有更早的历史消息未加载：提示全选只覆盖当前可见部分 */
+  hasOlderMessages: boolean;
   sharing: boolean;
   onToggleAll: () => void;
   /** 打开分享对话预览（普通 HTML），复制/下载图片时才转换 */
@@ -20,6 +25,9 @@ export function ShareSelectBar({
   selectedCount,
   allSelected,
   maxShareMessages,
+  maxImageMessages,
+  imageDisabled,
+  hasOlderMessages,
   sharing,
   onToggleAll,
   onExportImage,
@@ -35,16 +43,24 @@ export function ShareSelectBar({
             indeterminate={selectedCount > 0 && !allSelected}
             onChange={onToggleAll}
           >
-            全选
+            全选当前可见消息
           </Checkbox>
           <span className="share-select-count">
             已选 {selectedCount} / {maxShareMessages}
           </span>
+          {hasOlderMessages && (
+            <span className="share-select-hint">更早消息尚未加载，向上滚动可继续选择</span>
+          )}
         </div>
         <div className="share-select-bar-right">
           <Button
             icon={<PictureOutlined />}
-            disabled={selectedCount === 0}
+            disabled={selectedCount === 0 || imageDisabled}
+            title={
+              imageDisabled
+                ? `图片分享最多 ${maxImageMessages} 条消息，请改用链接分享`
+                : undefined
+            }
             onClick={onExportImage}
           >
             分享图片

@@ -145,4 +145,19 @@ describe('生成中消息的分享/删除勾选', () => {
     expect(screen.getByTestId('selected-ids')).toHaveTextContent('m1');
     expect(screen.getAllByRole('checkbox', { name: '选择这组问答' })[1]).toBeDisabled();
   });
+
+  it('全选超出上限时保留最新的 50 条', async () => {
+    const many = Array.from({ length: 60 }, (_, index) =>
+      createMessage({ id: `m${index + 1}`, content: `问题 ${index + 1}` }),
+    );
+    renderSelection('share', many, null);
+
+    await userEvent.click(screen.getByRole('button', { name: '全选可选消息' }));
+
+    const ids = screen.getByTestId('selected-ids').textContent?.split(',') ?? [];
+    expect(ids).toHaveLength(50);
+    expect(ids).not.toContain('m10');
+    expect(ids).toContain('m11');
+    expect(ids).toContain('m60');
+  });
 });

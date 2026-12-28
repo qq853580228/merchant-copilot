@@ -10,6 +10,8 @@ interface UseShareImageExportParams {
   previewOpen: boolean;
   /** 有回答正在生成：正文还在增长，预生成的图片会立刻过期，且转换会和流式渲染抢主线程 */
   streaming: boolean;
+  /** 内容过多（图片体积/转换耗时会失控）：不再预生成，调用方也会禁用图片按钮 */
+  imageDisabled: boolean;
   /** 勾选变化后失效图片缓存 */
   selectedMessageIds: Set<string>;
   /** 可分享消息变化后失效图片缓存 */
@@ -29,6 +31,7 @@ export function useShareImageExport({
   exportRef,
   previewOpen,
   streaming,
+  imageDisabled,
   selectedMessageIds,
   shareableMessages,
 }: UseShareImageExportParams) {
@@ -83,7 +86,7 @@ export function useShareImageExport({
 
   // 空闲时预生成：点击「复制图片 / 下载图片」时图片通常已就绪，同时避免和弹窗首帧、流式渲染抢主线程
   useEffect(() => {
-    if (!previewOpen || streaming) return;
+    if (!previewOpen || streaming || imageDisabled) return;
     const run = () => {
       void generateShareImageBlob().catch(() => undefined);
     };
@@ -93,11 +96,11 @@ export function useShareImageExport({
     }
     const timer = window.setTimeout(run, 300);
     return () => window.clearTimeout(timer);
-  }, [previewOpen, streaming, generateShareImageBlob]);
+  }, [previewOpen, streaming, imageDisabled, generateShareImageBlob]);
 
   /** 复制分享图片：图片剪贴板 → 系统分享面板 → 保存文件，逐级降级 */
   async function handleCopyShareImage() {
-    if (generating) return;
+    if (generating || imageDisabled) return;
     const ready = shareImageBlobRef.current;
     if (ready) {
       await deliverCopyImage(ready);
@@ -115,7 +118,7 @@ export function useShareImageExport({
 
   /** 下载分享图片：移动端优先走系统分享（存入相册），不支持时再保存文件 */
   async function handleDownloadShareImage() {
-    if (generating) return;
+    if (generating || imageDisabled) return;
     const ready = shareImageBlobRef.current;
     if (ready) {
       await deliverDownloadImage(ready);

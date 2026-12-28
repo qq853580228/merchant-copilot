@@ -198,6 +198,20 @@
   font-size: var(--text-xs);
 }
 
+/* 历史消息未加载完时的补充说明：全选只覆盖当前可见范围 */
+.share-select-hint {
+  color: #a3abba;
+  font-size: var(--text-2xs);
+}
+
+/* 预览弹窗内提示：消息过多时不支持图片导出 */
+.share-preview-image-tip {
+  margin: 10px 0 0;
+  color: #d48806;
+  font-size: var(--text-2xs);
+  text-align: center;
+}
+
 .share-select-bar-right {
   display: flex;
   flex-wrap: wrap;

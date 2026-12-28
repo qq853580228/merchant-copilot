@@ -23,6 +23,8 @@ interface SharePreviewModalProps {
   onCopyImage: () => Promise<void>;
   /** 点击「下载图片」时才转换并保存 PNG */
   onDownloadImage: () => Promise<void>;
+  /** 内容过多时禁用图片导出（转换耗时与画布体积会失控），仅保留链接分享 */
+  imageDisabled: boolean;
   onClose: () => void;
 }
 
@@ -36,6 +38,7 @@ export function SharePreviewModal({
   contentRef,
   onCopyImage,
   onDownloadImage,
+  imageDisabled,
   onClose,
 }: SharePreviewModalProps) {
   const [acting, setActing] = useState(false);
@@ -98,7 +101,7 @@ export function SharePreviewModal({
           type="primary"
           icon={<CopyOutlined />}
           loading={acting}
-          disabled={empty || !fullyMounted}
+          disabled={empty || !fullyMounted || imageDisabled}
           onClick={() => void run(onCopyImage)}
         >
           复制图片
@@ -107,7 +110,7 @@ export function SharePreviewModal({
           key="download"
           icon={<DownloadOutlined />}
           loading={acting}
-          disabled={empty || !fullyMounted}
+          disabled={empty || !fullyMounted || imageDisabled}
           onClick={() => void run(onDownloadImage)}
         >
           下载图片
@@ -132,6 +135,11 @@ export function SharePreviewModal({
           <p>{APP_ANALYSIS}</p>
         </div>
       </div>
+      {imageDisabled && (
+        <p className="share-preview-image-tip">
+          消息较多，导出图片容易失败或卡顿，请改用链接分享。
+        </p>
+      )}
     </Modal>
   );
 }
