@@ -1,5 +1,32 @@
 package com.merchantcopilot.service;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNotNull;
+import static org.mockito.ArgumentMatchers.isNull;
+import org.mockito.Mock;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.codec.ServerSentEvent;
+
 import com.merchantcopilot.ai.ChatModelClient;
 import com.merchantcopilot.ai.DemoChatModelClient;
 import com.merchantcopilot.ai.ModelChunk;
@@ -10,32 +37,13 @@ import com.merchantcopilot.dto.Envelope;
 import com.merchantcopilot.dto.StreamMessageRequest;
 import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
+import com.merchantcopilot.rag.dto.RagSearchResult;
+import com.merchantcopilot.rag.service.contract.RagService;
 import com.merchantcopilot.security.CurrentUserService;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.codec.ServerSentEvent;
+import com.merchantcopilot.test.TestSecurity;
+
 import reactor.core.publisher.Flux;
 import reactor.test.StepVerifier;
-
-import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNotNull;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ChatServiceTest {
@@ -221,6 +229,59 @@ class ChatServiceTest {
                 .collectList().block(Duration.ofSeconds(5));
 
         assertThat(usedModel.get()).isEqualTo("qwen-plus");
+    }
+
+    @Test
+    void metaWithMessageIdArrivesBeforeRagRetrieval() throws Exception {
+        TestSecurity.setCurrentUser();
+        try {
+            RagService ragService = mock(RagService.class);
+            CountDownLatch ragStarted = new CountDownLatch(1);
+            CountDownLatch releaseRag = new CountDownLatch(1);
+            when(ragService.buildContextWithCitations("问题")).thenAnswer(invocation -> {
+                ragStarted.countDown();
+                releaseRag.await(5, TimeUnit.SECONDS);
+                return "检索上下文";
+            });
+            when(ragService.search(any(), eq("问题"))).thenReturn(List.of(
+                    new RagSearchResult("片段", 1L, "doc.md", 0, 0.9)));
+            @SuppressWarnings("unchecked")
+            ObjectProvider<RagService> provider = mock(ObjectProvider.class);
+            when(provider.getIfAvailable()).thenReturn(ragService);
+
+            AiProperties aiProperties = new AiProperties();
+            aiProperties.getRag().setEnabled(true);
+            ChatService chatService = new ChatService(conversationService, new DemoChatModelClient(), rateLimiter,
+                    currentUserService, aiProperties, fileStorageService);
+            chatService.setRagServices(provider);
+            givenPreparedChat("demo-merchant-copilot");
+
+            StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false, null)))
+                    // 首条 meta 只带 messageId，不等 RAG 检索完成，前端据此才能「停止」
+                    .assertNext(event -> {
+                        assertThat(event.event()).isEqualTo("meta");
+                        ChatEventPayloads.Meta meta = (ChatEventPayloads.Meta) ((Envelope) event.data()).data();
+                        assertThat(meta.messageId()).isEqualTo(MESSAGE_ID);
+                        assertThat(meta.references()).isEmpty();
+                    })
+                    .then(() -> releaseRag.countDown())
+                    // RAG 命中后补发一条带引用的 meta
+                    .assertNext(event -> {
+                        assertThat(event.event()).isEqualTo("meta");
+                        ChatEventPayloads.Meta meta = (ChatEventPayloads.Meta) ((Envelope) event.data()).data();
+                        assertThat(meta.messageId()).isEqualTo(MESSAGE_ID);
+                        assertThat(meta.references()).hasSize(1);
+                        assertThat(meta.references().get(0).sourcePath()).isEqualTo("doc.md");
+                    })
+                    .thenConsumeWhile(event -> !"done".equals(event.event()))
+                    .expectNextMatches(event -> "done".equals(event.event()))
+                    .verifyComplete();
+
+            assertThat(ragStarted.await(5, TimeUnit.SECONDS)).isTrue();
+            verify(conversationService).saveRagReferences(eq(MESSAGE_ID), anyList());
+        } finally {
+            TestSecurity.clear();
+        }
     }
 
     private void givenPreparedChat(String model) {
