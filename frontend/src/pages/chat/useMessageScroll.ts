@@ -62,7 +62,7 @@ interface UseMessageScrollOptions {
  * 消息区滚动跟随（从 ChatPage 抽出，行为与原实现一致）：
  * - 首屏进入会话直接贴底（虚拟列表/富文本测量期间持续校正 2.5s）
  * - 流式期间贴底跟随；用户上移进入阅读模式，贴合末尾（≤1px）才恢复
- * - 向上滚动到顶附近加载更早消息，并按高度差补偿 scrollTop
+ * - 向上滚动到顶附近加载更早消息，插入后的视口补偿由 ChatMessages 在绘制前完成
  * - 通过 streamingMessage store 的 streamScrollHook 接收流式增量后的微任务滚动
  */
 export function useMessageScroll({
@@ -86,7 +86,7 @@ export function useMessageScroll({
   const initialPinningRef = useRef(false);
   /** 流结束后的收尾贴底窗口：期间尺寸观察器不参与跟随判定，避免与贴底竞争 */
   const settlePinningRef = useRef(false);
-  /** 上一轮的流式状态：用于识别「流刚结束」这一次跃迁 */
+  /** 上一轮的流式状态：识别「流刚结束」这次跃迁，并让尺寸观察器跳过交接窗口 */
   const wasStreamingRef = useRef(false);
   const loadingOlderRef = useRef(false);
   /**
@@ -132,8 +132,12 @@ export function useMessageScroll({
 
     const syncFollowState = () => {
       // 流式期间贴底由布局效果与微任务钩子独占，末尾收尾窗口由贴底钩子独占：
-      // 观察器一律不介入，避免「内容已长高、贴底尚未执行」的窗口里反推阅读模式
-      if (activeStreamRef.current || settlePinningRef.current) return;
+      // 观察器一律不介入，避免「内容已长高、贴底尚未执行」的窗口里反推阅读模式。
+      // wasStreamingRef 覆盖「流已结束、收尾效果尚未执行」的交接窗口：流式行的
+      // 估算高度被实测值替换时列表会先缩高（短回答从 160px 估到一行高），浏览器
+      // 钳制 scrollTop，若此刻按几何反推就会把贴底的跟随态误判成阅读模式，收尾
+      // 效果看到跟随态为 false 直接退出，最后几像素再也补不上。
+      if (activeStreamRef.current || settlePinningRef.current || wasStreamingRef.current) return;
       const atEnd =
         container.scrollHeight - container.scrollTop - container.clientHeight <=
         FOLLOW_END_EPS_PX;
@@ -288,7 +292,8 @@ export function useMessageScroll({
    * 放在 useEffect + rAF 里则必然晚一帧，流式期间每批增量都会抖一次。
    */
   useLayoutEffect(() => {
-    // 向上加载更早消息时保持当前视口，交给 loadOlderMessages 修正滚动位置
+    // 向上加载更早消息时保持当前视口：视口补偿与虚拟区间重算由 ChatMessages
+    // 在本次提交的布局效果里、绘制之前完成，这里只跳过贴底逻辑
     if (skipScrollConversationRef.current === activeId) {
       skipScrollConversationRef.current = null;
       return;
@@ -350,8 +355,6 @@ export function useMessageScroll({
         loadingOlderRef.current = false;
         return;
       }
-      const container = messageScrollRef.current;
-      const previousHeight = container?.scrollHeight ?? 0;
       skipScrollConversationRef.current = activeId;
       queryClient.setQueryData<MessagePage>(messagesKey(activeId), (current) =>
         current
@@ -362,15 +365,12 @@ export function useMessageScroll({
             }
           : older,
       );
-      // 旧消息插入到顶部后，按高度差补偿 scrollTop，避免视口跳动
-      window.requestAnimationFrame(() => {
-        const element = messageScrollRef.current;
-        if (element) element.scrollTop += element.scrollHeight - previousHeight;
-        // 等这次布局变化引发的 scroll 事件处理完再解锁，避免同一次滚动连续加载两页
-        window.setTimeout(() => {
-          loadingOlderRef.current = false;
-        }, 200);
-      });
+      // 视口补偿与虚拟区间重算由 ChatMessages 在接下来这次提交的布局效果里、
+      // 绘制之前完成（见 startPrependAnchor）；这里只负责等布局变化引发的
+      // scroll 事件处理完再解锁，避免同一次滚动连续加载两页
+      window.setTimeout(() => {
+        loadingOlderRef.current = false;
+      }, 200);
     } catch {
       skipScrollConversationRef.current = null;
       loadingOlderRef.current = false;

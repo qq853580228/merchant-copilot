@@ -1,5 +1,14 @@
 import { Alert, Button, Skeleton } from 'antd';
-import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject, type UIEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  type RefObject,
+  type UIEvent,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { measureElement as defaultMeasureElement, useVirtualizer } from '@tanstack/react-virtual';
 import { MessageListItem } from '@/components/MessageList';
 import { streamMeasureHook } from '@/store/streamingMessage';
@@ -37,6 +46,13 @@ interface ChatMessagesProps {
   onSelectSuggestion: (question: string) => void;
   onPreviewAttachment?: (attachment: MessageAttachment) => void;
 }
+
+/**
+ * 向上翻页的视口锚定窗口（ms）：插入更早消息后总高度会变两次（先按估算行高
+ * 插入、再被虚拟列表测出真实行高），每次都要按增量补偿 scrollTop。正常情况
+ * 一两帧内就稳定，窗口只作兜底，避免观察器长期占用滚动控制权。
+ */
+const PREPEND_ANCHOR_MS = 300;
 
 /** 聊天气泡形状的加载骨架：与真实消息布局一致，避免加载前后跳动 */
 function BubbleSkeleton() {
@@ -114,6 +130,14 @@ export function ChatMessages({
   const rowSizeCacheRef = useRef(new Map<string, number>());
   /** 最近一次已提交的展示项：下一轮渲染据此识别「同一条消息换了 id」 */
   const prevDisplayItemsRef = useRef<MessageDisplayItem[] | null>(null);
+  /** 上一轮提交时的滚动容器总高度：向上翻页时作为插入前的高度基准 */
+  const lastScrollHeightRef = useRef<number | null>(null);
+  /** 向上翻页锚定：高度基准随每次变化前移，按增量补偿 scrollTop */
+  const prependAnchorRef = useRef<{ height: number } | null>(null);
+  /** 结束当前「向上翻页锚定」的回调（切换会话/卸载时调用） */
+  const stopPrependAnchorRef = useRef<(() => void) | null>(null);
+  /** 补偿 scrollTop 后强制一次重渲染：可视区间按新偏移重算，否则会画错行 */
+  const [, remeasureRange] = useReducer((version: number) => version + 1, 0);
 
   /**
    * 换 id 补种：消息 id 本地临时 id → 服务端 id（发送后 onMeta、流式结束回源）
@@ -171,6 +195,98 @@ export function ChatMessages({
   virtualizer.shouldAdjustScrollPositionOnItemSizeChange = () => false;
 
   /**
+   * 向上翻页的视口锚定：头部插入更早的消息后，列表总高度会分两次变化——先按
+   * 估算行高插入，再被虚拟列表测出真实行高。每次变化都按增量补偿 scrollTop，
+   * 视口里正在读的内容才会原地不动；补偿还要赶在绘制前完成，用户才看不到闪动。
+   *
+   * 补偿后必须同步重算可视区间：当前挂载的行是按补偿前的偏移算出来的，
+   * 不重算这一帧就会画出空白或错位的行。
+   * - 插入当帧：在布局效果里补偿 + 普通状态更新，React 会在绘制前同步 flush；
+   * - 尺寸观察器回调：本身就在布局后、绘制前，用 flushSync 立即渲染。
+   * 用户主动滚动（滚轮/触摸/按住内容区）立即结束锚定，把滚动交还给用户。
+   */
+  function startPrependAnchor(container: HTMLElement) {
+    stopPrependAnchorRef.current?.();
+
+    /** 按总高度增量补偿 scrollTop，返回本次是否发生了补偿 */
+    const compensate = () => {
+      const anchor = prependAnchorRef.current;
+      if (!anchor) return false;
+      const next = container.scrollHeight;
+      const delta = next - anchor.height;
+      if (delta === 0) return false;
+      anchor.height = next;
+      container.scrollTop += delta;
+      return true;
+    };
+
+    // 插入当帧先按估算高度补一次（实测行高此时还没回写）
+    if (compensate()) remeasureRange();
+
+    let observer: ResizeObserver | null = null;
+    let timer = 0;
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      observer?.disconnect();
+      window.clearTimeout(timer);
+      container.removeEventListener('wheel', stop);
+      container.removeEventListener('touchmove', stop);
+      container.removeEventListener('pointerdown', stop);
+      if (stopPrependAnchorRef.current === stop) stopPrependAnchorRef.current = null;
+    };
+
+    const content = container.firstElementChild;
+    if (content) {
+      observer = new ResizeObserver(() => {
+        // 实测行高回写改变了总高度：补偿与重算都必须在绘制前完成
+        if (compensate()) flushSync(() => remeasureRange());
+      });
+      observer.observe(content);
+    }
+    stopPrependAnchorRef.current = stop;
+    timer = window.setTimeout(stop, PREPEND_ANCHOR_MS);
+    container.addEventListener('wheel', stop, { passive: true });
+    container.addEventListener('touchmove', stop, { passive: true });
+    container.addEventListener('pointerdown', stop, { passive: true });
+  }
+
+  /**
+   * 识别向上翻页并锚定视口（见 startPrependAnchor）。
+   * 必须放在布局效果里：插入已提交、绘制之前，补偿过程才不会被看到。
+   * 判定用 head 变化 + 尾部不变，兼容「删除/重新生成/流式新增」等其他变更。
+   */
+  useLayoutEffect(() => {
+    const container = scrollRef.current;
+    const previousItems = prevDisplayItemsRef.current;
+    prevDisplayItemsRef.current = displayItems;
+    if (!container) return;
+
+    const baseline = lastScrollHeightRef.current;
+    const prepended =
+      previousItems !== null &&
+      previousItems.length > 0 &&
+      displayItems.length > previousItems.length &&
+      previousItems[0]?.key !== displayItems[0]?.key &&
+      previousItems[previousItems.length - 1]?.key ===
+        displayItems[displayItems.length - 1]?.key;
+    if (prepended && baseline !== null) {
+      prependAnchorRef.current = { height: baseline };
+      startPrependAnchor(container);
+    }
+  }, [displayItems, scrollRef]);
+
+  // 每次提交后记录总高度：向上翻页时以它为插入前的高度基准
+  useLayoutEffect(() => {
+    const container = scrollRef.current;
+    if (container) lastScrollHeightRef.current = container.scrollHeight;
+  });
+
+  // 切换会话/卸载时结束未完成的锚定，避免继续向旧容器补偿
+  useEffect(() => () => stopPrependAnchorRef.current?.(), [activeId]);
+
+  /**
    * 规则：流式更新高度后及时刷新虚拟列表尺寸。
    * ResizeObserver 回调要到绘制阶段才触发、React 重渲染又在其后，总高度会晚
    * 一帧；改为在流式 store 写入后的微任务里（此时新高度已渲染进 DOM、绘制之
@@ -189,10 +305,6 @@ export function ChatMessages({
       if (streamMeasureHook.current === measure) streamMeasureHook.current = null;
     };
   }, [activeStream, virtualizer, scrollRef]);
-
-  useLayoutEffect(() => {
-    prevDisplayItemsRef.current = displayItems;
-  });
 
   return (
     <div className="messages-scroll" ref={scrollRef} onScroll={onScroll}>
