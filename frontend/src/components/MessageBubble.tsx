@@ -84,10 +84,10 @@ export const MessageBubble = memo(function MessageBubble({
    * hooks 须位于用户消息早返回之前，状态推导在此内联。
    */
   const assistantStreaming = message.status === 'streaming' || message.status === 'pending';
-  // 正文未到的流式窗口（含尚未收到首个推理增量）也展示面板，作为发送后的加载交互
+  // 正文未到的流式窗口（含尚未收到首个推理增量）也展示面板，作为发送后的加载交互；
+  // 空串是专家模式的占位、并非真实思考内容，停止后不能据此继续挂载（否则先闪一帧「已完成」再消失）
   const hasReasoningPanel =
-    (message.reasoning !== undefined && message.reasoning !== null) ||
-    (assistantStreaming && !message.content);
+    Boolean(message.reasoning) || (assistantStreaming && !message.content);
   const references = message.references ?? [];
 
   /** 消息级举报弹窗（AI 回答 / 用户消息共用） */

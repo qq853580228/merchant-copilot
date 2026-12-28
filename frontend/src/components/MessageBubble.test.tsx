@@ -425,6 +425,20 @@ describe('<MessageBubble />', () => {
     expect(screen.queryByText('正在思考')).not.toBeInTheDocument();
   });
 
+  it('停止后无真实思考内容（reasoning 空串）不保留思考面板', () => {
+    render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '', status: 'stopped', reasoning: '' })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    // 占位空串不再算作有思考内容：停止后不闪「已完成」，面板随流式结束直接卸载
+    expect(screen.queryByText('已完成')).not.toBeInTheDocument();
+    expect(screen.queryByText('正在分析问题…')).not.toBeInTheDocument();
+  });
+
   it('流式期间渐显只作用于尾部段落，代码块内不生成渐显字符', () => {
     render(
       <MessageBubble
