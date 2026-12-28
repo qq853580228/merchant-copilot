@@ -13,6 +13,15 @@ import { MESSAGE_PAGE_SIZE, messagesKey, type ActiveStream } from './messages';
 const FOLLOW_END_EPS_PX = 1;
 
 /**
+ * 回答定稿后的收尾贴底窗口（ms）：流结束时最后一行的布局还会再变一次——
+ * 操作条出现（约 33px）、思考面板兜底收起、Markdown 终稿重排（表格/代码块转正）。
+ * 这些都是 activeStream 置空之后的高度变化，而贴底只在流式期间生效，残留的
+ * 高度差（几像素到几十像素）会被几何判定当成「离开末尾」而切进阅读模式。
+ * 跟随态在窗口内继续贴底补齐，用户主动上移则立即让路。
+ */
+const STREAM_SETTLE_MS = 500;
+
+/**
  * 是否应继续贴底（贴底前的最后闸门）。判定基于滚动偏移 + 总高度 + 视口高度：
  *
  * - 用户上移（滚动偏移变小）且此刻不贴合末尾（距离 > 1px）→ 阅读模式，停跟。
@@ -75,6 +84,10 @@ export function useMessageScroll({
   const lastScrollConversationRef = useRef<string | null>(null);
   /** 首屏贴底阶段：期间不触发向上翻页，也不做平滑滚动 */
   const initialPinningRef = useRef(false);
+  /** 流结束后的收尾贴底窗口：期间尺寸观察器不参与跟随判定，避免与贴底竞争 */
+  const settlePinningRef = useRef(false);
+  /** 上一轮的流式状态：用于识别「流刚结束」这一次跃迁 */
+  const wasStreamingRef = useRef(false);
   const loadingOlderRef = useRef(false);
   /**
    * 是否处于贴底跟随（驱动「回到底部」按钮显隐的 state）。
@@ -118,8 +131,9 @@ export function useMessageScroll({
     if (!container) return;
 
     const syncFollowState = () => {
-      // 流式期间贴底由布局效果与微任务钩子独占，观察器一律不介入，避免竞争抖动
-      if (activeStreamRef.current) return;
+      // 流式期间贴底由布局效果与微任务钩子独占，末尾收尾窗口由贴底钩子独占：
+      // 观察器一律不介入，避免「内容已长高、贴底尚未执行」的窗口里反推阅读模式
+      if (activeStreamRef.current || settlePinningRef.current) return;
       const atEnd =
         container.scrollHeight - container.scrollTop - container.clientHeight <=
         FOLLOW_END_EPS_PX;
@@ -217,6 +231,56 @@ export function useMessageScroll({
       }
     };
   }, [activeId, messagesQuery.isSuccess]);
+
+  /**
+   * 流结束后的收尾贴底：定稿渲染会改变末行高度（操作条出现、思考面板收起、
+   * Markdown 终稿重排），而贴底只在流式期间生效，完成后视口就停在旧末尾上，
+   * 差出几像素即被判定为阅读模式。跟随态在收尾窗口内继续贴底；阅读模式不介入，
+   * 用户主动上移（滚轮/触摸/滚动条）立即停止。
+   */
+  useEffect(() => {
+    const wasStreaming = wasStreamingRef.current;
+    wasStreamingRef.current = Boolean(activeStream);
+    if (!wasStreaming || activeStream) return;
+    const container = messageScrollRef.current;
+    if (!container || !shouldAutoScrollRef.current) return;
+
+    let raf = 0;
+    let timer = 0;
+    let observer: ResizeObserver | null = null;
+    const stopSettling = () => {
+      settlePinningRef.current = false;
+      observer?.disconnect();
+      observer = null;
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(raf);
+    };
+    const pin = () => followToEnd(container, false);
+
+    settlePinningRef.current = true;
+    pin();
+    // 末行新高度要先经虚拟列表测量才反映到容器总高度：容器尺寸一变就补一次，
+    // 再用两帧兜底「测量晚一帧」的情况
+    const content = container.firstElementChild;
+    if (content) {
+      observer = new ResizeObserver(pin);
+      observer.observe(content);
+    }
+    raf = window.requestAnimationFrame(pin);
+    raf = window.requestAnimationFrame(() => {
+      raf = window.requestAnimationFrame(pin);
+    });
+    timer = window.setTimeout(stopSettling, STREAM_SETTLE_MS);
+    container.addEventListener('wheel', stopSettling, { once: true, passive: true });
+    container.addEventListener('touchmove', stopSettling, { once: true, passive: true });
+
+    return () => {
+      stopSettling();
+      container.removeEventListener('wheel', stopSettling);
+      container.removeEventListener('touchmove', stopSettling);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStream]);
 
   /**
    * 贴底跟随用 useLayoutEffect 在绘制前同步执行：内容长高与滚动落在同一帧，

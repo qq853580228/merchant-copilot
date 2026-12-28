@@ -617,6 +617,61 @@ describe('阅读模式「回到底部」按钮', () => {
       vi.unstubAllGlobals();
     }
   }, 20000);
+
+  it('回答结束后定稿渲染撑高末行，跟随态继续贴底而不进入阅读模式', async () => {
+    const fireResize = stubControllableResizeObserver();
+
+    try {
+      mocks.listMessagePage.mockResolvedValue({
+        items: [
+          {
+            id: 'm1',
+            conversationId: 'c1',
+            role: 'user',
+            content: '转化率下降该先检查什么',
+            status: 'done',
+            createdAt: '2026-12-15T00:00:00.000Z',
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      });
+      const stream = deferred<StreamDone>();
+      mocks.streamConversationMessage.mockReturnValue(stream.promise);
+      renderChat(ROUTE_PATH.conversation('c1'));
+      await screen.findByLabelText('输入经营问题');
+      await waitFor(() => expect(document.querySelector('.virtual-message-list')).not.toBeNull());
+
+      const container = document.querySelector('.messages-scroll') as HTMLElement;
+      Object.defineProperty(container, 'scrollHeight', { value: 1000, configurable: true });
+      Object.defineProperty(container, 'clientHeight', { value: 400, configurable: true });
+      Object.defineProperty(container, 'scrollTop', {
+        value: 600,
+        writable: true,
+        configurable: true,
+      });
+
+      // 首屏贴底有自己的观察器负责，等它结束后再验证流结束路径
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2600));
+      });
+
+      await typeAndSend('转化率下降该先检查什么');
+      await waitFor(() => expect(mocks.streamConversationMessage).toHaveBeenCalledTimes(1));
+
+      // 回答定稿：操作条出现把末行撑高（33px），滚动偏移仍停在旧末尾
+      act(() => stream.resolve(streamDone));
+      await waitFor(() => expect(screen.queryByText('正在生成回答')).not.toBeInTheDocument());
+      Object.defineProperty(container, 'scrollHeight', { value: 1033, configurable: true });
+      act(() => fireResize(container.firstElementChild as Element));
+
+      // 收尾窗口内补齐贴底：不再差出几十像素，也不切阅读模式
+      await waitFor(() => expect(container.scrollTop).toBe(1033));
+      expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 20000);
 });
 
 describe('ChatPage 基础布局（顶栏/上下文栏跨页面常驻）', () => {
