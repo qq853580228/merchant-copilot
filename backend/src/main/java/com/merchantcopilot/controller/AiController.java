@@ -30,7 +30,8 @@ public class AiController {
     public AiModelsResponse models() {
         List<AiModelsResponse.ModelInfo> models = aiProperties.getModels().stream()
                 .map(option -> new AiModelsResponse.ModelInfo(
-                        option.getId(), option.getLabel(), option.getDescription()))
+                        option.getId(), option.getLabel(), option.getDescription(),
+                        option.isAitoneEnabled(), option.getReasoning(), option.getUpload()))
                 .toList();
         return new AiModelsResponse(provider, chatModelClient.modelName(), models);
     }

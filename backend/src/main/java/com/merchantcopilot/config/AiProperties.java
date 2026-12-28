@@ -67,6 +67,15 @@ public class AiProperties {
         private String label;
         private String description;
 
+        /** 模型级 AI 话术降噪开关：未配置时默认开启（保持存量模型可选） */
+        private Aitone aitone;
+
+        /** 是否支持思考模式（前端快速/专家切换）；未配置时前端按支持处理 */
+        private Boolean reasoning;
+
+        /** 是否支持上传附件；未配置时前端按支持处理 */
+        private Boolean upload;
+
         public String getId() {
             return id;
         }
@@ -89,6 +98,34 @@ public class AiProperties {
 
         public void setDescription(String description) {
             this.description = description;
+        }
+
+        public Aitone getAitone() {
+            return aitone;
+        }
+
+        public void setAitone(Aitone aitone) {
+            this.aitone = aitone;
+        }
+
+        public boolean isAitoneEnabled() {
+            return aitone == null || aitone.isEnabled();
+        }
+
+        public Boolean getReasoning() {
+            return reasoning;
+        }
+
+        public void setReasoning(Boolean reasoning) {
+            this.reasoning = reasoning;
+        }
+
+        public Boolean getUpload() {
+            return upload;
+        }
+
+        public void setUpload(Boolean upload) {
+            this.upload = upload;
         }
     }
 

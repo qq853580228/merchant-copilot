@@ -31,6 +31,10 @@ interface ComposerProps {
   models: AiModel[];
   model: string;
   showModelSelect: boolean;
+  /** 当前模型是否支持思考模式（快速/专家切换） */
+  showReasoning: boolean;
+  /** 当前模型是否允许上传附件 */
+  allowUpload: boolean;
   thinking: boolean;
   focusKey?: string | null;
   /** 移动端侧边栏抽屉展开期间延迟聚焦，避免关闭动画归还焦点把键盘顶掉 */
@@ -54,6 +58,8 @@ export function Composer({
   models,
   model,
   showModelSelect,
+  showReasoning,
+  allowUpload,
   thinking,
   focusKey,
   deferFocus,
@@ -96,6 +102,10 @@ export function Composer({
     if (files.length === 0) return;
     // 粘贴的是文件时阻止默认行为，避免向输入框插入文件名文本
     event.preventDefault();
+    if (!allowUpload) {
+      toast.warning('当前模型不支持上传附件');
+      return;
+    }
     if (disabled || isStreaming) {
       toast.warning('对话生成中，请稍后上传');
       return;
@@ -178,52 +188,58 @@ export function Composer({
         />
         <div className="composer-toolbar">
           <div className="composer-toolbar-left">
-            {isMobileViewport() ? (
-              <Button
-                size="small"
-                type="text"
-                className="composer-upload-button"
-                icon={<PaperClipOutlined />}
-                loading={uploading}
-                disabled={disabled || isStreaming || attachments.length >= 4}
-                aria-label="上传图片或文档"
-                title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
-                onClick={() => mobilePickerRef.current?.click()}
-              />
-            ) : (
-              <Upload
-                accept={ACCEPT_TYPES}
-                multiple={false}
-                showUploadList={false}
-                disabled={disabled || isStreaming || uploading || attachments.length >= 4}
-                beforeUpload={(file) => {
-                  onUpload(file);
-                  return false;
-                }}
-              >
-                <Button
-                  size="small"
-                  type="text"
-                  className="composer-upload-button"
-                  icon={<PaperClipOutlined />}
-                  loading={uploading}
-                  disabled={disabled || isStreaming || attachments.length >= 4}
-                  aria-label="上传图片或文档"
-                  title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
-                />
-              </Upload>
+            {allowUpload && (
+              <>
+                {isMobileViewport() ? (
+                  <>
+                    <Button
+                      size="small"
+                      type="text"
+                      className="composer-upload-button"
+                      icon={<PaperClipOutlined />}
+                      loading={uploading}
+                      disabled={disabled || isStreaming || attachments.length >= 4}
+                      aria-label="上传图片或文档"
+                      title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
+                      onClick={() => mobilePickerRef.current?.click()}
+                    />
+                    <input
+                      ref={mobilePickerRef}
+                      type="file"
+                      hidden
+                      accept={MOBILE_ACCEPT_TYPES}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) onUpload(file);
+                        event.target.value = '';
+                      }}
+                    />
+                  </>
+                ) : (
+                  <Upload
+                    accept={ACCEPT_TYPES}
+                    multiple={false}
+                    showUploadList={false}
+                    disabled={disabled || isStreaming || uploading || attachments.length >= 4}
+                    beforeUpload={(file) => {
+                      onUpload(file);
+                      return false;
+                    }}
+                  >
+                    <Button
+                      size="small"
+                      type="text"
+                      className="composer-upload-button"
+                      icon={<PaperClipOutlined />}
+                      loading={uploading}
+                      disabled={disabled || isStreaming || attachments.length >= 4}
+                      aria-label="上传图片或文档"
+                      title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
+                    />
+                  </Upload>
+                )}
+              </>
             )}
-            <input
-              ref={mobilePickerRef}
-              type="file"
-              hidden
-              accept={MOBILE_ACCEPT_TYPES}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) onUpload(file);
-                event.target.value = '';
-              }}
-            />
             {showModelSelect && (
               <Select
                 size="small"
@@ -236,7 +252,7 @@ export function Composer({
                 aria-label="选择模型"
               />
             )}
-            {showModelSelect && (
+            {showModelSelect && showReasoning && (
               <Dropdown
                 trigger={['click']}
                 placement="top"
