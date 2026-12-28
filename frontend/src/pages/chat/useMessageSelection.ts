@@ -97,13 +97,6 @@ export function useMessageSelection({
   const shareGroupMap = useGroupMap(shareMessageGroups);
 
   // 图片导出缓存与预生成由 useShareImageExport 内部管理
-  const { handleCopyShareImage, handleDownloadShareImage } = useShareImageExport({
-    exportRef,
-    previewOpen: previewingShare && shareableMessages.length > 0,
-    selectedMessageIds,
-    shareableMessages,
-  });
-
   const allShareMessageIds = useMemo(() => shareableMessages.map((m) => m.id), [shareableMessages]);
   const allShareSelected =
     allShareMessageIds.length > 0 && allShareMessageIds.every((id) => selectedMessageIds.has(id));
@@ -112,6 +105,15 @@ export function useMessageSelection({
     () => shareableMessages.filter((item) => selectedMessageIds.has(item.id)),
     [shareableMessages, selectedMessageIds],
   );
+
+  const { handleCopyShareImage, handleDownloadShareImage } = useShareImageExport({
+    exportRef,
+    previewOpen: previewingShare && shareableMessages.length > 0,
+    // 有回答在生成时正文持续增长：预生成的图片会立刻过期，转换也会和流式渲染抢主线程
+    streaming: selectionDisabledIds.size > 0,
+    selectedMessageIds,
+    shareableMessages,
+  });
 
   /** 进入勾选模式；分享模式可预选中某组问答（从消息的分享图标进入时） */
   const enterSelectMode = useCallback((mode: MessageSelectMode, preselectedIds?: string[]) => {

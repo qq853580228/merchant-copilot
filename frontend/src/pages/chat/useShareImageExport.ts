@@ -8,6 +8,8 @@ interface UseShareImageExportParams {
   exportRef: RefObject<HTMLDivElement>;
   /** 预览弹窗是否打开（且有待导出内容）：打开即预生成图片 */
   previewOpen: boolean;
+  /** 有回答正在生成：正文还在增长，预生成的图片会立刻过期，且转换会和流式渲染抢主线程 */
+  streaming: boolean;
   /** 勾选变化后失效图片缓存 */
   selectedMessageIds: Set<string>;
   /** 可分享消息变化后失效图片缓存 */
@@ -26,6 +28,7 @@ const MOBILE_UA = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i;
 export function useShareImageExport({
   exportRef,
   previewOpen,
+  streaming,
   selectedMessageIds,
   shareableMessages,
 }: UseShareImageExportParams) {
@@ -60,7 +63,8 @@ export function useShareImageExport({
         node = exportRef.current;
       }
       if (!node) throw new Error('export node missing');
-      return captureShareImage(node);
+      // 关闭弹窗或内容变更后立即放弃，避免无效的克隆与转换继续占用主线程
+      return captureShareImage(node, () => version !== versionRef.current);
     })();
 
     pendingRef.current = task;
@@ -77,11 +81,19 @@ export function useShareImageExport({
     return blob;
   }, [exportRef]);
 
-  // 预览打开即预生成：点击「复制图片 / 下载图片」时无需等待转换，保留用户手势
+  // 空闲时预生成：点击「复制图片 / 下载图片」时图片通常已就绪，同时避免和弹窗首帧、流式渲染抢主线程
   useEffect(() => {
-    if (!previewOpen) return;
-    void generateShareImageBlob().catch(() => undefined);
-  }, [previewOpen, generateShareImageBlob]);
+    if (!previewOpen || streaming) return;
+    const run = () => {
+      void generateShareImageBlob().catch(() => undefined);
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(run, { timeout: 1500 });
+      return () => window.cancelIdleCallback(idleId);
+    }
+    const timer = window.setTimeout(run, 300);
+    return () => window.clearTimeout(timer);
+  }, [previewOpen, streaming, generateShareImageBlob]);
 
   /** 复制分享图片：图片剪贴板 → 系统分享面板 → 保存文件，逐级降级 */
   async function handleCopyShareImage() {
@@ -125,8 +137,9 @@ export function useShareImageExport({
 /**
  * 把预览内容渲染为 PNG：复制弹窗里实际渲染的节点（同 DOM、同宽度）到视口外，
  * 再解除限高与滚动裁剪后转换，导出的图片与用户看到的预览一致。
+ * `shouldAbort` 在每次等待后检查：弹窗已关闭或内容已变时立刻放弃，不再做克隆与转换。
  */
-async function captureShareImage(node: HTMLElement): Promise<Blob> {
+async function captureShareImage(node: HTMLElement, shouldAbort: () => boolean): Promise<Blob> {
   // 按需加载，避免图片导出依赖进入首屏包
   const { default: html2canvas } = await import('html2canvas');
   await document.fonts.ready;
@@ -135,9 +148,11 @@ async function captureShareImage(node: HTMLElement): Promise<Blob> {
     window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)),
   );
   await new Promise((resolve) => window.setTimeout(resolve, 250));
+  if (shouldAbort()) throw new Error('export aborted');
 
   // 等待气泡里的图片加载完成（最多 1.5s），否则导出的图片会缺图
   await waitForImages(node);
+  if (shouldAbort()) throw new Error('export aborted');
   const sandbox = document.createElement('div');
   sandbox.className = 'share-export-sandbox';
   sandbox.style.width = `${Math.ceil(node.getBoundingClientRect().width)}px`;
