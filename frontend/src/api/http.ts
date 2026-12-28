@@ -24,6 +24,31 @@ type Config = InternalAxiosRequestConfig & {
 /** 同 requestKey 未完成的请求控制器：新请求进来会先 abort 旧请求，解决竞态 */
 const pendingControllers = new Map<string, AbortController>();
 
+/**
+ * 可重试错误的提示延迟：覆盖 React Query 的一次重试（首次间隔 3s）+ 请求耗时，
+ * 重试成功就撤销提示，避免“重试还没结束就先报错”。
+ */
+const RETRY_GRACE = 5_000;
+/** 待确认的可重试故障提示：按请求地址合并，期间同地址请求成功即取消 */
+const pendingFailureToasts = new Map<string, number>();
+
+function scheduleFailureToast(url: string, message: string): void {
+  const pending = pendingFailureToasts.get(url);
+  if (pending !== undefined) window.clearTimeout(pending);
+  const timer = window.setTimeout(() => {
+    pendingFailureToasts.delete(url);
+    toast.error(message);
+  }, RETRY_GRACE);
+  pendingFailureToasts.set(url, timer);
+}
+
+function cancelFailureToast(url: string): void {
+  const pending = pendingFailureToasts.get(url);
+  if (pending === undefined) return;
+  window.clearTimeout(pending);
+  pendingFailureToasts.delete(url);
+}
+
 function cancelByKey(key: string): void {
   const controller = pendingControllers.get(key);
   if (controller) {
@@ -188,6 +213,8 @@ http.interceptors.response.use(
     markBackendReady();
     semaphore.release();
     if (config.requestKey) pendingControllers.delete(config.requestKey);
+    // 同一接口这次成功了（含 React Query 重试成功），撤掉上次失败安排的提示
+    cancelFailureToast(config.url ?? '');
 
     // 统一业务码：仅当响应体是信封结构时校验 code，原始数组/对象直接透传
     const body = response.data as ApiResponse<unknown> | undefined;
@@ -254,8 +281,12 @@ http.interceptors.response.use(
     // 失败不自动重试：由 React Query 按策略统一退避重试，避免 axios 与查询层叠加放大请求
     // silent 请求（后台轮询）失败不打扰用户，由调用方自行降级处理
     // 登录接口的失败提示由登录页按 code 分支，拦截器不再重复 toast
+    // 可重试错误（网络断开/超时/502/503/504）延后提示：React Query 会先重试，
+    // 成功则撤销提示，仍失败才提示一次，避免“每次失败都弹”造成连弹刷屏
     if (!config.silent && config.url !== API_PATH.login) {
-      toast.error(extractErrorMessage(error));
+      const message = extractErrorMessage(error);
+      if (isRetryableError(error)) scheduleFailureToast(config.url ?? '', message);
+      else toast.error(message);
     }
     return Promise.reject(error);
   },

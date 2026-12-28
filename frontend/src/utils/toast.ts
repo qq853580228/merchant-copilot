@@ -9,6 +9,8 @@ interface ToastItem {
 
 /** 相同提示在该时间窗口内只展示一次 */
 const DEDUPE_WINDOW = 3_000;
+/** 一次故障（并发请求或多个接口同时失败）内只保留第一条 error */
+const ERROR_QUIET_WINDOW = 4_000;
 /** 两条提示之间的间隔，避免视觉上连成一片 */
 const QUEUE_GAP = 150;
 /** 单条提示的展示时长（秒） */
@@ -37,6 +39,8 @@ const recent = new Map<string, number>();
 let api: MessageInstance | null = null;
 let showing = false;
 let drainScheduled = false;
+/** 上一条 error 的入队时间，用于故障合并 */
+let lastErrorAt = 0;
 
 function keyOf(item: ToastItem): string {
   return `${item.type}:${item.content}`;
@@ -152,6 +156,12 @@ function enqueue(type: ToastType, content: string): void {
   if (!content) return;
   const item: ToastItem = { type, content };
   if (isDuplicate(item)) return;
+  // 一次故障会让多个接口同时失败，error 只提示第一条，其余在窗口内静默丢弃
+  if (type === 'error') {
+    const now = Date.now();
+    if (now - lastErrorAt < ERROR_QUIET_WINDOW) return;
+    lastErrorAt = now;
+  }
   remember(item);
   queue.push(item);
   scheduleDrain();
