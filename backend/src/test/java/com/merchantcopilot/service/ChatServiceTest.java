@@ -76,17 +76,12 @@ class ChatServiceTest {
 
         assertThat(events).isNotNull();
         assertThat(events).hasSizeGreaterThan(3);
-        // 首条 meta 只带 messageId/userMessageId，供前端立即启用「停止」
         assertThat(events.get(0).event()).isEqualTo("meta");
         Envelope metaEnv = (Envelope) events.get(0).data();
         assertThat(metaEnv.code()).isEqualTo(200);
         assertThat(metaEnv.data()).isEqualTo(
-                new ChatEventPayloads.Meta(MESSAGE_ID, "user-message-id", null, List.of()));
-        // 开始生成前补发完整 meta：带模型
-        assertThat(events.get(1).event()).isEqualTo("meta");
-        assertThat(((Envelope) events.get(1).data()).data()).isEqualTo(
                 new ChatEventPayloads.Meta(MESSAGE_ID, "user-message-id", "demo-merchant-copilot"));
-        assertThat(events.subList(2, events.size() - 1))
+        assertThat(events.subList(1, events.size() - 1))
                 .allSatisfy(event -> assertThat(event.event()).isIn("delta", "reasoning", "reasoning_start", "reasoning_end"));
         assertThat(events).anySatisfy(event -> assertThat(event.event()).isEqualTo("reasoning"));
         String answer = events.stream()
@@ -132,8 +127,8 @@ class ChatServiceTest {
                 new StreamMessageRequest("问题", false, null)).collectList().block(Duration.ofSeconds(5));
 
         assertThat(events).isNotNull();
-        assertThat(events).extracting(ServerSentEvent::event).containsExactly("meta", "meta", "delta", "error");
-        Envelope env = (Envelope) events.get(3).data();
+        assertThat(events).extracting(ServerSentEvent::event).containsExactly("meta", "delta", "error");
+        Envelope env = (Envelope) events.get(2).data();
         assertThat(env.code()).isEqualTo(50001);
         assertThat(env.data()).isNull();
         assertThat(env.message()).isEqualTo("AI 服务暂时不可用，请稍后重试");
@@ -161,7 +156,6 @@ class ChatServiceTest {
         givenPreparedChat("slow-model");
 
         StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false, null)))
-                .expectNextMatches(event -> "meta".equals(event.event()))
                 .expectNextMatches(event -> "meta".equals(event.event()))
                 .expectNextMatches(event -> "delta".equals(event.event())
                         && "部分".equals(((ChatEventPayloads.Delta) ((Envelope) event.data()).data()).content()))
@@ -192,7 +186,6 @@ class ChatServiceTest {
         givenPreparedChat("slow-model");
 
         StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false, null)))
-                .expectNextMatches(event -> "meta".equals(event.event()))
                 .expectNextMatches(event -> "meta".equals(event.event()))
                 .expectNextMatches(event -> "delta".equals(event.event()))
                 .then(() -> chatService.requestStop(MESSAGE_ID))
@@ -264,17 +257,17 @@ class ChatServiceTest {
             givenPreparedChat("demo-merchant-copilot");
 
             StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false, null)))
-                    // 首条 meta 只带 messageId/userMessageId，不等 RAG 检索完成，前端据此才能「停止」
+                    // 首条 meta 不等 RAG 检索完成，前端据此才能「停止」
                     .assertNext(event -> {
                         assertThat(event.event()).isEqualTo("meta");
                         ChatEventPayloads.Meta meta = (ChatEventPayloads.Meta) ((Envelope) event.data()).data();
                         assertThat(meta.messageId()).isEqualTo(MESSAGE_ID);
                         assertThat(meta.userMessageId()).isEqualTo("user-message-id");
-                        assertThat(meta.model()).isNull();
+                        assertThat(meta.model()).isEqualTo("demo-merchant-copilot");
                         assertThat(meta.references()).isEmpty();
                     })
                     .then(() -> releaseRag.countDown())
-                    // 开始生成前补发完整 meta：模型 + RAG 引用
+                    // RAG 命中后补发一条带引用的 meta
                     .assertNext(event -> {
                         assertThat(event.event()).isEqualTo("meta");
                         ChatEventPayloads.Meta meta = (ChatEventPayloads.Meta) ((Envelope) event.data()).data();

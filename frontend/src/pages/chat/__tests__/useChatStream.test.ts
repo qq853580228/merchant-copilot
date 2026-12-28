@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement, type ReactNode } from 'react';
 import { streamConversationMessage } from '@/api/stream';
+import { requestStopMessage } from '@/api/client';
 import { useChatStream } from '../useChatStream';
 import { messagesKey } from '../messages';
 import type { MessagePage } from '@/types';
@@ -16,6 +17,14 @@ vi.mock('@/api/stream', async (importOriginal) => {
     ...actual,
     streamConversationMessage: vi.fn(),
     resumeConversationStream: vi.fn(),
+  };
+});
+
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>();
+  return {
+    ...actual,
+    requestStopMessage: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -148,5 +157,46 @@ describe('useChatStream', () => {
     expect(assistant?.createdAt).toBe(originalCreatedAt);
     expect(Date.parse(assistant?.regeneratedAt ?? '')).toBeGreaterThanOrEqual(regenerationStartedAt);
     expect(Date.parse(assistant?.regeneratedAt ?? '')).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('meta 未到达就停止：拿到 serverMessageId 后先调停止接口再断开', async () => {
+    const metaHolder: {
+      emit: ((meta: { messageId: string; userMessageId: string; model: string }) => void) | null;
+    } = { emit: null };
+    vi.mocked(streamConversationMessage).mockImplementationOnce(
+      (options) =>
+        new Promise((_resolve, reject) => {
+          metaHolder.emit = (meta) => options.onMeta(meta);
+          options.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const { result } = renderHook(
+      () => useChatStream({ activeId: null, onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    let started: Promise<void> | undefined;
+    await act(async () => {
+      started = result.current.startStream({ conversationId: 'c1', content: '慢模型问题' });
+    });
+
+    // 首条 meta 未到达时点停止：不能立刻断开（服务端会当作被动断开继续生成）
+    await act(async () => {
+      result.current.stopStreaming();
+    });
+    expect(requestStopMessage).not.toHaveBeenCalled();
+    const stopped = queryClient
+      .getQueryData<MessagePage>(messagesKey('c1'))
+      ?.items.find((item) => item.role === 'assistant');
+    expect(stopped?.status).toBe('stopped');
+
+    // meta 到达：立刻用服务端 id 调停止接口，然后断开连接
+    await act(async () => {
+      metaHolder.emit?.({ messageId: 'srv-slow', userMessageId: 'u1', model: 'test-model' });
+      await started;
+    });
+    expect(requestStopMessage).toHaveBeenCalledWith('c1', 'srv-slow');
   });
 });

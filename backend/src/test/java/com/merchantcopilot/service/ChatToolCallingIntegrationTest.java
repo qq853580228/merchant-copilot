@@ -137,15 +137,15 @@ class ChatToolCallingIntegrationTest {
 
         assertThat(events).isNotNull();
         List<String> sequence = events.stream().map(ServerSentEvent::event).collect(Collectors.toList());
-        // 事件序列：meta → meta(模型+引用) → tool_call(start) → tool_call(done) → delta → done（首轮无正文）
-        assertThat(sequence).containsExactly("meta", "meta", "tool_call", "tool_call", "delta", "done");
+        // 事件序列：meta → tool_call(start) → tool_call(done) → delta → done（首轮无正文）
+        assertThat(sequence).containsExactly("meta", "tool_call", "tool_call", "delta", "done");
 
-        ChatEventPayloads.ToolCall start = (ChatEventPayloads.ToolCall) ((Envelope) events.get(2).data()).data();
+        ChatEventPayloads.ToolCall start = (ChatEventPayloads.ToolCall) ((Envelope) events.get(1).data()).data();
         assertThat(start.type()).isEqualTo("tool_call");
         assertThat(start.name()).isEqualTo("get_sales_summary");
         assertThat(start.status()).isEqualTo("start");
         assertThat(start.error()).isNull();
-        ChatEventPayloads.ToolCall doneCall = (ChatEventPayloads.ToolCall) ((Envelope) events.get(3).data()).data();
+        ChatEventPayloads.ToolCall doneCall = (ChatEventPayloads.ToolCall) ((Envelope) events.get(2).data()).data();
         assertThat(doneCall.name()).isEqualTo("get_sales_summary");
         assertThat(doneCall.status()).isEqualTo("done");
         assertThat(doneCall.error()).isNull();

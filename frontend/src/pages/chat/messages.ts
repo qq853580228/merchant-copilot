@@ -28,6 +28,8 @@ export interface ActiveStream {
   stoppedByUser?: boolean;
   /** 是否已软断开（切换会话/离开页面）：服务端继续生成，本地不再回写消息终态 */
   detached?: boolean;
+  /** 停止时首条 meta 尚未到达：保留连接等拿到服务端 id 后调用停止接口 */
+  pendingStop?: boolean;
 }
 
 export interface FailureInfo {
