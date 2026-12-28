@@ -141,57 +141,24 @@
   font-size: 12px;
 }
 
-/* ===== 离屏图片导出卡片：固定在视口外，避免导出瞬间影响页面布局 ===== */
+/* ===== 图片导出沙箱：把预览内容原样复制到视口外转换，不改变弹窗布局、不留滚动裁剪 ===== */
 
-.share-export-capture {
+.share-export-sandbox {
   position: fixed;
   top: 0;
   left: -20000px;
-  width: 900px;
+  padding: 20px;
+  background: #fff;
   pointer-events: none;
 }
 
-.share-export-card {
-  padding: 30px 32px;
-  background: #fff;
+/* 转换时解除限高与滚动裁剪，导出图片才是完整内容 */
+.share-export-sandbox .share-preview-content.is-capturing {
+  max-height: none;
 }
 
-.share-export-head {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-  margin-bottom: 22px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid #e6eaf2;
-}
-
-.share-export-brand {
-  color: #1e2b43;
-  font-size: var(--text-lg);
-  font-weight: 700;
-}
-
-.share-export-sub {
-  color: #8b95a7;
-  font-size: var(--text-2xs);
-}
-
-.share-export-messages .message-row {
-  margin-bottom: 18px;
-}
-
-.share-export-messages .message-footer,
-.share-export-messages .message-actions {
-  display: none;
-}
-
-.share-export-foot {
-  margin-top: 10px;
-  padding-top: 14px;
-  color: #a3abba;
-  font-size: var(--text-2xs);
-  text-align: center;
-  border-top: 1px solid #eef1f6;
+.share-export-sandbox .share-preview-content.is-capturing .share-preview-messages {
+  overflow: visible;
 }
 
 /* ===== 内联分享勾选模式 ===== */
@@ -229,6 +196,20 @@
 .share-select-count {
   color: #6b7690;
   font-size: var(--text-xs);
+}
+
+/* 历史消息未加载完时的补充说明：全选只覆盖当前可见范围 */
+.share-select-hint {
+  color: #a3abba;
+  font-size: var(--text-2xs);
+}
+
+/* 预览弹窗内提示：消息过多时不支持图片导出 */
+.share-preview-image-tip {
+  margin: 10px 0 0;
+  color: #d48806;
+  font-size: var(--text-2xs);
+  text-align: center;
 }
 
 .share-select-bar-right {

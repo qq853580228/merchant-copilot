@@ -5,6 +5,7 @@ import { ROUTE_PATH } from '@/constants/route';
 import type { Message, MessagePage } from '@/types';
 import { toast } from '@/utils/toast';
 import {
+  MAX_SHARE_IMAGE_MESSAGES,
   MAX_SHARE_MESSAGES,
   buildMessageGroups,
   conversationsKey,
@@ -96,21 +97,35 @@ export function useMessageSelection({
   const shareMessageGroups = useMemo(() => buildMessageGroups(shareableMessages), [shareableMessages]);
   const shareGroupMap = useGroupMap(shareMessageGroups);
 
-  // 图片导出态与离屏卡片缓存由 useShareImageExport 内部管理
-  const { handleCopyShareImage, handleDownloadShareImage } = useShareImageExport({
-    exportRef,
-    selectedMessageIds,
-    shareableMessages,
-  });
-
+  // 图片导出缓存与预生成由 useShareImageExport 内部管理
   const allShareMessageIds = useMemo(() => shareableMessages.map((m) => m.id), [shareableMessages]);
+  /** 全选目标：超过上限时取最新的 N 条，保证「全选」能真正到达勾选态 */
+  const allShareTargetIds = useMemo(
+    () => allShareMessageIds.slice(-MAX_SHARE_MESSAGES),
+    [allShareMessageIds],
+  );
   const allShareSelected =
-    allShareMessageIds.length > 0 && allShareMessageIds.every((id) => selectedMessageIds.has(id));
+    allShareTargetIds.length > 0 &&
+    allShareTargetIds.every((id) => selectedMessageIds.has(id));
 
   const selectedShareMessages = useMemo(
     () => shareableMessages.filter((item) => selectedMessageIds.has(item.id)),
     [shareableMessages, selectedMessageIds],
   );
+
+  /** 预览要导出的消息条数：勾选模式为已选内容，普通预览为整段会话（与 ChatPage 的预览取数一致） */
+  const imageExportCount = selectedShareMessages.length || shareableMessages.length;
+  const imageExportDisabled = imageExportCount > MAX_SHARE_IMAGE_MESSAGES;
+
+  const { handleCopyShareImage, handleDownloadShareImage } = useShareImageExport({
+    exportRef,
+    previewOpen: previewingShare && shareableMessages.length > 0,
+    // 有回答在生成时正文持续增长：预生成的图片会立刻过期，转换也会和流式渲染抢主线程
+    streaming: selectionDisabledIds.size > 0,
+    imageDisabled: imageExportDisabled,
+    selectedMessageIds,
+    shareableMessages,
+  });
 
   /** 进入勾选模式；分享模式可预选中某组问答（从消息的分享图标进入时） */
   const enterSelectMode = useCallback((mode: MessageSelectMode, preselectedIds?: string[]) => {
@@ -241,16 +256,15 @@ export function useMessageSelection({
     [selectMode, selectedMessageIds, selectionDisabledIds],
   );
 
-  /** 全选当前已加载的消息（受上限约束）；已全选时清空 */
+  /** 全选当前可见（已加载）的消息；超过上限时只选最新的 N 条，已全选时清空 */
   function toggleAllVisibleShare() {
     if (allShareSelected) {
       setSelectedMessageIds(new Set());
       return;
     }
-    const next = new Set(allShareMessageIds.slice(0, MAX_SHARE_MESSAGES));
-    setSelectedMessageIds(next);
+    setSelectedMessageIds(new Set(allShareTargetIds));
     if (allShareMessageIds.length > MAX_SHARE_MESSAGES) {
-      toast.warning(`单次最多勾选 ${MAX_SHARE_MESSAGES} 条，已选满`);
+      toast.warning(`单次最多勾选 ${MAX_SHARE_MESSAGES} 条，已选最新的 ${MAX_SHARE_MESSAGES} 条`);
     }
   }
 
@@ -284,6 +298,7 @@ export function useMessageSelection({
     shareGroupMap,
     allShareSelected,
     selectedShareMessages,
+    imageExportDisabled,
     exitSelectMode,
     toggleMessageSelection,
     toggleAllVisibleShare,

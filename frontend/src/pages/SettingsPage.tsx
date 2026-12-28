@@ -1,7 +1,8 @@
-import { PlusOutlined, UserOutlined } from '@ant-design/icons';
-import { Avatar, Button, Card, Form, Input, Modal, Slider } from 'antd';
+import { PlusOutlined } from '@ant-design/icons';
+import { Button, Card, Form, Input, Modal, Slider } from 'antd';
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { fetchProfile, updateProfile } from '@/api/client';
+import { UserAvatar } from '@/components/UserAvatar';
 import { useConfirmLogout } from '@/hooks/useConfirmLogout';
 import { useAuthStore } from '@/store/auth';
 import { toast } from '@/utils/toast';
@@ -155,7 +156,10 @@ export function SettingsPage() {
           <Card title="个人资料" style={{ marginBottom: 16 }}>
             <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
               <div style={{ position: 'relative', width: 100, height: 100, cursor: 'pointer' }} onClick={() => fileRef.current?.click()}>
-                <Avatar src={avatar ?? undefined} size={100} icon={<UserOutlined />} />
+                <UserAvatar
+                  user={currentUser ? { ...currentUser, avatar: avatar ?? currentUser.avatar } : null}
+                  size={100}
+                />
                 <button
                   type="button"
                   aria-label="更换头像"

@@ -16,6 +16,7 @@ import { ChatSidebarHost } from './chat/ChatSidebarHost';
 import { ChatTopbar } from './chat/ChatTopbar';
 import type { ToolCallEntry } from './chat/ToolCallTrace';
 import {
+  MAX_SHARE_IMAGE_MESSAGES,
   MAX_SHARE_MESSAGES,
   MESSAGE_PAGE_SIZE,
   buildMessageDisplayItems,
@@ -289,6 +290,7 @@ export function ChatPage() {
     shareGroupMap,
     allShareSelected,
     selectedShareMessages,
+    imageExportDisabled,
     previewingShare,
     setPreviewingShare,
     exitSelectMode,
@@ -323,11 +325,6 @@ export function ChatPage() {
         ? selectedShareMessages
         : shareableMessages,
     [selectMode, selectedShareMessages, shareableMessages],
-  );
-  /** 预览弹窗与离屏导出卡片共用同一份展示项，保证所见即所得 */
-  const sharePreviewDisplayItems = useMemo(
-    () => buildMessageDisplayItems(sharePreviewMessages),
-    [sharePreviewMessages],
   );
 
   // 从看板「用 AI 分析」跳转过来时，预填提问草稿并清除 URL 参数。
@@ -558,6 +555,9 @@ export function ChatPage() {
                   selectedCount: selectedMessageIds.size,
                   allSelected: allShareSelected,
                   maxShareMessages: MAX_SHARE_MESSAGES,
+                  maxImageMessages: MAX_SHARE_IMAGE_MESSAGES,
+                  imageDisabled: imageExportDisabled,
+                  hasOlderMessages: Boolean(messagesQuery.data?.hasMore),
                   sharing,
                   onToggleAll: toggleAllVisibleShare,
                   onExportImage: () => setPreviewingShare(true),
@@ -615,12 +615,12 @@ export function ChatPage() {
       <ChatShareModals
         previewingShare={previewingShare}
         sharePreviewMessages={sharePreviewMessages}
-        sharePreviewDisplayItems={sharePreviewDisplayItems}
         exportRef={exportRef}
         shareUrl={shareUrl}
         onClosePreview={() => setPreviewingShare(false)}
         onCopyImage={handleCopyShareImage}
         onDownloadImage={handleDownloadShareImage}
+        imageDisabled={imageExportDisabled}
         onCloseShareUrl={closeShareUrl}
         onCopyShareUrl={handleCopyShareUrl}
       />

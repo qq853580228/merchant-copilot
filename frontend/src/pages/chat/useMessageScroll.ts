@@ -13,6 +13,15 @@ import { MESSAGE_PAGE_SIZE, messagesKey, type ActiveStream } from './messages';
 const FOLLOW_END_EPS_PX = 1;
 
 /**
+ * 回答定稿后的收尾贴底窗口（ms）：流结束时最后一行的布局还会再变一次——
+ * 操作条出现（约 33px）、思考面板兜底收起、Markdown 终稿重排（表格/代码块转正）。
+ * 这些都是 activeStream 置空之后的高度变化，而贴底只在流式期间生效，残留的
+ * 高度差（几像素到几十像素）会被几何判定当成「离开末尾」而切进阅读模式。
+ * 跟随态在窗口内继续贴底补齐，用户主动上移则立即让路。
+ */
+const STREAM_SETTLE_MS = 500;
+
+/**
  * 是否应继续贴底（贴底前的最后闸门）。判定基于滚动偏移 + 总高度 + 视口高度：
  *
  * - 用户上移（滚动偏移变小）且此刻不贴合末尾（距离 > 1px）→ 阅读模式，停跟。
@@ -53,7 +62,7 @@ interface UseMessageScrollOptions {
  * 消息区滚动跟随（从 ChatPage 抽出，行为与原实现一致）：
  * - 首屏进入会话直接贴底（虚拟列表/富文本测量期间持续校正 2.5s）
  * - 流式期间贴底跟随；用户上移进入阅读模式，贴合末尾（≤1px）才恢复
- * - 向上滚动到顶附近加载更早消息，并按高度差补偿 scrollTop
+ * - 向上滚动到顶附近加载更早消息，插入后的视口补偿由 ChatMessages 在绘制前完成
  * - 通过 streamingMessage store 的 streamScrollHook 接收流式增量后的微任务滚动
  */
 export function useMessageScroll({
@@ -75,6 +84,10 @@ export function useMessageScroll({
   const lastScrollConversationRef = useRef<string | null>(null);
   /** 首屏贴底阶段：期间不触发向上翻页，也不做平滑滚动 */
   const initialPinningRef = useRef(false);
+  /** 流结束后的收尾贴底窗口：期间尺寸观察器不参与跟随判定，避免与贴底竞争 */
+  const settlePinningRef = useRef(false);
+  /** 上一轮的流式状态：识别「流刚结束」这次跃迁，并让尺寸观察器跳过交接窗口 */
+  const wasStreamingRef = useRef(false);
   const loadingOlderRef = useRef(false);
   /**
    * 是否处于贴底跟随（驱动「回到底部」按钮显隐的 state）。
@@ -108,8 +121,9 @@ export function useMessageScroll({
    * - 折叠后滚动条消失却仍是阅读模式，「回到底部」按钮残留；
    * - 展开后视口已离开末尾却仍算跟随，按钮不出现，用户没有回底入口。
    * 因此尺寸变化时按几何重新判定两个方向。
-   * 首屏贴底与流式贴底期间内容长高会短暂离开末尾（贴底尚未执行），
-   * 这段时间不判阅读，否则每帧增量都会闪一下按钮。
+   * 但流式期间不介入：贴底写入由布局效果与流式微任务钩子独占，观察器若在
+   * 「内容已长高、贴底尚未执行」的窗口里参与判定，就会与贴底竞争，
+   * 表现为滚动条一顶一顶地抖。
    */
   useEffect(() => {
     if (!activeId) return;
@@ -117,10 +131,20 @@ export function useMessageScroll({
     if (!container) return;
 
     const syncFollowState = () => {
+      // 流式期间贴底由布局效果与微任务钩子独占，末尾收尾窗口由贴底钩子独占：
+      // 观察器一律不介入，避免「内容已长高、贴底尚未执行」的窗口里反推阅读模式。
+      // wasStreamingRef 覆盖「流已结束、收尾效果尚未执行」的交接窗口：流式行的
+      // 估算高度被实测值替换时列表会先缩高（短回答从 160px 估到一行高），浏览器
+      // 钳制 scrollTop，若此刻按几何反推就会把贴底的跟随态误判成阅读模式，收尾
+      // 效果看到跟随态为 false 直接退出，最后几像素再也补不上。
+      if (activeStreamRef.current || settlePinningRef.current || wasStreamingRef.current) return;
       const atEnd =
-        container.scrollHeight - container.scrollTop - container.clientHeight <= FOLLOW_END_EPS_PX;
+        container.scrollHeight - container.scrollTop - container.clientHeight <=
+        FOLLOW_END_EPS_PX;
       if (atEnd === shouldAutoScrollRef.current) return;
-      if (!atEnd && (initialPinningRef.current || activeStreamRef.current)) return;
+      // 首屏贴底期间内容仍在测量长高：只允许「回到末尾→退出阅读」，
+      // 反推阅读会让贴底提前让路
+      if (!atEnd && initialPinningRef.current) return;
       shouldAutoScrollRef.current = atEnd;
       lastKnownScrollTopRef.current = container.scrollTop;
       setIsFollowing(atEnd);
@@ -213,12 +237,63 @@ export function useMessageScroll({
   }, [activeId, messagesQuery.isSuccess]);
 
   /**
+   * 流结束后的收尾贴底：定稿渲染会改变末行高度（操作条出现、思考面板收起、
+   * Markdown 终稿重排），而贴底只在流式期间生效，完成后视口就停在旧末尾上，
+   * 差出几像素即被判定为阅读模式。跟随态在收尾窗口内继续贴底；阅读模式不介入，
+   * 用户主动上移（滚轮/触摸/滚动条）立即停止。
+   */
+  useEffect(() => {
+    const wasStreaming = wasStreamingRef.current;
+    wasStreamingRef.current = Boolean(activeStream);
+    if (!wasStreaming || activeStream) return;
+    const container = messageScrollRef.current;
+    if (!container || !shouldAutoScrollRef.current) return;
+
+    let raf = 0;
+    let timer = 0;
+    let observer: ResizeObserver | null = null;
+    const stopSettling = () => {
+      settlePinningRef.current = false;
+      observer?.disconnect();
+      observer = null;
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(raf);
+    };
+    const pin = () => followToEnd(container, false);
+
+    settlePinningRef.current = true;
+    pin();
+    // 末行新高度要先经虚拟列表测量才反映到容器总高度：容器尺寸一变就补一次，
+    // 再用两帧兜底「测量晚一帧」的情况
+    const content = container.firstElementChild;
+    if (content) {
+      observer = new ResizeObserver(pin);
+      observer.observe(content);
+    }
+    raf = window.requestAnimationFrame(pin);
+    raf = window.requestAnimationFrame(() => {
+      raf = window.requestAnimationFrame(pin);
+    });
+    timer = window.setTimeout(stopSettling, STREAM_SETTLE_MS);
+    container.addEventListener('wheel', stopSettling, { once: true, passive: true });
+    container.addEventListener('touchmove', stopSettling, { once: true, passive: true });
+
+    return () => {
+      stopSettling();
+      container.removeEventListener('wheel', stopSettling);
+      container.removeEventListener('touchmove', stopSettling);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStream]);
+
+  /**
    * 贴底跟随用 useLayoutEffect 在绘制前同步执行：内容长高与滚动落在同一帧，
    * 浏览器不会先绘制一帧「视口被顶上去」再滚回来（滚动条一顶一顶的来源）。
    * 放在 useEffect + rAF 里则必然晚一帧，流式期间每批增量都会抖一次。
    */
   useLayoutEffect(() => {
-    // 向上加载更早消息时保持当前视口，交给 loadOlderMessages 修正滚动位置
+    // 向上加载更早消息时保持当前视口：视口补偿与虚拟区间重算由 ChatMessages
+    // 在本次提交的布局效果里、绘制之前完成，这里只跳过贴底逻辑
     if (skipScrollConversationRef.current === activeId) {
       skipScrollConversationRef.current = null;
       return;
@@ -280,8 +355,6 @@ export function useMessageScroll({
         loadingOlderRef.current = false;
         return;
       }
-      const container = messageScrollRef.current;
-      const previousHeight = container?.scrollHeight ?? 0;
       skipScrollConversationRef.current = activeId;
       queryClient.setQueryData<MessagePage>(messagesKey(activeId), (current) =>
         current
@@ -292,15 +365,12 @@ export function useMessageScroll({
             }
           : older,
       );
-      // 旧消息插入到顶部后，按高度差补偿 scrollTop，避免视口跳动
-      window.requestAnimationFrame(() => {
-        const element = messageScrollRef.current;
-        if (element) element.scrollTop += element.scrollHeight - previousHeight;
-        // 等这次布局变化引发的 scroll 事件处理完再解锁，避免同一次滚动连续加载两页
-        window.setTimeout(() => {
-          loadingOlderRef.current = false;
-        }, 200);
-      });
+      // 视口补偿与虚拟区间重算由 ChatMessages 在接下来这次提交的布局效果里、
+      // 绘制之前完成（见 startPrependAnchor）；这里只负责等布局变化引发的
+      // scroll 事件处理完再解锁，避免同一次滚动连续加载两页
+      window.setTimeout(() => {
+        loadingOlderRef.current = false;
+      }, 200);
     } catch {
       skipScrollConversationRef.current = null;
       loadingOlderRef.current = false;

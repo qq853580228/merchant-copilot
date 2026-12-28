@@ -101,7 +101,17 @@ app:
       #   description: 本地大模型，无需API密钥，消耗本机显卡
       - id: Qwen/Qwen3.5-4B
         label: Qwen3.5-4B
-        description: 硅基流动免费大模型，支持图片理解、工具调用
+        description: 硅基流动大模型，支持图片理解、工具调用
+        aitone:
+          enabled: true
+      - id: Qwen/Qwen3-8B
+        label: Qwen3-8B
+        description: 硅基流动大模型，支持工具调用
+        aitone:
+          enabled: true
+      - id: THUDM/GLM-Z1-9B-0414
+        label: GLM-Z1-9B-0414
+        description: 硅基流动大模型，支持工具调用
         aitone:
           enabled: true
   upload:
