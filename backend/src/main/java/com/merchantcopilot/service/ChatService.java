@@ -144,10 +144,10 @@ public class ChatService {
 
         String messageId = prepared.assistantMessageId();
 
-        // 首条 meta 只带 messageId/userMessageId（不含 model），消息一落库就下发：
-        // 前端「停止」依赖它调用停止接口，不能等 RAG 检索与模型首字（慢模型下可能数秒）
+        // 首条 meta 在消息落库后立即下发：前端「停止」依赖它调用停止接口，
+        // 不能等 RAG 检索与模型首字（慢模型下可能数秒）；命中知识库时后续再补发一条带引用的 meta
         ServerSentEvent<Object> metaEvent = event("meta",
-                new ChatEventPayloads.Meta(messageId, prepared.userMessageId(), null, List.of()));
+                ChatEventPayloads.metaFrom(messageId, prepared.userMessageId(), model));
         // meta 先进续传缓冲：刷新后 resume 的客户端靠它拿到 messageId/模型
         publishToStreamTask(conversationId, List.of(metaEvent));
 
@@ -163,18 +163,22 @@ public class ChatService {
         Flux<ServerSentEvent<Object>> generation = Flux.concat(
                         Mono.just(metaEvent),
                         ragRetrieval.flatMapMany(rag -> {
-                            // 开始生成前补发完整 meta：模型 + RAG 引用（无命中时引用为空，模型照常下发）
-                            ServerSentEvent<Object> readyEvent = event("meta",
-                                    ChatEventPayloads.metaFrom(rag.references(), messageId,
-                                            prepared.userMessageId(), model));
-                            publishToStreamTask(conversationId, List.of(readyEvent));
+                            // 仅在命中知识库时补发带引用的 meta，避免无命中时多一条冗余事件
+                            List<ServerSentEvent<Object>> ragEvents = new ArrayList<>(1);
+                            if (!rag.references().isEmpty()) {
+                                ServerSentEvent<Object> referencesEvent = event("meta",
+                                        ChatEventPayloads.metaFrom(rag.references(), messageId,
+                                                prepared.userMessageId(), model));
+                                publishToStreamTask(conversationId, List.of(referencesEvent));
+                                ragEvents.add(referencesEvent);
+                            }
                             // RAG 引用随助手消息落库：刷新后重新拉消息列表仍能回看来源
                             saveRagReferences(messageId, rag.references());
                             if (chatMetrics != null) {
                                 llmSample[0] = chatMetrics.startLlmTimer();
                             }
                             // 检索结果只拼进模型输入，不改写 request——用户消息落库、标题生成都必须保持原始提问
-                            return Flux.concat(Flux.just(readyEvent), Flux.defer(() -> streamRound(
+                            return Flux.concat(Flux.fromIterable(ragEvents), Flux.defer(() -> streamRound(
                                     withRagContext(prepared.messages(), rag.context()), state, 0)));
                         }))
                 .onErrorResume(error -> streamError(error, state))

@@ -76,7 +76,7 @@ class ChatServiceToolCallTest {
 
         assertThat(events).isNotNull();
         List<String> sequence = events.stream().map(ServerSentEvent::event).collect(Collectors.toList());
-        assertThat(sequence).containsExactly("meta", "meta", "tool_call", "tool_call", "delta", "done");
+        assertThat(sequence).containsExactly("meta", "tool_call", "tool_call", "delta", "done");
 
         // 工具被执行 1 次
         verify(analyticsTools, times(1)).execute(eq("get_sales_summary"), anyString());

@@ -40,6 +40,9 @@ interface UseChatStreamOptions {
  */
 const STREAM_FLUSH_INTERVAL_MS = 32;
 
+/** 等待首条 meta（服务端消息 id）的超时：超时仍未到达则直接断开，不再调停止接口 */
+const PENDING_STOP_TIMEOUT_MS = 5000;
+
 interface PendingStreamDelta {
   conversationId: string;
   messageId: string;
@@ -69,6 +72,8 @@ export function useChatStream({
   >({});
   const activeStreamRef = useRef<ActiveStream | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  /** 「待停止」超时定时器：停止时首条 meta 尚未到达，仅在等待服务端 id 期间存在 */
+  const pendingStopTimerRef = useRef<number | null>(null);
   /** 尚未回写的流式正文/思考增量，按 STREAM_FLUSH_INTERVAL_MS 批量合并 */
   const pendingDeltaRef = useRef<PendingStreamDelta | null>(null);
   const flushFrameRef = useRef<number | null>(null);
@@ -81,6 +86,7 @@ export function useChatStream({
       if (stream) detachStream(stream);
       // 兜底：孤立缓冲（正常都随流终止落库）也要落库，避免卸载瞬间丢字
       finalizeResidualStream();
+      clearPendingStopTimer();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -338,17 +344,32 @@ export function useChatStream({
     // 用户主动停止：生成结束且用户正在查看，摘除转圈、不亮红点
     useConversationStatusStore.getState().clearGenerating(stream.conversationId);
 
+    if (!stream.serverMessageId) {
+      // 首条 meta 还没到（prepareChat 尚未返回）：此时立刻断开会被服务端当作被动断开继续生成。
+      // 保留连接等 meta 到达，拿到服务端 id 后立即调停止接口再断开；超时兜底直接断开。
+      stream.pendingStop = true;
+      pendingStopTimerRef.current = window.setTimeout(() => {
+        pendingStopTimerRef.current = null;
+        controller?.abort();
+      }, PENDING_STOP_TIMEOUT_MS);
+      return;
+    }
+
     // 先让服务端记录「用户主动停止」，再中断 SSE；请求失败也要中断连接
-    const stopRequest = stream.serverMessageId
-      ? requestStopMessage(stream.conversationId, stream.serverMessageId)
-      : Promise.resolve();
-    void stopRequest
+    void requestStopMessage(stream.conversationId, stream.serverMessageId)
       .then(() => {
         // 停止接口成功后服务端已写入思考耗时：拉取消息覆盖本地估算，与刷新后口径一致
         void queryClient.invalidateQueries({ queryKey: messagesKey(stream.conversationId) });
       })
       .catch(() => undefined)
       .finally(() => controller?.abort());
+  }
+
+  /** 待停止等待结束（meta 到达或超时）：清掉兜底定时器 */
+  function clearPendingStopTimer() {
+    if (pendingStopTimerRef.current === null) return;
+    window.clearTimeout(pendingStopTimerRef.current);
+    pendingStopTimerRef.current = null;
   }
 
   /**
@@ -441,12 +462,25 @@ export function useChatStream({
         attachmentIds: regenerate ? undefined : pendingAttachments.map((item) => item.id),
         thinking: deepThinking,
         signal: controller.signal,
-        onMeta: guardFor(assistantId, (meta: StreamMeta) => {
+        onMeta: (meta: StreamMeta) => {
           // 记录服务端消息 id，供「停止」时先标记停止意图
           stream.serverMessageId = meta.messageId;
           if (meta.userMessageId) {
             replaceTempUserMessageId(conversationId, assistantId, meta.userMessageId);
           }
+          if (stream.pendingStop) {
+            // 停止意图早于 meta：拿到服务端 id 立即调停止接口，再断开 SSE
+            clearPendingStopTimer();
+            void requestStopMessage(conversationId, meta.messageId)
+              .then(() =>
+                queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) }),
+              )
+              .catch(() => undefined)
+              .finally(() => controller.abort());
+            return;
+          }
+          // 停止/切换后活动流已被接管：迟到的 meta 不再写回消息
+          if (!isActive(assistantId)) return;
           updateMessage(conversationId, assistantId, (item) => ({
             ...item,
             status: 'streaming',
@@ -454,7 +488,7 @@ export function useChatStream({
             // RAG 引用随 meta 一次性到达；空数组（未开启 RAG / 未命中）不覆盖已有值
             ...(meta.references?.length ? { references: meta.references } : {}),
           }));
-        }),
+        },
         ...chunkHandlers(conversationId, assistantId),
       });
 
