@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, DatePicker, Form, Input, message, Modal, Select, Space, Switch, Table, Tag } from 'antd';
+import { Button, DatePicker, Form, Input, Modal, Select, Space, Switch, Table, Tag } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { http, unwrap } from '@/api/http';
 import { dateTimeFormat, offsetDate } from '@/utils/util';
+import { toast } from '@/utils/toast';
 import { useAuthStore } from '@/store/auth';
 
 interface AdminUserItem {
@@ -101,7 +102,7 @@ export function UsersPage() {
     try {
       await http.put(`/api/admin/users/${resetUser.id}/password`, { password: resetPwd });
       await usersQuery.refetch();
-      message.success('密码已重置');
+      toast.success('密码已重置');
       setResetUser(null);
       setResetPwd('');
     } finally {

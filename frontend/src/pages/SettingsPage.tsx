@@ -1,9 +1,10 @@
 import { PlusOutlined, UserOutlined } from '@ant-design/icons';
-import { Avatar, Button, Card, Form, Input, message, Modal, Slider } from 'antd';
+import { Avatar, Button, Card, Form, Input, Modal, Slider } from 'antd';
 import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { fetchProfile, updateProfile } from '@/api/client';
 import { useConfirmLogout } from '@/hooks/useConfirmLogout';
 import { useAuthStore } from '@/store/auth';
+import { toast } from '@/utils/toast';
 
 interface ProfileFormValues {
   displayName: string;
@@ -36,7 +37,7 @@ export function SettingsPage() {
         setAvatar(user.avatar);
       })
       .catch(() => {
-        message.error('加载个人资料失败');
+        toast.error('加载个人资料失败');
       });
   }, [profileForm]);
 
@@ -44,13 +45,13 @@ export function SettingsPage() {
     const nickname = values.displayName.trim();
     updateProfile(nickname)
       .then(() => {
-        message.success('显示名已更新');
+        toast.success('显示名已更新');
         setDisplayName(nickname);
         // 回写 auth store，侧边栏等处读的昵称同步更新（与头像保存一致）
         if (currentUser) setUser({ ...currentUser, nickname });
       })
       .catch(() => {
-        message.error('显示名更新失败');
+        toast.error('显示名更新失败');
       });
   };
 
@@ -66,7 +67,7 @@ export function SettingsPage() {
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      message.error('请选择图片文件');
+      toast.error('请选择图片文件');
       return;
     }
     const url = URL.createObjectURL(file);
@@ -84,7 +85,7 @@ export function SettingsPage() {
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      message.error('图片加载失败');
+      toast.error('图片加载失败');
     };
     img.src = url;
   }
@@ -139,11 +140,11 @@ export function SettingsPage() {
       .then(() => {
         setAvatar(dataUrl);
         if (currentUser) setUser({ ...currentUser, avatar: dataUrl });
-        message.success('头像已更新');
+        toast.success('头像已更新');
         closeCrop();
       })
       .catch(() => {
-        message.error('头像更新失败');
+        toast.error('头像更新失败');
       });
   }
 

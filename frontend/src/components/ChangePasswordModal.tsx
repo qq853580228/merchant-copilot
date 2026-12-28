@@ -1,6 +1,7 @@
-import { Form, Input, Modal, message } from 'antd';
+import { Form, Input, Modal } from 'antd';
 import { useEffect, useState } from 'react';
 import { changePassword } from '@/api/client';
+import { toast } from '@/utils/toast';
 
 interface PasswordFormValues {
   oldPassword: string;
@@ -33,7 +34,7 @@ export function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps)
     setSaving(true);
     try {
       await changePassword({ oldPassword: values.oldPassword, newPassword: values.newPassword });
-      message.success('密码已修改');
+      toast.success('密码已修改');
       form.resetFields();
       onClose();
     } catch {

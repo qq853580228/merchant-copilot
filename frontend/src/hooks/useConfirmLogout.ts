@@ -5,6 +5,7 @@ import { logout } from '@/api/auth';
 import { ROUTE_PATH } from '@/constants/route';
 import { useAuthStore } from '@/store/auth';
 import { useConversationStatusStore } from '@/store/conversationStatus';
+import { toast } from '@/utils/toast';
 
 /** 退出登录前二次确认，防止误触；接口失败也照常清理本地登录态（ChatPage 侧边栏与设置页共用） */
 export function useConfirmLogout() {
@@ -28,6 +29,7 @@ export function useConfirmLogout() {
         // 清空查询缓存，避免上一个账号的会话数据泄漏到重新登录后
         queryClient.clear();
         useConversationStatusStore.getState().clear();
+        toast.success('退出登录成功');
         navigate(ROUTE_PATH.login, { replace: true });
       },
     });
