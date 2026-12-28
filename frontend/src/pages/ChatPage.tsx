@@ -324,11 +324,6 @@ export function ChatPage() {
         : shareableMessages,
     [selectMode, selectedShareMessages, shareableMessages],
   );
-  /** 预览弹窗与离屏导出卡片共用同一份展示项，保证所见即所得 */
-  const sharePreviewDisplayItems = useMemo(
-    () => buildMessageDisplayItems(sharePreviewMessages),
-    [sharePreviewMessages],
-  );
 
   // 从看板「用 AI 分析」跳转过来时，预填提问草稿并清除 URL 参数。
   // ChatPage 现在是常驻布局（跳转不再重新挂载），改为跟随 searchParams 变化触发
@@ -615,7 +610,6 @@ export function ChatPage() {
       <ChatShareModals
         previewingShare={previewingShare}
         sharePreviewMessages={sharePreviewMessages}
-        sharePreviewDisplayItems={sharePreviewDisplayItems}
         exportRef={exportRef}
         shareUrl={shareUrl}
         onClosePreview={() => setPreviewingShare(false)}

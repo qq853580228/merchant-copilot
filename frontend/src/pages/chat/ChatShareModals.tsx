@@ -1,19 +1,15 @@
 import { CopyOutlined } from '@ant-design/icons';
 import { Button, Input, Modal } from 'antd';
 import type { RefObject } from 'react';
-import { MessageList } from '@/components/MessageList';
 import type { Message } from '@/types';
-import type { MessageDisplayItem } from './messages';
 import { SharePreviewModal } from './SharePreviewModal';
-import { APP_ANALYSIS, APP_NAME } from '@/constants/app';
 
 interface ChatShareModalsProps {
-  /** 分享预览打开中（同时驱动离屏导出卡片挂载） */
+  /** 分享预览打开中 */
   previewingShare: boolean;
-  /** 预览展示的消息与解析后的展示项（所见即所得，导出卡片复用同一份） */
+  /** 预览展示的消息（导出图片复用同一份 DOM，所见即所得） */
   sharePreviewMessages: Message[];
-  sharePreviewDisplayItems: MessageDisplayItem[];
-  /** 离屏导出卡片 DOM：html2canvas 转换目标，由父级持有 */
+  /** 预览内容 DOM：html2canvas 转换目标，由父级持有 */
   exportRef: RefObject<HTMLDivElement>;
   /** 链接分享地址；null = 关闭状态 */
   shareUrl: string | null;
@@ -25,13 +21,12 @@ interface ChatShareModalsProps {
 }
 
 /**
- * 分享相关的三个浮层（从 ChatPage 抽出，结构与原实现一致）：
- * 离屏导出卡片（预览打开期间挂载在视口外）、分享预览弹窗、复制链接弹窗。
+ * 分享相关的浮层（从 ChatPage 抽出）：分享预览弹窗、复制链接弹窗。
+ * 图片导出直接以预览弹窗内容为模板，不再额外渲染离屏卡片，避免图片与预览不一致。
  */
 export function ChatShareModals({
   previewingShare,
   sharePreviewMessages,
-  sharePreviewDisplayItems,
   exportRef,
   shareUrl,
   onClosePreview,
@@ -42,25 +37,10 @@ export function ChatShareModals({
 }: ChatShareModalsProps) {
   return (
     <>
-      {/* 离屏导出卡片：预览打开期间挂载在视口外，点击复制/下载时才由 html2canvas 转换 */}
-      {previewingShare && sharePreviewDisplayItems.length > 0 && (
-        <div className="share-export-capture" aria-hidden="true">
-          <div className="share-export-card" ref={exportRef}>
-            <div className="share-export-head">
-              <span className="share-export-brand">{APP_NAME}</span>
-              <span className="share-export-sub">经营会话分享</span>
-            </div>
-            <div className="share-export-messages">
-              <MessageList displayItems={sharePreviewDisplayItems} />
-            </div>
-            <div className="share-export-foot">{APP_ANALYSIS}</div>
-          </div>
-        </div>
-      )}
-
       <SharePreviewModal
         open={previewingShare}
         messages={sharePreviewMessages}
+        contentRef={exportRef}
         onClose={onClosePreview}
         onCopyImage={onCopyImage}
         onDownloadImage={onDownloadImage}

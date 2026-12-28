@@ -1,6 +1,6 @@
 import { CopyOutlined, DownloadOutlined, ShareAltOutlined } from '@ant-design/icons';
 import { Button, Modal } from 'antd';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type RefObject } from 'react';
 import type { Message } from '@/types';
 import { getConversationTitle } from '@/utils/chat';
 import { buildMessageDisplayItems } from '@/pages/chat/messages';
@@ -12,6 +12,8 @@ import { dateTimeFormat } from '@/utils/util';
 interface SharePreviewModalProps {
   open: boolean;
   messages: Message[];
+  /** 预览内容 DOM：导出图片时以它为模板，保证图片与弹窗展示一致 */
+  contentRef: RefObject<HTMLDivElement>;
   /** 点击「复制图片」时才把下方 HTML 预览转换为图片并写入剪贴板 */
   onCopyImage: () => Promise<void>;
   /** 点击「下载图片」时才转换并保存 PNG */
@@ -26,6 +28,7 @@ interface SharePreviewModalProps {
 export function SharePreviewModal({
   open,
   messages,
+  contentRef,
   onCopyImage,
   onDownloadImage,
   onClose,
@@ -88,7 +91,7 @@ export function SharePreviewModal({
       ]}
       width={720}
     >
-      <div className="share-preview-content">
+      <div className="share-preview-content" ref={contentRef}>
         <div className="share-preview-header">
           <h3>{APP_NAME} - 经营会话分享</h3>
           <p className="share-preview-subtitle">

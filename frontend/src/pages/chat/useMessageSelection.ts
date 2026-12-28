@@ -96,9 +96,10 @@ export function useMessageSelection({
   const shareMessageGroups = useMemo(() => buildMessageGroups(shareableMessages), [shareableMessages]);
   const shareGroupMap = useGroupMap(shareMessageGroups);
 
-  // 图片导出态与离屏卡片缓存由 useShareImageExport 内部管理
+  // 图片导出缓存与预生成由 useShareImageExport 内部管理
   const { handleCopyShareImage, handleDownloadShareImage } = useShareImageExport({
     exportRef,
+    previewOpen: previewingShare && shareableMessages.length > 0,
     selectedMessageIds,
     shareableMessages,
   });
