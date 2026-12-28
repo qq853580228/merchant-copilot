@@ -7,7 +7,7 @@ import {
 } from '@ant-design/icons';
 import { Button, Dropdown, Image, Input, Select, Upload } from 'antd';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
-import type { KeyboardEvent } from 'react';
+import type { ClipboardEvent, KeyboardEvent } from 'react';
 import { useEffect, useRef } from 'react';
 import { AttachmentIcon } from '@/components/AttachmentIcon';
 import { AttachmentPreviewGroup } from '@/components/AttachmentPreviewGroup';
@@ -91,6 +91,19 @@ export function Composer({
     }
   };
 
+  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(event.clipboardData?.files ?? []);
+    if (files.length === 0) return;
+    // 粘贴的是文件时阻止默认行为，避免向输入框插入文件名文本
+    event.preventDefault();
+    if (disabled || isStreaming) {
+      toast.warning('对话生成中，请稍后上传');
+      return;
+    }
+    onUpload(files[0]);
+    if (files.length > 1) toast.warning('一次只能粘贴 1 个附件');
+  };
+
   useEffect(() => {
     // 移动端仅新建会话（focusKey 为空）聚焦，进入详情不弹键盘；PC 保持聚焦
     if (focusKey && isMobileViewport()) return;
@@ -156,6 +169,7 @@ export function Composer({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           className="composer-input"
           placeholder="输入经营问题，例如：最近转化率下降，我该先检查什么？"
           autoSize={{ minRows: 1, maxRows: 6 }}
