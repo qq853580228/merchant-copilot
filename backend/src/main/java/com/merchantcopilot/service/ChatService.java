@@ -1,7 +1,20 @@
 package com.merchantcopilot.service;
 
-import com.merchantcopilot.observability.ChatMetrics;
-import io.micrometer.core.instrument.Timer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import com.merchantcopilot.ai.ChatModelClient;
 import com.merchantcopilot.ai.ModelChunk;
@@ -13,35 +26,22 @@ import com.merchantcopilot.config.AiProperties;
 import com.merchantcopilot.dto.ChatEventPayloads;
 import com.merchantcopilot.dto.Envelope;
 import com.merchantcopilot.dto.StreamMessageRequest;
-import com.merchantcopilot.security.MerchantContext;
 import com.merchantcopilot.exception.ChatRequestException;
 import com.merchantcopilot.exception.ConversationNotFoundException;
 import com.merchantcopilot.exception.ErrorCode;
 import com.merchantcopilot.model.MessageRole;
 import com.merchantcopilot.model.MessageStatus;
+import com.merchantcopilot.observability.ChatMetrics;
 import com.merchantcopilot.rag.dto.RagSearchResult;
 import com.merchantcopilot.rag.service.contract.RagService;
 import com.merchantcopilot.security.CurrentUserService;
 import com.merchantcopilot.sse.service.contract.StreamTaskService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.codec.ServerSentEvent;
-import org.springframework.security.core.context.SecurityContext;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
+
+import io.micrometer.core.instrument.Timer;
 import reactor.core.Disposable;
 import reactor.core.publisher.ConnectableFlux;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class ChatService {
@@ -122,27 +122,6 @@ public class ChatService {
             throw new ChatRequestException("消息内容不能为空");
         }
 
-        // RAG 知识库检索：生成前先搜相关文档，注入引用上下文（仅附件消息没有可检索的正文，跳过）。
-        // 检索结果只拼进模型输入，不改写 request——用户消息落库、标题生成都必须保持原始提问。
-        List<RagSearchResult> ragSearchResults = List.of();
-        String ragContext = "";
-        if (ragServices != null) {
-            RagService ragService = ragServices.getIfAvailable();
-            if (ragService != null && aiProperties.getRag().isEnabled() && !request.content().isBlank()) {
-                try {
-                    // 用原始用户消息内容做检索 query
-                    ragContext = ragService.buildContextWithCitations(request.content());
-                    if (!ragContext.isBlank()) {
-                        // 同时取出引用详情发给前端展示
-                        ragSearchResults = ragService.search(MerchantContext.current(), request.content());
-                    }
-                } catch (Exception e) {
-                    log.warn("RAG 检索失败，不影响主流程: {}", e);
-                    ragContext = "";
-                }
-            }
-        }
-
         PreparedChat prepared;
         try {
             prepared = conversationService.prepareChat(conversationId, request, model, owner, attachments);
@@ -165,23 +144,42 @@ public class ChatService {
 
         String messageId = prepared.assistantMessageId();
 
-        // meta 先进续传缓冲：刷新后 resume 的客户端靠它拿到 messageId/模型/RAG 引用
+        // 首条 meta 只带 messageId/模型，消息一落库就下发：前端「停止」依赖它调用停止接口，
+        // 不能等 RAG 检索与模型首字（慢模型下可能数秒）
         ServerSentEvent<Object> metaEvent = event("meta",
-                ChatEventPayloads.metaFrom(ragSearchResults, messageId, prepared.userMessageId(), model));
+                ChatEventPayloads.metaFrom(messageId, prepared.userMessageId(), model));
+        // meta 先进续传缓冲：刷新后 resume 的客户端靠它拿到 messageId/模型
         publishToStreamTask(conversationId, List.of(metaEvent));
-
-        // RAG 引用随助手消息落库：刷新后重新拉消息列表仍能回看来源（与 meta 事件同一份数据）
-        conversationService.saveRagReferences(messageId, ragSearchResults);
 
         // 跨轮次共享状态：正文/推理/token 累计、工具轮次计数、入口线程登录上下文（工具执行时回填）
         ChatStreamState state = new ChatStreamState(conversationId, messageId, model, owner,
                 request.thinking(), analyticsTools == null ? List.of() : analyticsTools.callbacks(),
                 System.nanoTime(), SecurityContextHolder.getContext());
-        List<ModelMessage> context = new ArrayList<>(withRagContext(prepared.messages(), ragContext));
+        // RAG 知识库检索改到首条 meta 之后异步执行，命中后补发一条带引用的 meta 再开始生成
+        Mono<ChatRagSupport.Outcome> ragRetrieval = ChatRagSupport.retrieve(ragServices,
+                ragServices != null && aiProperties.getRag().isEnabled(), request.content());
 
-        Timer.Sample llmSample = chatMetrics != null ? chatMetrics.startLlmTimer() : null;
-        Flux<ServerSentEvent<Object>> generation = Flux.concat(Mono.just(metaEvent),
-                        Flux.defer(() -> streamRound(context, state, 0)))
+        Timer.Sample[] llmSample = new Timer.Sample[1];
+        Flux<ServerSentEvent<Object>> generation = Flux.concat(
+                        Mono.just(metaEvent),
+                        ragRetrieval.flatMapMany(rag -> {
+                            List<ServerSentEvent<Object>> ragEvents = new ArrayList<>(1);
+                            if (!rag.references().isEmpty()) {
+                                ServerSentEvent<Object> referencesEvent = event("meta",
+                                        ChatEventPayloads.metaFrom(rag.references(), messageId,
+                                                prepared.userMessageId(), model));
+                                publishToStreamTask(conversationId, List.of(referencesEvent));
+                                // RAG 引用随助手消息落库：刷新后重新拉消息列表仍能回看来源
+                                saveRagReferences(messageId, rag.references());
+                                ragEvents.add(referencesEvent);
+                            }
+                            if (chatMetrics != null) {
+                                llmSample[0] = chatMetrics.startLlmTimer();
+                            }
+                            // 检索结果只拼进模型输入，不改写 request——用户消息落库、标题生成都必须保持原始提问
+                            return Flux.concat(Flux.fromIterable(ragEvents), Flux.defer(() -> streamRound(
+                                    withRagContext(prepared.messages(), rag.context()), state, 0)));
+                        }))
                 .onErrorResume(error -> streamError(error, state))
                 .doOnCancel(() -> {
                     finishOnce(state, stopRequested.contains(state.messageId)
@@ -189,8 +187,8 @@ public class ChatService {
                     completeStreamTask(conversationId);
                 })
                 .doFinally(signal -> {
-                    if (llmSample != null) {
-                        chatMetrics.stopLlmTimer(llmSample);
+                    if (llmSample[0] != null && chatMetrics != null) {
+                        chatMetrics.stopLlmTimer(llmSample[0]);
                     }
                     runningGenerations.remove(state.messageId);
                     stopRequested.remove(state.messageId);
@@ -206,6 +204,15 @@ public class ChatService {
             runningGenerations.remove(messageId, connection);
         }
         return connectable;
+    }
+
+    /** RAG 引用落库失败不影响主流程（已生成的答案照常返回） */
+    private void saveRagReferences(String messageId, List<RagSearchResult> references) {
+        try {
+            conversationService.saveRagReferences(messageId, references);
+        } catch (Exception e) {
+            log.warn("RAG 引用落库失败（不影响生成）: {}", e.getMessage());
+        }
     }
 
     /**

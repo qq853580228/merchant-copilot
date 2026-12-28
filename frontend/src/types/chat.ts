@@ -93,6 +93,12 @@ export interface AiModel {
   id: string;
   label: string;
   description?: string | null;
+  /** 模型级 aitone 开关，false 时不出现在模型下拉框 */
+  aitone?: boolean | null;
+  /** 是否支持思考模式（快速/专家切换），false 时隐藏思考开关 */
+  reasoning?: boolean | null;
+  /** 是否支持上传附件，false 时隐藏上传入口 */
+  upload?: boolean | null;
 }
 
 export interface AiModelsResponse {

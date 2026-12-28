@@ -7,6 +7,7 @@ public record AiModelsResponse(
         String defaultModel,
         List<ModelInfo> models
 ) {
-    public record ModelInfo(String id, String label, String description) {
+    public record ModelInfo(String id, String label, String description,
+            boolean aitone, Boolean reasoning, Boolean upload) {
     }
 }

@@ -104,16 +104,22 @@ app:
         description: 硅基流动大模型，支持图片理解、工具调用
         aitone:
           enabled: true
+        reasoning: true
+        upload: true
       - id: Qwen/Qwen3-8B
         label: Qwen3-8B
         description: 硅基流动大模型，支持工具调用
         aitone:
           enabled: true
+        reasoning: true
+        upload: false
       - id: THUDM/GLM-Z1-9B-0414
         label: GLM-Z1-9B-0414
         description: 硅基流动大模型，支持工具调用
         aitone:
           enabled: true
+        reasoning: true
+        upload: false
   upload:
     # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）
     dir: ${UPLOAD_DIR:./data/uploads}

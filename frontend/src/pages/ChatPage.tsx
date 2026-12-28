@@ -142,9 +142,21 @@ export function ChatPage() {
     getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.page + 1 : undefined),
   });
 
-  // 模型列表拉取与选中态回落策略收进 hook
-  const { aiModels, showModelSelect, selectedModel, requestModel, onModelChange } =
-    useModelSelect();
+  // 模型列表拉取与选中态回落策略收进 hook；同时给出思考/上传能力开关
+  const {
+    aiModels,
+    showModelSelect,
+    selectedModel,
+    requestModel,
+    showReasoning,
+    allowUpload,
+    onModelChange,
+  } = useModelSelect();
+
+  // 当前模型不支持思考时强制回到快速模式，避免把 thinking=true 发给不支持的模型
+  useEffect(() => {
+    if (!showReasoning) setThinking(false);
+  }, [showReasoning]);
 
   const messagesQuery = useQuery({
     queryKey: messagesKey(activeId || 'none'),
@@ -575,6 +587,8 @@ export function ChatPage() {
             models: aiModels,
             model: selectedModel,
             showModelSelect,
+            showReasoning,
+            allowUpload,
             thinking,
             focusKey: activeId,
             deferFocus: drawerOpen || drawerClosing,
