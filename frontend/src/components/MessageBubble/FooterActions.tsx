@@ -131,9 +131,12 @@ export function FooterActions({
     );
   }
 
-  /** 「更多」下拉：删除移入其中，举报对消息级开放 */
+  /**
+   * 「更多」下拉：删除移入其中，举报对消息级开放。
+   * 删除只看回调是否传入——停止生成时正文可能为空，但仍要能删掉这条空回答。
+   */
   const moreItems: MenuProps['items'] = [
-    ...(onDelete && message.content
+    ...(onDelete
       ? [
           {
             key: 'delete',

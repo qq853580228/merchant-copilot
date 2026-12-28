@@ -544,6 +544,28 @@ describe('<MessageBubble />', () => {
     expect(screen.queryByText('正在分析问题…')).not.toBeInTheDocument();
   });
 
+  it('未生成正文就停止的助手消息，更多菜单仍可删除', async () => {
+    const onDelete = vi.fn();
+    render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '',
+          status: 'stopped',
+          reasoning: '',
+          durationMs: 1200,
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+        onDelete={onDelete}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('更多操作'));
+    fireEvent.click(await screen.findByText('删除'));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
   it('流式期间渐显只作用于尾部段落，代码块内不生成渐显字符', () => {
     render(
       <MessageBubble
