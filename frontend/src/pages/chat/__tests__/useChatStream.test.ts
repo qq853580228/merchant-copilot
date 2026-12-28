@@ -8,6 +8,7 @@ import { createElement, type ReactNode } from 'react';
 import { streamConversationMessage } from '@/api/stream';
 import { useChatStream } from '../useChatStream';
 import { messagesKey } from '../messages';
+import type { MessagePage } from '@/types';
 
 vi.mock('@/api/stream', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/stream')>();
@@ -18,7 +19,7 @@ vi.mock('@/api/stream', async (importOriginal) => {
   };
 });
 
-describe('useChatStream：tool_call 静默收集', () => {
+describe('useChatStream', () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);
@@ -84,5 +85,68 @@ describe('useChatStream：tool_call 静默收集', () => {
       { name: 'get_sales_summary', status: 'start', error: null },
       { name: 'get_sales_summary', status: 'done', error: null },
     ]);
+  });
+
+  it('重新生成保留原排序时间并更新展示时间', async () => {
+    const originalCreatedAt = '2020-01-01T00:00:00.000Z';
+    queryClient.setQueryData<MessagePage>(messagesKey('c1'), {
+      items: [
+        {
+          id: 'u1',
+          conversationId: 'c1',
+          role: 'user',
+          content: '原问题',
+          status: 'done',
+          createdAt: originalCreatedAt,
+        },
+        {
+          id: 'a1',
+          conversationId: 'c1',
+          role: 'assistant',
+          content: '旧回答',
+          status: 'done',
+          createdAt: originalCreatedAt,
+          regeneratedAt: originalCreatedAt,
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    });
+    vi.mocked(streamConversationMessage).mockImplementationOnce(async (options) => {
+      options.onMeta({ messageId: 'a1', userMessageId: 'u1', model: 'test-model' });
+      options.onDelta('新回答');
+      return {
+        messageId: 'a1',
+        status: 'done',
+        durationMs: 12,
+        ttftMs: 5,
+        reasoningMs: null,
+        promptTokens: 0,
+        completionTokens: 0,
+      };
+    });
+    const { result } = renderHook(
+      () => useChatStream({ activeId: null, onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    const regenerationStartedAt = Date.now();
+    await act(async () => {
+      await result.current.startStream({
+        conversationId: 'c1',
+        content: '原问题',
+        regenerate: true,
+        replaceAssistantId: 'a1',
+        targetMessageId: 'a1',
+      });
+    });
+
+    const assistant = queryClient
+      .getQueryData<MessagePage>(messagesKey('c1'))
+      ?.items.find((item) => item.id === 'a1');
+    expect(assistant?.content).toBe('新回答');
+    expect(assistant?.createdAt).toBe(originalCreatedAt);
+    expect(Date.parse(assistant?.regeneratedAt ?? '')).toBeGreaterThanOrEqual(regenerationStartedAt);
+    expect(Date.parse(assistant?.regeneratedAt ?? '')).toBeLessThanOrEqual(Date.now());
   });
 });

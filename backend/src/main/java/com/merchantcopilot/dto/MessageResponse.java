@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.List;
 
 public record MessageResponse(String id, String conversationId, String role, String content, String status,
-        String model, Instant createdAt, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning,
+        String model, Instant createdAt, Instant regeneratedAt, Long durationMs, Long ttftMs, Long reasoningMs, String reasoning,
         List<MessageAttachment> attachments, List<ChatEventPayloads.Reference> references, boolean deleted,
         List<ChatEventPayloads.ToolCall> toolCalls, String errorMessage) {
 
@@ -22,7 +22,8 @@ public record MessageResponse(String id, String conversationId, String role, Str
     public static MessageResponse from(Message message) {
         return new MessageResponse(message.getId(), message.getConversationId(), message.getRole().getValue(),
                 message.getContent(), message.getStatus().getValue(), message.getModel(), message.getCreatedAt(),
-                message.getDurationMs(), message.getTtftMs(), message.getReasoningMs(), message.getReasoning(),
+                message.getRegeneratedAt(), message.getDurationMs(), message.getTtftMs(), message.getReasoningMs(),
+                message.getReasoning(),
                 parseAttachments(message.getAttachments()), parseReferences(message.getRagRefs()),
                 message.isDeleted(), parseToolCalls(message.getToolCalls()), message.getErrorMessage());
     }

@@ -11,6 +11,8 @@ public class Message {
     private MessageStatus status;
     private String model;
     private Instant createdAt;
+    /** 最近一次重新生成的开始时间；created_at 保持原值用于消息排序与分页 */
+    private Instant regeneratedAt;
     private Long durationMs;
     private Long ttftMs;
     /** 思考耗时（毫秒），仅开启深度思考且有推理内容时有值 */
@@ -98,6 +100,14 @@ public class Message {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public Instant getRegeneratedAt() {
+        return regeneratedAt;
+    }
+
+    public void setRegeneratedAt(Instant regeneratedAt) {
+        this.regeneratedAt = regeneratedAt;
     }
 
     public Long getDurationMs() {

@@ -68,6 +68,7 @@ export function LoginPage() {
         });
         setTokens(result.accessToken, result.refreshToken);
         setUser(result.user);
+        toast.success('登录成功');
       }
       navigate(ROUTE_PATH.root, { replace: true });
     } catch (error) {

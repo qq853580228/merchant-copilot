@@ -47,7 +47,8 @@ function notify(messageId: string): void {
 /** tool_call 事件到达：正文未到则切 waiting-body（思考等待工具），并刷新行高与滚动 */
 export function markStreamingWaiting(messageId: string): void {
   const entry = entries.get(messageId);
-  if (!entry || entry.content || entry.phase === 'waiting-body') return;
+  // 空白增量（"\n\n" 等）不算正文已到：否则第一轮工具调用后阶段卡死在 answering，加载态消失
+  if (!entry || entry.content.trim() || entry.phase === 'waiting-body') return;
   entries.set(messageId, { ...entry, phase: 'waiting-body' });
   notify(messageId);
   queueMicrotask(() => {
@@ -90,7 +91,8 @@ export function appendStreamingContent(
   entries.set(messageId, {
     content: patch.content ? previous.content + patch.content : previous.content,
     reasoning: patch.reasoning ? previous.reasoning + patch.reasoning : previous.reasoning,
-    phase: patch.reasoning && !previous.content ? 'thinking' : previous.phase,
+    // 空白正文不算「已进入正文输出」：工具轮后的第二轮思考要能回切 thinking，面板随之重新展开
+    phase: patch.reasoning && !previous.content.trim() ? 'thinking' : previous.phase,
     reasoningActive: patch.content ? false : patch.reasoning ? true : previous.reasoningActive,
     reasoningStartedAt:
       patch.reasoning && previous.reasoningStartedAt === null

@@ -159,7 +159,8 @@ class ConversationServiceTest {
         when(messageMapper.findById("assistant-1")).thenReturn(target);
         when(messageMapper.findLatestUserAtOrBefore(CONVERSATION_ID, assistantTime)).thenReturn(latestUser);
         when(messageMapper.findRecentUpTo(CONVERSATION_ID, userTime, 20)).thenReturn(List.of(latestUser));
-        when(messageMapper.resetForRegeneration("assistant-1", "demo-merchant-copilot")).thenReturn(1);
+        when(messageMapper.resetForRegeneration(eq("assistant-1"), eq("demo-merchant-copilot"), any(Instant.class)))
+                .thenReturn(1);
 
         ResolvedAttachment document = new ResolvedAttachment(
                 new MessageAttachment("a1", "/api/uploads/a1", "报表.xlsx",
@@ -174,7 +175,10 @@ class ConversationServiceTest {
         // 目标回答原地重置：不新建消息、不动该轮之后的消息
         assertThat(prepared.assistantMessageId()).isEqualTo("assistant-1");
         assertThat(prepared.userMessageId()).isEqualTo("user-1");
-        verify(messageMapper).resetForRegeneration("assistant-1", "demo-merchant-copilot");
+        ArgumentCaptor<Instant> regeneratedAtCaptor = ArgumentCaptor.forClass(Instant.class);
+        verify(messageMapper).resetForRegeneration(eq("assistant-1"), eq("demo-merchant-copilot"),
+                regeneratedAtCaptor.capture());
+        assertThat(regeneratedAtCaptor.getValue()).isAfter(assistantTime);
         verify(messageMapper, never()).insert(any(Message.class));
         verify(messageMapper, never()).deleteAssistantTail(anyString(), any(Instant.class));
         verify(messageMapper, never()).findRecent(anyString(), anyInt());

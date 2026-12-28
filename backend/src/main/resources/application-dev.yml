@@ -50,4 +50,4 @@ app:
         label: Qwen3-8B 本地 (Ollama)
         description: 本地大模型，无需API密钥，消耗本机显卡
   cors:
-    allowed-origins: "http://localhost:5173,http://127.0.0.1:5173"
+    allowed-origins: "http://localhost:5173,http://127.0.0.1:5173,http://192.168.3.248:5173"

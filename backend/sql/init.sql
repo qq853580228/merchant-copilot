@@ -221,6 +221,7 @@ CREATE TABLE IF NOT EXISTS ai_message (
     feedback_rating  SMALLINT,
     feedback_comment VARCHAR(500),
     created_at       TIMESTAMP(6) NOT NULL,
+    regenerated_at   TIMESTAMP(6),
     duration_ms      BIGINT,
     ttft_ms          BIGINT,
     reasoning_ms     BIGINT,
@@ -237,6 +238,7 @@ COMMENT ON COLUMN ai_message.message_status IS '状态 streaming/completed/faile
 COMMENT ON COLUMN ai_message.reasoning IS '思考过程文本';
 COMMENT ON COLUMN ai_message.attachments IS '附件元数据 JSON，仅用户消息使用';
 COMMENT ON COLUMN ai_message.deleted IS '是否已被用户删除，用于对话内展示删除痕迹';
+COMMENT ON COLUMN ai_message.regenerated_at IS '最近一次重新生成时间';
 
 CREATE INDEX IF NOT EXISTS idx_message_conversation_created
     ON ai_message (conversation_id, created_at);

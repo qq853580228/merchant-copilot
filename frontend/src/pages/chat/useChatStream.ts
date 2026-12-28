@@ -394,6 +394,7 @@ export function useChatStream({
       content: '',
       status: 'pending',
       createdAt: now,
+      regeneratedAt: regenerate ? now : null,
       model: null,
       durationMs: null,
       ttftMs: null,
