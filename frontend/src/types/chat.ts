@@ -47,6 +47,8 @@ export interface Message {
   status: string;
   model?: string | null;
   createdAt: string;
+  /** 最近一次重新生成时间；createdAt 保持原值用于排序与分页 */
+  regeneratedAt?: string | null;
   durationMs?: number | null;
   ttftMs?: number | null;
   reasoningMs?: number | null;

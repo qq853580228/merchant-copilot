@@ -18,7 +18,7 @@ public interface MessageMapper {
 
     String COLUMNS = """
             id, conversation_id, message_role AS role, content, message_status AS status,
-            model, created_at, duration_ms, ttft_ms, reasoning_ms, reasoning, attachments, rag_refs,
+            model, created_at, regenerated_at, duration_ms, ttft_ms, reasoning_ms, reasoning, attachments, rag_refs,
             tool_calls, error_message, deleted
             """;
 
@@ -102,16 +102,17 @@ public interface MessageMapper {
 
     /**
      * 重新生成：原地清空目标助手消息的旧内容并回到生成中。
-     * 保留原 id 与 created_at，既不改动该轮之后的消息，也保证新回答仍排在原位置。
+     * 保留原 id 与 created_at 以维持排序和分页，regenerated_at 记录本轮生成时间。
      */
     @Update("""
             UPDATE ai_message
-            SET content = '', message_status = 'streaming', model = #{model},
+            SET content = '', message_status = 'streaming', model = #{model}, regenerated_at = #{regeneratedAt},
                 duration_ms = NULL, ttft_ms = NULL, reasoning_ms = NULL, reasoning = NULL,
                 rag_refs = NULL, tool_calls = NULL, error_message = NULL
             WHERE id = #{id} AND message_role = 'ASSISTANT'
             """)
-    int resetForRegeneration(@Param("id") String id, @Param("model") String model);
+    int resetForRegeneration(@Param("id") String id, @Param("model") String model,
+            @Param("regeneratedAt") Instant regeneratedAt);
 
     @Update("""
             UPDATE ai_message

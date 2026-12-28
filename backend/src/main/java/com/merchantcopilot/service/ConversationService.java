@@ -228,8 +228,8 @@ public class ConversationService {
                 messageMapper.deleteAssistantTail(conversationId, latestUser.getCreatedAt());
                 assistantMessageId = insertStreamingAssistant(conversationId, modelName);
             } else {
-                // 重发该轮提问并原地覆盖对应回答：保留原 id/时间与该轮之后的所有消息
-                messageMapper.resetForRegeneration(target.getId(), modelName);
+                // 保留原 id/created_at 以维持排序与分页，另记本次重新生成时间用于展示
+                messageMapper.resetForRegeneration(target.getId(), modelName, Instant.now());
                 assistantMessageId = target.getId();
             }
             // 上下文只取该轮提问及之前的内容，已保留的后续消息不进入模型上下文

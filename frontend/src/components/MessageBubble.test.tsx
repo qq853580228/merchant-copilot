@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MessageBubble } from './MessageBubble';
 import type { Message } from '@/types';
+import { formatMessageTime } from '@/utils/util';
 
 const base = {
   id: 'm1',
@@ -37,6 +38,28 @@ describe('<MessageBubble />', () => {
     );
     expect(screen.getByRole('heading', { name: '经营摘要' })).toBeInTheDocument();
     expect(screen.getByText(/利润环比下降 8%/)).toBeInTheDocument();
+  });
+
+  it('重新生成后优先展示本次生成时间', () => {
+    const createdAt = '2020-01-02T03:04:05.000Z';
+    const regeneratedAt = '2021-02-03T04:05:06.000Z';
+    const { container } = render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '新的回答',
+          status: 'done',
+          createdAt,
+          regeneratedAt,
+        })}
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelector('time')).toHaveTextContent(formatMessageTime(regeneratedAt));
+    expect(container.querySelector('time')).not.toHaveTextContent(formatMessageTime(createdAt));
   });
 
   it('有 RAG 引用时渲染参考来源，无引用时不渲染', () => {

@@ -258,6 +258,7 @@ CREATE TABLE IF NOT EXISTS ai_message (
     feedback_rating  TINYINT      DEFAULT NULL            COMMENT '反馈评分缓存 1=赞 -1=踩 NULL=未反馈',
     feedback_comment VARCHAR(500) DEFAULT NULL            COMMENT '反馈备注缓存',
     created_at       DATETIME(6)  NOT NULL                COMMENT '创建时间',
+    regenerated_at   DATETIME(6)  DEFAULT NULL            COMMENT '最近一次重新生成时间',
     duration_ms      BIGINT       DEFAULT NULL            COMMENT '总耗时(毫秒)',
     ttft_ms          BIGINT       DEFAULT NULL            COMMENT '首字耗时(毫秒)',
     reasoning_ms     BIGINT       DEFAULT NULL            COMMENT '思考耗时(毫秒)',
@@ -282,6 +283,8 @@ CALL _mc_add_column_if_not_exists('ai_message', 'attachments',
     'TEXT DEFAULT NULL COMMENT ''附件元数据 JSON，仅用户消息使用''');
 CALL _mc_add_column_if_not_exists('ai_message', 'deleted',
     'TINYINT NOT NULL DEFAULT 0 COMMENT ''是否已被用户删除（软删除，用于对话内展示删除痕迹）''');
+CALL _mc_add_column_if_not_exists('ai_message', 'regenerated_at',
+    'DATETIME(6) DEFAULT NULL COMMENT ''最近一次重新生成时间''');
 
 CREATE TABLE IF NOT EXISTS ai_tool_call (
     id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',

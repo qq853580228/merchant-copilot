@@ -76,7 +76,7 @@ export function FooterActions({
       style={variant === 'user' ? undefined : { paddingLeft: '4px' }}
     >
       <time>
-        {formatMessageTime(message.createdAt)}
+        {formatMessageTime(message.regeneratedAt || message.createdAt)}
       </time>
     </div>
   );

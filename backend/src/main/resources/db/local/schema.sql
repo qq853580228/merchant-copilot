@@ -18,6 +18,7 @@ CREATE TABLE ai_message (
     message_status VARCHAR(16) NOT NULL,
     model VARCHAR(128),
     created_at DATETIME(6) NOT NULL,
+    regenerated_at DATETIME(6),
     duration_ms BIGINT,
     ttft_ms BIGINT,
     reasoning_ms BIGINT,

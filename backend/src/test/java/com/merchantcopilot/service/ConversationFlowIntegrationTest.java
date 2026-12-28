@@ -155,8 +155,17 @@ class ConversationFlowIntegrationTest {
         assertThat(afterMidRegenerate.get(0).getId()).isEqualTo(originalUser.getId());
         assertThat(afterMidRegenerate.get(1).getId()).isEqualTo(regeneratedAssistant.getId());
         assertThat(afterMidRegenerate.get(1).getStatus()).isEqualTo(MessageStatus.DONE);
+        assertThat(afterMidRegenerate.get(1).getCreatedAt()).isEqualTo(regeneratedAssistant.getCreatedAt());
+        assertThat(afterMidRegenerate.get(1).getRegeneratedAt()).isNotNull();
         assertThat(afterMidRegenerate.get(2).getId()).isEqualTo(secondUser.getId());
         assertThat(afterMidRegenerate.get(3).getId()).isEqualTo(secondAssistant.getId());
+
+        HttpResponse<String> afterMidResponse = httpClient.send(HttpRequest.newBuilder()
+                        .uri(URI.create(apiUrl("/api/conversations/" + conversation.getId() + "/messages")))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(afterMidResponse.statusCode()).isEqualTo(200);
+        assertThat(afterMidResponse.body()).containsPattern("\"regeneratedAt\":\"\\d{4}-\\d{2}-\\d{2}T");
 
         HttpResponse<String> deleteResponse = httpClient.send(HttpRequest.newBuilder()
                         .uri(URI.create(apiUrl("/api/conversations/" + conversation.getId())))
