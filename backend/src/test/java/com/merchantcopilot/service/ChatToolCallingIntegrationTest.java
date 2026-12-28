@@ -1,16 +1,12 @@
 package com.merchantcopilot.service;
 
-import com.merchantcopilot.ai.ChatModelClient;
-import com.merchantcopilot.ai.ModelChunk;
-import com.merchantcopilot.ai.ModelMessage;
-import com.merchantcopilot.ai.ModelToolCall;
-import com.merchantcopilot.dto.ChatEventPayloads;
-import com.merchantcopilot.dto.CreateConversationRequest;
-import com.merchantcopilot.dto.Envelope;
-import com.merchantcopilot.dto.StreamMessageRequest;
-import com.merchantcopilot.model.Conversation;
-import com.merchantcopilot.model.MessageRole;
-import com.merchantcopilot.test.TestSecurity;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.tool.ToolCallback;
@@ -22,15 +18,20 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+
+import com.merchantcopilot.ai.ChatModelClient;
+import com.merchantcopilot.ai.ModelChunk;
+import com.merchantcopilot.ai.ModelMessage;
+import com.merchantcopilot.ai.ModelToolCall;
+import com.merchantcopilot.dto.ChatEventPayloads;
+import com.merchantcopilot.dto.CreateConversationRequest;
+import com.merchantcopilot.dto.Envelope;
+import com.merchantcopilot.dto.StreamMessageRequest;
+import com.merchantcopilot.model.Conversation;
+import com.merchantcopilot.model.MessageRole;
+import com.merchantcopilot.test.TestSecurity;
+
 import reactor.core.publisher.Flux;
-
-import java.time.Duration;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * T1.1 Tool Calling 验收测试（PRODUCT_PLAN 1.4）：
@@ -136,15 +137,15 @@ class ChatToolCallingIntegrationTest {
 
         assertThat(events).isNotNull();
         List<String> sequence = events.stream().map(ServerSentEvent::event).collect(Collectors.toList());
-        // 事件序列：meta → tool_call(start) → tool_call(done) → delta → done（首轮无正文）
-        assertThat(sequence).containsExactly("meta", "tool_call", "tool_call", "delta", "done");
+        // 事件序列：meta → meta(模型+引用) → tool_call(start) → tool_call(done) → delta → done（首轮无正文）
+        assertThat(sequence).containsExactly("meta", "meta", "tool_call", "tool_call", "delta", "done");
 
-        ChatEventPayloads.ToolCall start = (ChatEventPayloads.ToolCall) ((Envelope) events.get(1).data()).data();
+        ChatEventPayloads.ToolCall start = (ChatEventPayloads.ToolCall) ((Envelope) events.get(2).data()).data();
         assertThat(start.type()).isEqualTo("tool_call");
         assertThat(start.name()).isEqualTo("get_sales_summary");
         assertThat(start.status()).isEqualTo("start");
         assertThat(start.error()).isNull();
-        ChatEventPayloads.ToolCall doneCall = (ChatEventPayloads.ToolCall) ((Envelope) events.get(2).data()).data();
+        ChatEventPayloads.ToolCall doneCall = (ChatEventPayloads.ToolCall) ((Envelope) events.get(3).data()).data();
         assertThat(doneCall.name()).isEqualTo("get_sales_summary");
         assertThat(doneCall.status()).isEqualTo("done");
         assertThat(doneCall.error()).isNull();
