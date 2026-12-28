@@ -19,6 +19,8 @@ import { toast } from '@/utils/toast';
 const MAX_LENGTH = 4000;
 const ACCEPT_TYPES =
   'image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.xlsx,.xls,.csv';
+/** 移动端交给系统选择器，「拍照 / 照片图库 / 文件」由浏览器原生弹出 */
+const MOBILE_ACCEPT_TYPES = 'image/*,.pdf,.docx,.xlsx,.xls,.csv';
 
 interface ComposerProps {
   value: string;
@@ -65,10 +67,7 @@ export function Composer({
   onStop,
 }: ComposerProps) {
   const textareaRef = useRef<TextAreaRef>(null);
-  const imagePickerRef = useRef<HTMLInputElement>(null);
-  const filePickerRef = useRef<HTMLInputElement>(null);
-  const pickFile = (kind: 'image' | 'file') =>
-    (kind === 'image' ? imagePickerRef : filePickerRef).current?.click();
+  const mobilePickerRef = useRef<HTMLInputElement>(null);
   const canSend =
     !disabled &&
     !isStreaming &&
@@ -166,28 +165,17 @@ export function Composer({
         <div className="composer-toolbar">
           <div className="composer-toolbar-left">
             {isMobileViewport() ? (
-              <Dropdown
-                trigger={['click']}
-                placement="top"
-                menu={{
-                  items: [
-                    { key: 'image', label: '图片' },
-                    { key: 'file', label: '文件' },
-                  ],
-                  onClick: ({ key }) => pickFile(key as 'image' | 'file'),
-                }}
-              >
-                <Button
-                  size="small"
-                  type="text"
-                  className="composer-upload-button"
-                  icon={<PaperClipOutlined />}
-                  loading={uploading}
-                  disabled={disabled || isStreaming || attachments.length >= 4}
-                  aria-label="上传图片或文档"
-                  title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
-                />
-              </Dropdown>
+              <Button
+                size="small"
+                type="text"
+                className="composer-upload-button"
+                icon={<PaperClipOutlined />}
+                loading={uploading}
+                disabled={disabled || isStreaming || attachments.length >= 4}
+                aria-label="上传图片或文档"
+                title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
+                onClick={() => mobilePickerRef.current?.click()}
+              />
             ) : (
               <Upload
                 accept={ACCEPT_TYPES}
@@ -212,21 +200,10 @@ export function Composer({
               </Upload>
             )}
             <input
-              ref={imagePickerRef}
+              ref={mobilePickerRef}
               type="file"
               hidden
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) onUpload(file);
-                event.target.value = '';
-              }}
-            />
-            <input
-              ref={filePickerRef}
-              type="file"
-              hidden
-              accept=".pdf,.docx,.xlsx,.xls,.csv"
+              accept={MOBILE_ACCEPT_TYPES}
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (file) onUpload(file);
