@@ -566,6 +566,57 @@ describe('阅读模式「回到底部」按钮', () => {
       vi.unstubAllGlobals();
     }
   }, 15000);
+
+  it('流式生成期间内容长高不由尺寸观察器判定，按钮不出现', async () => {
+    const fireResize = stubControllableResizeObserver();
+
+    try {
+      mocks.listMessagePage.mockResolvedValue({
+        items: [
+          {
+            id: 'm1',
+            conversationId: 'c1',
+            role: 'user',
+            content: '转化率下降该先检查什么',
+            status: 'done',
+            createdAt: '2026-12-15T00:00:00.000Z',
+          },
+        ],
+        hasMore: false,
+        nextCursor: null,
+      });
+      const stream = deferred<StreamDone>();
+      mocks.streamConversationMessage.mockReturnValue(stream.promise);
+      renderChat(ROUTE_PATH.conversation('c1'));
+      await screen.findByLabelText('输入经营问题');
+      await waitFor(() => expect(document.querySelector('.virtual-message-list')).not.toBeNull());
+
+      const container = document.querySelector('.messages-scroll') as HTMLElement;
+      Object.defineProperty(container, 'scrollHeight', { value: 1000, configurable: true });
+      Object.defineProperty(container, 'clientHeight', { value: 400, configurable: true });
+      Object.defineProperty(container, 'scrollTop', {
+        value: 600,
+        writable: true,
+        configurable: true,
+      });
+
+      // 首屏贴底有自己的观察器负责，等它结束后再验证流式路径
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2600));
+      });
+
+      await typeAndSend('转化率下降该先检查什么');
+      await waitFor(() => expect(mocks.streamConversationMessage).toHaveBeenCalledTimes(1));
+
+      // 流式增量长高时贴底可能尚未执行：观察器不得据此切阅读模式
+      container.scrollTop = 600;
+      Object.defineProperty(container, 'scrollHeight', { value: 1400, configurable: true });
+      act(() => fireResize(container));
+      expect(screen.queryByLabelText('回到底部')).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }, 20000);
 });
 
 describe('ChatPage 基础布局（顶栏/上下文栏跨页面常驻）', () => {

@@ -108,8 +108,9 @@ export function useMessageScroll({
    * - 折叠后滚动条消失却仍是阅读模式，「回到底部」按钮残留；
    * - 展开后视口已离开末尾却仍算跟随，按钮不出现，用户没有回底入口。
    * 因此尺寸变化时按几何重新判定两个方向。
-   * 首屏贴底与流式贴底期间内容长高会短暂离开末尾（贴底尚未执行），
-   * 这段时间不判阅读，否则每帧增量都会闪一下按钮。
+   * 但流式期间不介入：贴底写入由布局效果与流式微任务钩子独占，观察器若在
+   * 「内容已长高、贴底尚未执行」的窗口里参与判定，就会与贴底竞争，
+   * 表现为滚动条一顶一顶地抖。
    */
   useEffect(() => {
     if (!activeId) return;
@@ -117,10 +118,15 @@ export function useMessageScroll({
     if (!container) return;
 
     const syncFollowState = () => {
+      // 流式期间贴底由布局效果与微任务钩子独占，观察器一律不介入，避免竞争抖动
+      if (activeStreamRef.current) return;
       const atEnd =
-        container.scrollHeight - container.scrollTop - container.clientHeight <= FOLLOW_END_EPS_PX;
+        container.scrollHeight - container.scrollTop - container.clientHeight <=
+        FOLLOW_END_EPS_PX;
       if (atEnd === shouldAutoScrollRef.current) return;
-      if (!atEnd && (initialPinningRef.current || activeStreamRef.current)) return;
+      // 首屏贴底期间内容仍在测量长高：只允许「回到末尾→退出阅读」，
+      // 反推阅读会让贴底提前让路
+      if (!atEnd && initialPinningRef.current) return;
       shouldAutoScrollRef.current = atEnd;
       lastKnownScrollTopRef.current = container.scrollTop;
       setIsFollowing(atEnd);
