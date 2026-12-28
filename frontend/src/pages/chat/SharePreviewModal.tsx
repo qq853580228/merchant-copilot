@@ -68,6 +68,7 @@ export function SharePreviewModal({
       }
       open={open}
       onCancel={onClose}
+      centered
       footer={[
         <Button
           key="copy"
