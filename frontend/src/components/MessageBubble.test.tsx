@@ -425,6 +425,88 @@ describe('<MessageBubble />', () => {
     expect(screen.queryByText('正在思考')).not.toBeInTheDocument();
   });
 
+  it('空白正文增量不当作正文已到：不渲染正文卡，思考面板保留为加载交互', () => {
+    render(
+      <MessageBubble
+        message={msg({ role: 'assistant', content: '\n\n', status: 'streaming', reasoning: null })}
+        streamPhase="thinking"
+        canRegenerate={false}
+        onRetry={vi.fn()}
+        onRegenerate={vi.fn()}
+      />,
+    );
+    // 正文卡仍不渲染（trim 后为空），但面板不能因此消失，否则等待窗口只剩空壳气泡
+    expect(document.querySelector('.assistant-content')).toBeNull();
+    expect(screen.getByText('正在分析问题…')).toBeInTheDocument();
+    expect(screen.getByText('正在分析')).toBeInTheDocument();
+  });
+
+  it('空白正文不折叠思考面板，多轮思考/工具窗口保持加载交互', () => {
+    const props = { canRegenerate: false, onRetry: vi.fn(), onRegenerate: vi.fn() };
+    const { rerender } = render(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+          reasoning: '先核对数据口径',
+        })}
+        streamPhase="thinking"
+        {...props}
+      />,
+    );
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
+
+    // 第一轮思考结束，模型只吐了 "\n\n"：正文并未真正成文，面板不折叠
+    rerender(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '\n\n',
+          status: 'streaming',
+          reasoning: '先核对数据口径',
+        })}
+        streamPhase="answering"
+        {...props}
+      />,
+    );
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
+    expect(screen.getByText('已完成')).toBeInTheDocument();
+
+    // 工具轮后第二轮思考：阶段回 thinking，面板保持展开并回到「正在思考」
+    rerender(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '\n\n',
+          status: 'streaming',
+          reasoning: '先核对数据口径，再看工具结果',
+        })}
+        streamPhase="thinking"
+        streamReasoningActive
+        {...props}
+      />,
+    );
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(true);
+    expect(screen.getByText('正在思考')).toBeInTheDocument();
+
+    // 正文真正开始输出：面板折叠、正文卡出现
+    rerender(
+      <MessageBubble
+        message={msg({
+          role: 'assistant',
+          content: '\n\n最终结论',
+          status: 'streaming',
+          reasoning: '先核对数据口径',
+        })}
+        streamPhase="answering"
+        {...props}
+      />,
+    );
+    expect((document.querySelector('.reasoning-panel') as HTMLDetailsElement).open).toBe(false);
+    expect(document.querySelector('.assistant-content')).not.toBeNull();
+  });
+
   it('停止后无真实思考内容（reasoning 空串）不保留思考面板', () => {
     render(
       <MessageBubble

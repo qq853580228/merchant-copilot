@@ -84,10 +84,14 @@ export const MessageBubble = memo(function MessageBubble({
    * hooks 须位于用户消息早返回之前，状态推导在此内联。
    */
   const assistantStreaming = message.status === 'streaming' || message.status === 'pending';
+  // 「正文已到」按可见字符判定：模型常先吐 "\n\n" 之类的空白增量，若按真值判断会误认为
+  // 正文已出——思考面板被卸载/折叠、正文卡又被 AssistantContent 的 trim 拦掉，
+  // 页面就只剩空壳气泡，多轮思考/工具期间没有任何加载交互
+  const hasBody = Boolean(message.content?.trim());
   // 正文未到的流式窗口（含尚未收到首个推理增量）也展示面板，作为发送后的加载交互；
   // 空串是专家模式的占位、并非真实思考内容，停止后不能据此继续挂载（否则先闪一帧「已完成」再消失）
   const hasReasoningPanel =
-    Boolean(message.reasoning) || (assistantStreaming && !message.content);
+    Boolean(message.reasoning) || (assistantStreaming && !hasBody);
   const references = message.references ?? [];
 
   /** 消息级举报弹窗（AI 回答 / 用户消息共用） */
@@ -104,7 +108,7 @@ export const MessageBubble = memo(function MessageBubble({
   const handleReport = () => setReportOpen(true);
 
   const [reasoningOpen, setReasoningOpen] = useState(
-    () => assistantStreaming && !message.content,
+    () => assistantStreaming && !hasBody,
   );
   const reasoningUserToggledRef = useRef(false);
   const reasoningDetailsRef = useRef<HTMLDetailsElement | null>(null);
@@ -112,12 +116,13 @@ export const MessageBubble = memo(function MessageBubble({
     if (reasoningUserToggledRef.current) return;
     if (!assistantStreaming) {
       setReasoningOpen(false);
-    } else if (message.content) {
+    } else if (hasBody) {
       setReasoningOpen(false);
     } else if (streamPhase === 'thinking') {
+      // 工具轮后的第二轮思考：正文仍是空白增量（未真正成文），面板重新展开继续追加
       setReasoningOpen(true);
     }
-  }, [assistantStreaming, message.content, streamPhase]);
+  }, [assistantStreaming, hasBody, streamPhase]);
   // 面板挂载后同步原生 toggle 事件（React 设置 open 也会触发，值相同无副作用）
   useEffect(() => {
     if (!hasReasoningPanel) return;
@@ -129,13 +134,13 @@ export const MessageBubble = memo(function MessageBubble({
   }, [hasReasoningPanel]);
 
   /** 参考来源开合：流式开始默认展开、正文首字到达即收起，用户手动切换后不再接管 */
-  const [referencesOpen, setReferencesOpen] = useState(() => assistantStreaming && !message.content);
+  const [referencesOpen, setReferencesOpen] = useState(() => assistantStreaming && !hasBody);
   const referencesUserToggledRef = useRef(false);
   const referencesDetailsRef = useRef<HTMLDetailsElement | null>(null);
   useEffect(() => {
     if (referencesUserToggledRef.current) return;
-    setReferencesOpen(assistantStreaming && !message.content);
-  }, [assistantStreaming, message.content]);
+    setReferencesOpen(assistantStreaming && !hasBody);
+  }, [assistantStreaming, hasBody]);
   useEffect(() => {
     if (references.length === 0) return;
     const details = referencesDetailsRef.current;
@@ -222,8 +227,8 @@ export const MessageBubble = memo(function MessageBubble({
     message.durationMs !== undefined ||
     message.reasoningMs !== undefined;
 
-  // 失败且没有任何正文/推理内容时，不渲染空白的助手气泡，只保留错误提示与重试
-  const hasVisibleContent = Boolean(message.content) || Boolean(message.reasoning);
+  // 失败且没有任何可见正文/推理内容时，不渲染空白的助手气泡，只保留错误提示与重试
+  const hasVisibleContent = hasBody || Boolean(message.reasoning);
   if (isFailed && !hasVisibleContent) {
     return (
       <article className="message-row assistant-message has-error is-error-only">
@@ -326,7 +331,7 @@ export const MessageBubble = memo(function MessageBubble({
 
           {showFooter &&
             footerMode === 'full' &&
-            (showMetrics || Boolean(message.content)) &&
+            (showMetrics || hasBody) &&
             !isStreaming &&
             !isFailed && (
               <FooterActions
