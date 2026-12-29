@@ -99,13 +99,13 @@ app:
       # - id: qwen3:8b
       #   label: Qwen3-8B 本地 (Ollama)
       #   description: 本地大模型，无需API密钥，消耗本机显卡
-      - id: Qwen/Qwen3.5-4B
-        label: Qwen3.5-4B
-        description: 硅基流动大模型，支持图片理解、工具调用
+      - id: Qwen/Qwen2.5-7B-Instruct
+        label: Qwen2.5-7B-Instruct
+        description: 硅基流动大模型，支持工具调用
         aitone:
           enabled: true
         reasoning: true
-        upload: true
+        upload: false
       - id: Qwen/Qwen3-8B
         label: Qwen3-8B
         description: 硅基流动大模型，支持工具调用
@@ -113,12 +113,12 @@ app:
           enabled: true
         reasoning: true
         upload: false
-      - id: THUDM/GLM-Z1-9B-0414
-        label: GLM-Z1-9B-0414
+      - id: THUDM/GLM-4-9B-0414
+        label: GLM-4-9B-0414
         description: 硅基流动大模型，支持工具调用
         aitone:
           enabled: true
-        reasoning: true
+        reasoning: false
         upload: false
   upload:
     # 聊天图片附件落盘目录（相对后端启动目录，可用 UPLOAD_DIR 覆盖）
