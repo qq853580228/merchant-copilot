@@ -72,7 +72,7 @@ async function probeOnce(): Promise<boolean> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WARMUP.PROBE_TIMEOUT);
   try {
-    const response = await fetch(`${API_BASE_URL}${API_PATH.health}`, {
+    const response = await fetch(`${API_PATH.health}`, {
       signal: controller.signal,
       cache: 'no-store',
     });
