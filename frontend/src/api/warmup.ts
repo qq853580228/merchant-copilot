@@ -1,4 +1,4 @@
-import { API_BASE_URL, API_PATH, WARMUP } from '@/constants/api';
+import { API_PATH, WARMUP } from '@/constants/api';
 
 /** warming=未确认（可能冷启动中），ready=已确认可用，unavailable=多轮探测仍失败 */
 export type BackendWarmupState = 'warming' | 'ready' | 'unavailable';
