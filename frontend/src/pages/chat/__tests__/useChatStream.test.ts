@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement, type ReactNode } from 'react';
-import { streamConversationMessage } from '@/api/stream';
+import { streamConversationMessage, StreamRequestError } from '@/api/stream';
 import { requestStopMessage } from '@/api/client';
 import { useChatStream } from '../useChatStream';
 import { messagesKey } from '../messages';
@@ -157,6 +157,32 @@ describe('useChatStream', () => {
     expect(assistant?.createdAt).toBe(originalCreatedAt);
     expect(Date.parse(assistant?.regeneratedAt ?? '')).toBeGreaterThanOrEqual(regenerationStartedAt);
     expect(Date.parse(assistant?.regeneratedAt ?? '')).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('meta 之后流失败：占位 id 纠正为服务端 id，重试才能定位到该轮消息', async () => {
+    vi.mocked(streamConversationMessage).mockImplementationOnce(async (options) => {
+      options.onMeta({ messageId: 'srv-rate', userMessageId: 'u1', model: 'test-model' });
+      options.onDelta('已生成一半');
+      throw new StreamRequestError('请求过于频繁，请稍后再试');
+    });
+    const { result } = renderHook(
+      () => useChatStream({ activeId: null, onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    await act(async () => {
+      await result.current.startStream({ conversationId: 'c1', content: '上个月销售额' });
+    });
+
+    const assistant = queryClient
+      .getQueryData<MessagePage>(messagesKey('c1'))
+      ?.items.find((item) => item.role === 'assistant');
+    expect(assistant?.id).toBe('srv-rate');
+    expect(assistant?.status).toBe('error');
+    // 失败前已生成的正文保留
+    expect(assistant?.content).toBe('已生成一半');
+    // 失败信息随消息 id 迁移，重试仍能拿到原文案
+    expect(result.current.failures['srv-rate']?.message).toBe('请求过于频繁，请稍后再试');
   });
 
   it('meta 未到达就停止：拿到 serverMessageId 后先调停止接口再断开', async () => {
