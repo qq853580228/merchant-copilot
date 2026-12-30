@@ -21,9 +21,16 @@ spring:
       port: ${REDIS_PORT:6379}
       username: ${REDIS_USERNAME:}
       password: ${REDIS_PASSWORD:}
-      timeout: 2s
+      timeout: 10s
+      connect-timeout: 10s
       ssl:
         enabled: ${REDIS_SSL:false}
+      lettuce:
+        pool:
+          max-active: 16
+          max-idle: 8
+          min-idle: 2
+          max-wait: 5s
   jackson:
     time-zone: Asia/Shanghai
   mvc:
