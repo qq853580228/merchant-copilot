@@ -1,4 +1,4 @@
-import { API_BASE_URL, API_PATH, WARMUP } from '@/constants/api';
+import { API_PATH, WARMUP } from '@/constants/api';
 
 /** warming=未确认（可能冷启动中），ready=已确认可用，unavailable=多轮探测仍失败 */
 export type BackendWarmupState = 'warming' | 'ready' | 'unavailable';
@@ -72,7 +72,7 @@ async function probeOnce(): Promise<boolean> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), WARMUP.PROBE_TIMEOUT);
   try {
-    const response = await fetch(`${API_BASE_URL}${API_PATH.health}`, {
+    const response = await fetch(`${API_PATH.health}`, {
       signal: controller.signal,
       cache: 'no-store',
     });

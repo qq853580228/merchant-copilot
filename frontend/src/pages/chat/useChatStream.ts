@@ -6,7 +6,7 @@ import {
   streamConversationMessage,
   StreamRequestError,
 } from '@/api/stream';
-import { createClientMessageId } from '@/utils/chat';
+import { createClientMessageId, isClientMessageId } from '@/utils/chat';
 import { useConversationStatusStore } from '@/store/conversationStatus';
 import {
   appendStreamingContent,
@@ -76,6 +76,8 @@ export function useChatStream({
   const pendingStopTimerRef = useRef<number | null>(null);
   /** 尚未回写的流式正文/思考增量，按 STREAM_FLUSH_INTERVAL_MS 批量合并 */
   const pendingDeltaRef = useRef<PendingStreamDelta | null>(null);
+  /** 服务端 meta 下发的助手消息 id（本地占位 id → 服务端 id），终态时据此纠正消息 id */
+  const serverMessageIdsRef = useRef<Record<string, string>>({});
   const flushFrameRef = useRef<number | null>(null);
   const lastFlushAtRef = useRef(0);
 
@@ -96,9 +98,16 @@ export function useChatStream({
     messageId: string,
     updater: (message: Message) => Message,
   ) {
+    // 终态后占位 id 已纠正为服务端 id：两个 id 都匹配，避免纠正前后写到不同条目
+    const targetId = serverMessageIdsRef.current[messageId] ?? messageId;
     queryClient.setQueryData<MessagePage>(messagesKey(conversationId), (current) =>
       current
-        ? { ...current, items: current.items.map((i) => (i.id === messageId ? updater(i) : i)) }
+        ? {
+            ...current,
+            items: current.items.map((i) =>
+              i.id === messageId || i.id === targetId ? updater(i) : i,
+            ),
+          }
         : current,
     );
   }
@@ -271,6 +280,24 @@ export function useChatStream({
   }
 
   /**
+   * 终态写回前把助手占位消息的本地 id 纠正为服务端 id：
+   * 失败/停止不会走 done，id 若停留在 local-xxx，重试/重新生成把它回传后端就找不到目标消息。
+   * 未收到 meta（无服务端 id）时保持原 id。
+   */
+  function adoptServerMessageId(conversationId: string, assistantId: string): string {
+    const serverId = serverMessageIdsRef.current[assistantId];
+    if (!serverId || serverId === assistantId) return assistantId;
+    updateMessage(conversationId, assistantId, (item) => ({ ...item, id: serverId }));
+    // 工具轨迹按消息 id 存放，键同步迁移，否则纠正 id 后轨迹查不到即消失
+    setToolCalls((prev) => {
+      if (!(assistantId in prev)) return prev;
+      const { [assistantId]: entries, ...rest } = prev;
+      return { ...rest, [serverId]: entries };
+    });
+    return serverId;
+  }
+
+  /**
    * 登记新活动流并返回其 AbortController：占位 ref、标记生成中（持久化，
    * 切走/刷新后侧边栏仍展示转圈，直到轮询或流回调确认终态）。
    */
@@ -304,7 +331,7 @@ export function useChatStream({
     finalizeStreamContent(conversationId, assistantId);
     if (result) {
       // 消息 id 换成服务端 id 时，本地 toolCalls 的键同步迁移，否则轨迹查不到即消失
-      const finalId = result.messageId || assistantId;
+      const finalId = result.messageId || serverMessageIdsRef.current[assistantId] || assistantId;
       if (finalId !== assistantId) {
         setToolCalls((prev) => {
           if (!(assistantId in prev)) return prev;
@@ -333,7 +360,8 @@ export function useChatStream({
     // 先把 store 正文回写查询缓存再写「已停止」，保证停止前收到的字不丢
     finalizeStreamContent(stream.conversationId, stream.assistantId);
     stream.stoppedByUser = true;
-    updateMessage(stream.conversationId, stream.assistantId, (item) => ({
+    const messageId = adoptServerMessageId(stream.conversationId, stream.assistantId);
+    updateMessage(stream.conversationId, messageId, (item) => ({
       ...item,
       status: 'stopped',
       durationMs: Date.now() - stream.startedAt,
@@ -449,7 +477,16 @@ export function useChatStream({
 
     clearFailure(assistantId);
 
-    const stream: ActiveStream = { conversationId, assistantId, startedAt: Date.now() };
+    const stream: ActiveStream = {
+      conversationId,
+      assistantId,
+      startedAt: Date.now(),
+      // 重新生成的目标消息已落库：直接当作服务端 id，点停止无需等 meta 就能调停止接口
+      serverMessageId:
+        regenerate && targetMessageId && !isClientMessageId(targetMessageId)
+          ? targetMessageId
+          : undefined,
+    };
     const controller = openStream(stream);
 
     try {
@@ -465,6 +502,10 @@ export function useChatStream({
         onMeta: (meta: StreamMeta) => {
           // 记录服务端消息 id，供「停止」时先标记停止意图
           stream.serverMessageId = meta.messageId;
+          // 失败/停止时据此把占位 id 纠正为服务端 id，重试才能定位到该轮
+          if (meta.messageId && meta.messageId !== assistantId) {
+            serverMessageIdsRef.current[assistantId] = meta.messageId;
+          }
           if (meta.userMessageId) {
             replaceTempUserMessageId(conversationId, assistantId, meta.userMessageId);
           }
@@ -506,8 +547,9 @@ export function useChatStream({
         }
         // 中断前把 store 正文回写查询缓存，保留停止/完成前已生成的正文
         finalizeStreamContent(conversationId, assistantId);
+        const stoppedId = adoptServerMessageId(conversationId, assistantId);
         // 用户点击停止时保留「已停止」；刷新/卸载等被动中断按完成保存，避免误标
-        updateMessage(conversationId, assistantId, (item) => ({
+        updateMessage(conversationId, stoppedId, (item) => ({
           ...item,
           status: stream.stoppedByUser ? 'stopped' : 'done',
           durationMs: item.durationMs ?? Date.now() - stream.startedAt,
@@ -521,6 +563,8 @@ export function useChatStream({
 
       // store 正文回写查询缓存后再写失败态，保留失败前已生成的正文
       finalizeStreamContent(conversationId, assistantId);
+      // 失败不落 done：把占位 id 纠正为服务端 id，重试才能定位到后端已存在的该轮消息
+      const failedId = adoptServerMessageId(conversationId, assistantId);
       const requestError = error instanceof StreamRequestError ? error : null;
       const failure: FailureInfo = {
         message: requestError?.message || '网络连接失败，请检查网络或服务状态后重试。',
@@ -528,12 +572,12 @@ export function useChatStream({
         content,
         conversationId,
       };
-      updateMessage(conversationId, assistantId, (item) => ({
+      updateMessage(conversationId, failedId, (item) => ({
         ...item,
         status: 'error',
         durationMs: Date.now() - stream.startedAt,
       }));
-      setFailures((current) => ({ ...current, [assistantId]: failure }));
+      setFailures((current) => ({ ...current, [failedId]: failure }));
       onRequestFailed(content, regenerate);
       clearActiveStream(stream);
       // 请求失败即生成未发生：摘除转圈

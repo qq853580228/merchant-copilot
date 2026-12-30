@@ -1,6 +1,7 @@
 /** 接口地址、请求配置与请求去重 key */
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+export const API_HEALTH_URL = import.meta.env.VITE_HEALTH_URL;
 
 export const REQUEST = {
   DEFAULT_TIMEOUT: 15_000,
@@ -41,7 +42,7 @@ export const API_PATH = {
   uploadFile: '/api/uploads/files',
 
   /** 后端健康检查（已放行匿名访问），用于冷启动唤醒探测 */
-  health: '/actuator/health',
+  health: API_HEALTH_URL,
 
   feedback: '/api/feedback',
   report: '/api/report',

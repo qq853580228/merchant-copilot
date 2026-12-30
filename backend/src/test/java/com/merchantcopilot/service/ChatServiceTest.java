@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNotNull;
@@ -194,6 +195,34 @@ class ChatServiceTest {
 
         verify(conversationService, timeout(2000)).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
                 eq("部分内容"), eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull(), any(), any(), eq("1"),
+                isNull());
+    }
+
+    @Test
+    void stopRequestArrivingBeforeGenerationRegistersIsNotDropped() {
+        ChatModelClient nonCompletingClient = new ChatModelClient() {
+            @Override
+            public String modelName() {
+                return "slow-model";
+            }
+
+            @Override
+            public Flux<ModelChunk> stream(List<ModelMessage> messages, String model) {
+                return Flux.create(sink -> sink.next(ModelChunk.content("部分内容")));
+            }
+        };
+        ChatService chatService = new ChatService(conversationService, nonCompletingClient, rateLimiter,
+                currentUserService, new AiProperties(), fileStorageService);
+        givenPreparedChat("slow-model");
+
+        // meta 还没下发就点停止：停止请求早于生成订阅登记，意图不能丢，否则后台会继续生成
+        chatService.requestStop(MESSAGE_ID);
+
+        // connect() 在 stream() 内部即时执行：登记订阅后立即按停止意图取消生成
+        chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false, null));
+
+        verify(conversationService, timeout(2000)).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
+                anyString(), eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull(), any(), any(), eq("1"),
                 isNull());
     }
 

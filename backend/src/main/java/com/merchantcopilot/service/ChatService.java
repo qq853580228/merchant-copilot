@@ -1,9 +1,9 @@
 package com.merchantcopilot.service;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
@@ -51,8 +51,11 @@ public class ChatService {
     /** 单次请求内工具调用的最大轮次，防止模型陷入死循环（PRODUCT_PLAN 1.4） */
     private static final int MAX_TOOL_ROUNDS = 3;
 
-    /** 用户主动点击「停止」的消息 id；页面刷新/关闭只中断连接，不会进入此集合 */
-    private final Set<String> stopRequested = ConcurrentHashMap.newKeySet();
+    /** 停止意图有效期：请求最终没能开始生成（如被限流拒绝）时，意图超期失效，避免误杀后续生成 */
+    private static final Duration STOP_INTENT_TTL = Duration.ofSeconds(30);
+
+    /** 用户主动点击「停止」的消息 id → 记录时间；页面刷新/关闭只中断连接，不会写入该集合 */
+    private final Map<String, Long> stopRequested = new ConcurrentHashMap<>();
     /** 正在后台生成的消息：消息 id -> 生成订阅，供「停止」时主动取消 */
     private final Map<String, Disposable> runningGenerations = new ConcurrentHashMap<>();
 
@@ -183,7 +186,7 @@ public class ChatService {
                         }))
                 .onErrorResume(error -> streamError(error, state))
                 .doOnCancel(() -> {
-                    finishOnce(state, stopRequested.contains(state.messageId)
+                    finishOnce(state, hasStopIntent(state.messageId)
                             ? MessageStatus.STOPPED : MessageStatus.DONE);
                     completeStreamTask(conversationId);
                 })
@@ -200,7 +203,7 @@ public class ChatService {
         ConnectableFlux<ServerSentEvent<Object>> connectable = generation.replay();
         Disposable connection = connectable.connect();
         runningGenerations.put(messageId, connection);
-        if (connection.isDisposed() || stopRequested.contains(messageId)) {
+        if (connection.isDisposed() || hasStopIntent(messageId)) {
             connection.dispose();
             runningGenerations.remove(messageId, connection);
         }
@@ -219,17 +222,32 @@ public class ChatService {
     /**
      * 记录用户主动停止的意图并取消后台生成。
      * 刷新、关闭页面、切换网络等被动断开只取消 SSE 订阅，不会调用该方法，因此后台会继续生成完整回答。
+     * 停止请求可能早于生成订阅登记（prepareChat 已改写消息、meta 尚未下发），此时也先记下意图，
+     * stream() 在登记订阅后会据此立即取消，避免用户点了停止、后台却继续生成。
      */
     public void requestStop(String messageId) {
         if (!StringUtils.hasText(messageId)) {
             return;
         }
+        recordStopIntent(messageId);
         Disposable connection = runningGenerations.remove(messageId);
-        if (connection == null) {
-            return;
+        if (connection != null) {
+            connection.dispose();
         }
-        stopRequested.add(messageId);
-        connection.dispose();
+    }
+
+    /** 记录停止意图并清理过期条目（请求最终没能开始生成时，意图不会永久残留） */
+    private void recordStopIntent(String messageId) {
+        long now = System.nanoTime();
+        long ttlNanos = STOP_INTENT_TTL.toNanos();
+        stopRequested.entrySet().removeIf(entry -> now - entry.getValue() > ttlNanos);
+        stopRequested.put(messageId, now);
+    }
+
+    /** 停止意图是否仍有效（未过期）；消费由 finishOnce / doFinally 统一摘除 */
+    private boolean hasStopIntent(String messageId) {
+        Long requestedAt = stopRequested.get(messageId);
+        return requestedAt != null && System.nanoTime() - requestedAt <= STOP_INTENT_TTL.toNanos();
     }
 
     /** 仅接受清单内的模型，其余回退到当前客户端默认模型 */

@@ -114,8 +114,15 @@ app:
         description: 硅基流动大模型，支持工具调用
         aitone:
           enabled: true
-        reasoning: true
+        reasoning: false
         upload: false
+      - id: Qwen/Qwen3.5-4B
+        label: Qwen3.5-4B
+        description: 硅基流动大模型，支持视觉输入、工具调用
+        aitone:
+          enabled: true
+        reasoning: true
+        upload: true
       - id: Qwen/Qwen3-8B
         label: Qwen3-8B
         description: 硅基流动大模型，支持工具调用
