@@ -7,6 +7,11 @@ export function createClientMessageId(): string {
   return `local-${Date.now()}-${localMessageSequence}`;
 }
 
+/** 本地占位 id：服务端还没返回消息 id，不能当作服务端接口的消息 id 使用 */
+export function isClientMessageId(id: string): boolean {
+  return id.startsWith('local-');
+}
+
 export function getConversationTitle(content: string, maxLength = 30): string {
   const normalized = content.trim().replace(/\s+/g, ' ');
   if (!normalized) return '新会话';

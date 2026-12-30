@@ -185,6 +185,46 @@ describe('useChatStream', () => {
     expect(result.current.failures['srv-rate']?.message).toBe('请求过于频繁，请稍后再试');
   });
 
+  it('重新生成时已有服务端 id：meta 未到达也能直接调停止接口', async () => {
+    vi.mocked(streamConversationMessage).mockImplementationOnce(
+      (options) =>
+        new Promise((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const { result } = renderHook(
+      () => useChatStream({ activeId: null, onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    let started: Promise<void> | undefined;
+    await act(async () => {
+      started = result.current.startStream({
+        conversationId: 'c1',
+        content: '原问题',
+        regenerate: true,
+        replaceAssistantId: 'a1',
+        targetMessageId: 'a1',
+      });
+    });
+
+    await act(async () => {
+      result.current.stopStreaming();
+    });
+    // 目标消息已落库：不必等 meta，直接用目标消息 id 调停止接口
+    expect(requestStopMessage).toHaveBeenCalledWith('c1', 'a1');
+
+    await act(async () => {
+      await started;
+    });
+    const assistant = queryClient
+      .getQueryData<MessagePage>(messagesKey('c1'))
+      ?.items.find((item) => item.id === 'a1');
+    expect(assistant?.status).toBe('stopped');
+  });
+
   it('meta 未到达就停止：拿到 serverMessageId 后先调停止接口再断开', async () => {
     const metaHolder: {
       emit: ((meta: { messageId: string; userMessageId: string; model: string }) => void) | null;

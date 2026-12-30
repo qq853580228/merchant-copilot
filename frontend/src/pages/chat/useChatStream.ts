@@ -6,7 +6,7 @@ import {
   streamConversationMessage,
   StreamRequestError,
 } from '@/api/stream';
-import { createClientMessageId } from '@/utils/chat';
+import { createClientMessageId, isClientMessageId } from '@/utils/chat';
 import { useConversationStatusStore } from '@/store/conversationStatus';
 import {
   appendStreamingContent,
@@ -477,7 +477,16 @@ export function useChatStream({
 
     clearFailure(assistantId);
 
-    const stream: ActiveStream = { conversationId, assistantId, startedAt: Date.now() };
+    const stream: ActiveStream = {
+      conversationId,
+      assistantId,
+      startedAt: Date.now(),
+      // 重新生成的目标消息已落库：直接当作服务端 id，点停止无需等 meta 就能调停止接口
+      serverMessageId:
+        regenerate && targetMessageId && !isClientMessageId(targetMessageId)
+          ? targetMessageId
+          : undefined,
+    };
     const controller = openStream(stream);
 
     try {
