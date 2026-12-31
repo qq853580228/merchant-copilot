@@ -199,6 +199,36 @@ class ChatServiceTest {
     }
 
     @Test
+    void stopRequestReturnsOnlyAfterTerminalStatusPersisted() {
+        ChatModelClient nonCompletingClient = new ChatModelClient() {
+            @Override
+            public String modelName() {
+                return "slow-model";
+            }
+
+            @Override
+            public Flux<ModelChunk> stream(List<ModelMessage> messages, String model) {
+                return Flux.create(sink -> sink.next(ModelChunk.content("部分内容")));
+            }
+        };
+        ChatService chatService = new ChatService(conversationService, nonCompletingClient, rateLimiter,
+                currentUserService, new AiProperties(), fileStorageService);
+        givenPreparedChat("slow-model");
+
+        StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false, null)))
+                .expectNextMatches(event -> "meta".equals(event.event()))
+                .then(() -> {
+                    chatService.requestStop(MESSAGE_ID);
+                    // 停止接口返回时终态必须已落库：否则前端回查仍读到 streaming，会误触发 /resume 续接
+                    verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID),
+                            anyString(), eq(MessageStatus.STOPPED), eq("slow-model"), anyLong(), isNotNull(),
+                            any(), any(), eq("1"), isNull());
+                })
+                .thenCancel()
+                .verify(Duration.ofSeconds(5));
+    }
+
+    @Test
     void stopRequestArrivingBeforeGenerationRegistersIsNotDropped() {
         ChatModelClient nonCompletingClient = new ChatModelClient() {
             @Override

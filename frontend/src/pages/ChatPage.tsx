@@ -39,6 +39,9 @@ import { useShareLink } from './chat/useShareLink';
 import { useAuthStore } from '@/store/auth';
 import { useConversationStatusStore } from '@/store/conversationStatus';
 
+/** 用户主动停止的消息不续流，改为延迟回查把落库的 stopped 状态拉回来（覆盖服务端停止落库的等待窗口） */
+const STOPPED_REFETCH_DELAY_MS = 2000;
+
 export function ChatPage() {
   const authStore = useAuthStore();
   const queryClient = useQueryClient();
@@ -100,6 +103,7 @@ export function ChatPage() {
     startStream,
     resumeStream,
     stopStreaming,
+    wasStoppedByUser,
   } = useChatStream({
     activeId,
     onRequestSucceeded: () => {
@@ -216,6 +220,8 @@ export function ChatPage() {
 
   /** 已尝试过续接的助手消息 id：防止续流失败后 refetch 仍为 streaming 时无限重连 */
   const resumedMessageIdsRef = useRef<Set<string>>(new Set());
+  /** 已安排过延迟回查的停止消息 id：避免每次消息刷新都重复排期 */
+  const stoppedRefetchIdsRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     resumedMessageIdsRef.current.clear();
   }, [activeId]);
@@ -225,6 +231,17 @@ export function ChatPage() {
     if (!activeId || activeStream) return;
     const last = messages[messages.length - 1];
     if (!last || last.role !== 'assistant' || last.status !== 'streaming' || !last.id) return;
+    // 用户主动停止的消息可能被本次回查短暂读成 streaming：不续接（续接会清空已展示的正文），
+    // 改为延迟回查，等停止终态落库后自然变成已停止
+    if (wasStoppedByUser(last.id)) {
+      if (!stoppedRefetchIdsRef.current.has(last.id)) {
+        stoppedRefetchIdsRef.current.add(last.id);
+        window.setTimeout(() => {
+          void queryClient.invalidateQueries({ queryKey: messagesKey(activeId) });
+        }, STOPPED_REFETCH_DELAY_MS);
+      }
+      return;
+    }
     if (resumedMessageIdsRef.current.has(last.id)) return;
     resumedMessageIdsRef.current.add(last.id);
     void resumeStream(activeId, last.id);

@@ -1,10 +1,7 @@
 package com.merchantcopilot.service;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,13 +48,8 @@ public class ChatService {
     /** 单次请求内工具调用的最大轮次，防止模型陷入死循环（PRODUCT_PLAN 1.4） */
     private static final int MAX_TOOL_ROUNDS = 3;
 
-    /** 停止意图有效期：请求最终没能开始生成（如被限流拒绝）时，意图超期失效，避免误杀后续生成 */
-    private static final Duration STOP_INTENT_TTL = Duration.ofSeconds(30);
-
-    /** 用户主动点击「停止」的消息 id → 记录时间；页面刷新/关闭只中断连接，不会写入该集合 */
-    private final Map<String, Long> stopRequested = new ConcurrentHashMap<>();
-    /** 正在后台生成的消息：消息 id -> 生成订阅，供「停止」时主动取消 */
-    private final Map<String, Disposable> runningGenerations = new ConcurrentHashMap<>();
+    /** 后台生成的停止/取消登记：运行中的订阅、停止意图、终态落库信号 */
+    private final GenerationStopRegistry stopRegistry = new GenerationStopRegistry();
 
     private final ConversationService conversationService;
     private final ChatModelClient chatModelClient;
@@ -186,7 +178,7 @@ public class ChatService {
                         }))
                 .onErrorResume(error -> streamError(error, state))
                 .doOnCancel(() -> {
-                    finishOnce(state, hasStopIntent(state.messageId)
+                    finishOnce(state, stopRegistry.hasIntent(state.messageId)
                             ? MessageStatus.STOPPED : MessageStatus.DONE);
                     completeStreamTask(conversationId);
                 })
@@ -194,18 +186,20 @@ public class ChatService {
                     if (llmSample[0] != null && chatMetrics != null) {
                         chatMetrics.stopLlmTimer(llmSample[0]);
                     }
-                    runningGenerations.remove(state.messageId);
-                    stopRequested.remove(state.messageId);
+                    stopRegistry.unregisterGeneration(state.messageId);
+                    stopRegistry.clearIntent(state.messageId);
                 });
 
         // 生成任务与 HTTP 连接解耦：SSE 断开（刷新/关闭页面）只会取消当前订阅，
         // 后台仍继续生成并落库完整回答；只有用户主动「停止」才会取消生成订阅。
         ConnectableFlux<ServerSentEvent<Object>> connectable = generation.replay();
+        // 信号先于订阅登记：停止请求可能正好落在 prepareChat 之后、meta 之前，此时也要能等到终态
+        stopRegistry.registerPending(messageId);
         Disposable connection = connectable.connect();
-        runningGenerations.put(messageId, connection);
-        if (connection.isDisposed() || hasStopIntent(messageId)) {
+        stopRegistry.registerGeneration(messageId, connection);
+        if (connection.isDisposed() || stopRegistry.hasIntent(messageId)) {
             connection.dispose();
-            runningGenerations.remove(messageId, connection);
+            stopRegistry.unregisterGeneration(messageId, connection);
         }
         return connectable;
     }
@@ -226,28 +220,7 @@ public class ChatService {
      * stream() 在登记订阅后会据此立即取消，避免用户点了停止、后台却继续生成。
      */
     public void requestStop(String messageId) {
-        if (!StringUtils.hasText(messageId)) {
-            return;
-        }
-        recordStopIntent(messageId);
-        Disposable connection = runningGenerations.remove(messageId);
-        if (connection != null) {
-            connection.dispose();
-        }
-    }
-
-    /** 记录停止意图并清理过期条目（请求最终没能开始生成时，意图不会永久残留） */
-    private void recordStopIntent(String messageId) {
-        long now = System.nanoTime();
-        long ttlNanos = STOP_INTENT_TTL.toNanos();
-        stopRequested.entrySet().removeIf(entry -> now - entry.getValue() > ttlNanos);
-        stopRequested.put(messageId, now);
-    }
-
-    /** 停止意图是否仍有效（未过期）；消费由 finishOnce / doFinally 统一摘除 */
-    private boolean hasStopIntent(String messageId) {
-        Long requestedAt = stopRequested.get(messageId);
-        return requestedAt != null && System.nanoTime() - requestedAt <= STOP_INTENT_TTL.toNanos();
+        stopRegistry.stop(messageId);
     }
 
     /** 仅接受清单内的模型，其余回退到当前客户端默认模型 */
@@ -287,11 +260,13 @@ public class ChatService {
     /** errorMessage 仅失败终态写入，刷新后仍展示与流式时一致的报错文案 */
     private void finishOnce(ChatStreamState state, MessageStatus status, String errorMessage) {
         if (state.finished.compareAndSet(false, true)) {
-            stopRequested.remove(state.messageId);
+            stopRegistry.clearIntent(state.messageId);
             conversationService.completeMessage(state.messageId, state.conversationId, state.answer.toString(),
                     status, state.model, state.durationMs(), state.ttftOrNull(), state.measuredReasoningOrNull(),
                     state.persistedReasoning(), state.owner, errorMessage);
             conversationService.saveToolCalls(state.messageId, state.persistedToolCallsJson());
+            // 终态已落库：唤醒等待中的停止接口，让它确认后再返回
+            stopRegistry.confirmTerminal(state.messageId);
         }
     }
 
