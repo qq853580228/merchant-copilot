@@ -300,6 +300,42 @@ export function useChatStream({
     });
   }
 
+  /** 读取缓存里的消息：停止后回查会整页覆盖缓存，先把本地已停止的结果留一份 */
+  function readCachedMessage(conversationId: string, messageId: string): Message | null {
+    const page = queryClient.getQueryData<MessagePage>(messagesKey(conversationId));
+    return page?.items.find((item) => item.id === messageId) ?? null;
+  }
+
+  /**
+   * 停止后回查：只为拉回服务端落库的思考耗时/耗时口径。
+   * 停止请求可能早于服务端开始本次生成（重新生成尤其明显：消息行还在上一轮已落库的状态），
+   * 此时回查读到的仍是上一轮的旧正文，直接覆盖缓存会把原回答重新显示出来。
+   * 因此只有服务端已写入终态才采信整行，否则正文/状态保留本地已停止的结果。
+   */
+  async function refreshStoppedMessage(conversationId: string, messageId: string) {
+    const local = readCachedMessage(conversationId, messageId);
+    await queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
+    if (!local) return;
+    queryClient.setQueryData<MessagePage>(messagesKey(conversationId), (current) => {
+      if (!current) return current;
+      const index = current.items.findIndex((item) => item.id === messageId);
+      const server = index === -1 ? null : current.items[index];
+      // 服务端已落库本次停止/失败终态：整行以服务端为准，与刷新后口径一致
+      if (!server || server.status === 'stopped' || server.status === 'error') return current;
+      const items = [...current.items];
+      items[index] = {
+        ...server,
+        status: local.status,
+        content: local.content,
+        reasoning: local.reasoning,
+        durationMs: local.durationMs,
+        ttftMs: local.ttftMs,
+        reasoningMs: server.reasoningMs ?? local.reasoningMs,
+      };
+      return { ...current, items };
+    });
+  }
+
   /** 用户消息先以临时 id 入列，拿到服务端 id 后替换，避免删除/分享时引用不存在的 id */
   function replaceTempUserMessageId(conversationId: string, assistantId: string, userId: string) {
     queryClient.setQueryData<MessagePage>(messagesKey(conversationId), (current) => {
@@ -419,12 +455,10 @@ export function useChatStream({
     }
 
     // 先让服务端记录「用户主动停止」，再中断 SSE；请求失败也要中断连接
-    rememberStopped(stream.serverMessageId);
-    void requestStopMessage(stream.conversationId, stream.serverMessageId)
-      .then(() => {
-        // 停止接口成功后服务端已写入思考耗时：拉取消息覆盖本地估算，与刷新后口径一致
-        void queryClient.invalidateQueries({ queryKey: messagesKey(stream.conversationId) });
-      })
+    const serverMessageId = stream.serverMessageId;
+    rememberStopped(serverMessageId);
+    void requestStopMessage(stream.conversationId, serverMessageId)
+      .then(() => refreshStoppedMessage(stream.conversationId, serverMessageId))
       .catch(() => undefined)
       .finally(() => controller?.abort());
   }
@@ -553,9 +587,7 @@ export function useChatStream({
             clearPendingStopTimer();
             rememberStopped(meta.messageId);
             void requestStopMessage(conversationId, meta.messageId)
-              .then(() =>
-                queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) }),
-              )
+              .then(() => refreshStoppedMessage(conversationId, meta.messageId))
               .catch(() => undefined)
               .finally(() => controller.abort());
             return;

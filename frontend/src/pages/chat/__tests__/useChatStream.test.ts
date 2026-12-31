@@ -265,4 +265,94 @@ describe('useChatStream', () => {
     });
     expect(requestStopMessage).toHaveBeenCalledWith('c1', 'srv-slow');
   });
+
+  it('停止后回查读到上一轮旧回答：不用它覆盖已停止的消息', async () => {
+    queryClient.setQueryData<MessagePage>(messagesKey('c1'), {
+      items: [
+        {
+          id: 'u1',
+          conversationId: 'c1',
+          role: 'user',
+          content: '原问题',
+          status: 'done',
+          createdAt: '2020-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'a1',
+          conversationId: 'c1',
+          role: 'assistant',
+          content: '旧回答',
+          status: 'done',
+          createdAt: '2020-01-01T00:00:00.000Z',
+          durationMs: 6713,
+          ttftMs: 1613,
+          model: 'old-model',
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    });
+    // 停止请求早于服务端开始本次生成：回查读到的仍是上一轮已落库的旧回答
+    const invalidateSpy = vi
+      .spyOn(queryClient, 'invalidateQueries')
+      .mockImplementation(async () => {
+        queryClient.setQueryData<MessagePage>(messagesKey('c1'), {
+          items: [
+            {
+              id: 'a1',
+              conversationId: 'c1',
+              role: 'assistant',
+              content: '旧回答',
+              status: 'done',
+              createdAt: '2020-01-01T00:00:00.000Z',
+              durationMs: 6713,
+              ttftMs: 1613,
+              reasoningMs: null,
+              model: 'old-model',
+            },
+          ],
+          hasMore: false,
+          nextCursor: null,
+        });
+      });
+    vi.mocked(streamConversationMessage).mockImplementationOnce(
+      (options) =>
+        new Promise((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const { result } = renderHook(
+      () => useChatStream({ activeId: null, onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    let started: Promise<void> | undefined;
+    await act(async () => {
+      started = result.current.startStream({
+        conversationId: 'c1',
+        content: '原问题',
+        regenerate: true,
+        replaceAssistantId: 'a1',
+        targetMessageId: 'a1',
+      });
+    });
+    await act(async () => {
+      result.current.stopStreaming();
+    });
+    await act(async () => {
+      await started;
+    });
+
+    // 回查只用于补思考耗时：正文与状态保留本地已停止的结果，旧回答不能被显示回来
+    expect(invalidateSpy).toHaveBeenCalled();
+    const assistant = queryClient
+      .getQueryData<MessagePage>(messagesKey('c1'))
+      ?.items.find((item) => item.id === 'a1');
+    expect(assistant?.status).toBe('stopped');
+    expect(assistant?.content).toBe('');
+    expect(assistant?.durationMs).not.toBe(6713);
+    invalidateSpy.mockRestore();
+  });
 });
