@@ -43,6 +43,39 @@ const STREAM_FLUSH_INTERVAL_MS = 32;
 /** 等待首条 meta（服务端消息 id）的超时：超时仍未到达则直接断开，不再调停止接口 */
 const PENDING_STOP_TIMEOUT_MS = 5000;
 
+/** 用户主动停止的消息 id（sessionStorage）：刷新会丢光内存状态，但停止意图必须跨刷新保留 */
+const STOPPED_IDS_STORAGE_KEY = 'chat:stopped-message-ids';
+/** 停止标记有效期：只需覆盖「停止后回查状态仍延迟」的窗口 */
+const STOPPED_IDS_TTL_MS = 60_000;
+
+/** 读取并清理过期的停止标记 */
+function readStoppedIds(): Record<string, number> {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(STOPPED_IDS_STORAGE_KEY) ?? '{}') as Record<
+      string,
+      number
+    >;
+    const now = Date.now();
+    return Object.entries(raw).reduce<Record<string, number>>((acc, [id, at]) => {
+      if (typeof at === 'number' && now - at < STOPPED_IDS_TTL_MS) acc[id] = at;
+      return acc;
+    }, {});
+  } catch {
+    return {};
+  }
+}
+
+/** 增删停止标记；写不进去（隐私模式/配额）时降级为仅内存标记 */
+function patchStoppedIds(patch: (ids: Record<string, number>) => void): void {
+  const ids = readStoppedIds();
+  patch(ids);
+  try {
+    sessionStorage.setItem(STOPPED_IDS_STORAGE_KEY, JSON.stringify(ids));
+  } catch {
+    // 忽略：内存标记仍能覆盖当前页面生命周期内的续接判断
+  }
+}
+
 interface PendingStreamDelta {
   conversationId: string;
   messageId: string;
@@ -78,6 +111,8 @@ export function useChatStream({
   const pendingDeltaRef = useRef<PendingStreamDelta | null>(null);
   /** 服务端 meta 下发的助手消息 id（本地占位 id → 服务端 id），终态时据此纠正消息 id */
   const serverMessageIdsRef = useRef<Record<string, string>>({});
+  /** 用户主动停止过的消息 id：停止后回查可能短暂仍读到 streaming，不能被自动续接逻辑捡回来 */
+  const stoppedMessageIdsRef = useRef<Set<string>>(new Set());
   const flushFrameRef = useRef<number | null>(null);
   const lastFlushAtRef = useRef(0);
 
@@ -384,6 +419,7 @@ export function useChatStream({
     }
 
     // 先让服务端记录「用户主动停止」，再中断 SSE；请求失败也要中断连接
+    rememberStopped(stream.serverMessageId);
     void requestStopMessage(stream.conversationId, stream.serverMessageId)
       .then(() => {
         // 停止接口成功后服务端已写入思考耗时：拉取消息覆盖本地估算，与刷新后口径一致
@@ -487,6 +523,9 @@ export function useChatStream({
           ? targetMessageId
           : undefined,
     };
+    // 重新生成是用户主动发起的新一轮：解除此前的「停止」标记，允许后续正常续接
+    stoppedMessageIdsRef.current.delete(assistantId);
+    patchStoppedIds((ids) => delete ids[assistantId]);
     const controller = openStream(stream);
 
     try {
@@ -512,6 +551,7 @@ export function useChatStream({
           if (stream.pendingStop) {
             // 停止意图早于 meta：拿到服务端 id 立即调停止接口，再断开 SSE
             clearPendingStopTimer();
+            rememberStopped(meta.messageId);
             void requestStopMessage(conversationId, meta.messageId)
               .then(() =>
                 queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) }),
@@ -645,5 +685,29 @@ export function useChatStream({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
-  return { activeStream, activeStreamRef, failures, toolCalls, startStream, resumeStream, stopStreaming };
+  /** 记录用户停止过的消息：内存标记覆盖当前页面，sessionStorage 覆盖刷新后的续接判断 */
+  function rememberStopped(messageId: string): void {
+    stoppedMessageIdsRef.current.add(messageId);
+    patchStoppedIds((ids) => {
+      ids[messageId] = Date.now();
+    });
+  }
+
+  /** 该消息是否被用户主动停止：自动续接需跳过，避免把已停止的消息重新接回去并清空正文 */
+  function wasStoppedByUser(messageId: string): boolean {
+    if (stoppedMessageIdsRef.current.has(messageId)) return true;
+    // 刷新后内存标记已丢，从 sessionStorage 恢复，避免把延迟落库的 streaming 当成还在生成
+    return Boolean(readStoppedIds()[messageId]);
+  }
+
+  return {
+    activeStream,
+    activeStreamRef,
+    failures,
+    toolCalls,
+    startStream,
+    resumeStream,
+    stopStreaming,
+    wasStoppedByUser,
+  };
 }
