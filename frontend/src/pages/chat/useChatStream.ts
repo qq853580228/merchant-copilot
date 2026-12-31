@@ -7,6 +7,8 @@ import {
   StreamRequestError,
 } from '@/api/stream';
 import { createClientMessageId, isClientMessageId } from '@/utils/chat';
+import { toast } from '@/utils/toast';
+import { useStoppingGate } from './useStoppingGate';
 import { useConversationStatusStore } from '@/store/conversationStatus';
 import {
   appendStreamingContent,
@@ -98,6 +100,9 @@ export function useChatStream({
 }: UseChatStreamOptions) {
   const queryClient = useQueryClient();
   const [activeStream, setActiveStream] = useState<ActiveStream | null>(null);
+  /** 停止接口已发出但未落定的会话：该会话的输入框与重新生成保持禁用 */
+  const { beginStopping, endStopping, isStopping } = useStoppingGate();
+  const stopping = isStopping(activeId);
   const [failures, setFailures] = useState<Record<string, FailureInfo>>({});
   /** 已收集的 tool_call 事件（按助手消息分组）：仅本地静默收集，不渲染进气泡（§1.4） */
   const [toolCalls, setToolCalls] = useState<
@@ -447,9 +452,11 @@ export function useChatStream({
       // 首条 meta 还没到（prepareChat 尚未返回）：此时立刻断开会被服务端当作被动断开继续生成。
       // 保留连接等 meta 到达，拿到服务端 id 后立即调停止接口再断开；超时兜底直接断开。
       stream.pendingStop = true;
+      beginStopping(stream.conversationId);
       pendingStopTimerRef.current = window.setTimeout(() => {
         pendingStopTimerRef.current = null;
         controller?.abort();
+        endStopping(stream.conversationId);
       }, PENDING_STOP_TIMEOUT_MS);
       return;
     }
@@ -457,10 +464,11 @@ export function useChatStream({
     // 先让服务端记录「用户主动停止」，再中断 SSE；请求失败也要中断连接
     const serverMessageId = stream.serverMessageId;
     rememberStopped(serverMessageId);
-    void requestStopMessage(stream.conversationId, serverMessageId)
-      .then(() => refreshStoppedMessage(stream.conversationId, serverMessageId))
-      .catch(() => undefined)
-      .finally(() => controller?.abort());
+    // 停止接口落定前保持「停止中」，期间不允许再发起新生成
+    beginStopping(stream.conversationId);
+    void stopOnServer(stream.conversationId, serverMessageId, stream.generationId).finally(() =>
+      controller?.abort(),
+    );
   }
 
   /** 待停止等待结束（meta 到达或超时）：清掉兜底定时器 */
@@ -468,6 +476,36 @@ export function useChatStream({
     if (pendingStopTimerRef.current === null) return;
     window.clearTimeout(pendingStopTimerRef.current);
     pendingStopTimerRef.current = null;
+  }
+
+  /**
+   * 调停止接口并回查终态：失败重试一次，两次都失败说明服务端可能还在生成，
+   * 此时不解除「停止中」，交由门禁超时兜底，避免立刻发起的新一轮被误杀。
+   */
+  async function stopOnServer(conversationId: string, messageId: string, generationId?: string) {
+    if (!(await requestStopWithRetry(conversationId, messageId, generationId))) {
+      toast.warning('停止生成失败，请稍后重试');
+      return;
+    }
+    await refreshStoppedMessage(conversationId, messageId);
+    endStopping(conversationId);
+  }
+
+  /** 停止接口失败重试一次：仍失败返回 false */
+  async function requestStopWithRetry(
+    conversationId: string,
+    messageId: string,
+    generationId?: string,
+  ) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await requestStopMessage(conversationId, messageId, generationId);
+        return true;
+      } catch {
+        // 首次失败继续重试，两次都失败由调用方提示
+      }
+    }
+    return false;
   }
 
   /**
@@ -496,6 +534,8 @@ export function useChatStream({
     thinking: deepThinking = false,
   }: StartStreamOptions): Promise<void> {
     if (!prepareStream()) return;
+    // 新生成接管：上一轮的「停止中」不再阻塞输入
+    endStopping(conversationId);
     const now = new Date().toISOString();
     const assistantId = replaceAssistantId || createClientMessageId();
     // 重新生成复用消息 id：清掉上一世可能残留的流式条目与工具轨迹，避免正文/轨迹拼接错乱
@@ -573,8 +613,9 @@ export function useChatStream({
         thinking: deepThinking,
         signal: controller.signal,
         onMeta: (meta: StreamMeta) => {
-          // 记录服务端消息 id，供「停止」时先标记停止意图
+          // 记录服务端消息 id 与本次生成代次，供「停止」精确取消这一轮
           stream.serverMessageId = meta.messageId;
+          stream.generationId = meta.generationId;
           // 失败/停止时据此把占位 id 纠正为服务端 id，重试才能定位到该轮
           if (meta.messageId && meta.messageId !== assistantId) {
             serverMessageIdsRef.current[assistantId] = meta.messageId;
@@ -586,10 +627,9 @@ export function useChatStream({
             // 停止意图早于 meta：拿到服务端 id 立即调停止接口，再断开 SSE
             clearPendingStopTimer();
             rememberStopped(meta.messageId);
-            void requestStopMessage(conversationId, meta.messageId)
-              .then(() => refreshStoppedMessage(conversationId, meta.messageId))
-              .catch(() => undefined)
-              .finally(() => controller.abort());
+            void stopOnServer(conversationId, meta.messageId, meta.generationId).finally(() =>
+              controller.abort(),
+            );
             return;
           }
           // 停止/切换后活动流已被接管：迟到的 meta 不再写回消息
@@ -735,6 +775,7 @@ export function useChatStream({
   return {
     activeStream,
     activeStreamRef,
+    stopping,
     failures,
     toolCalls,
     startStream,

@@ -24,6 +24,8 @@ export interface ActiveStream {
   startedAt: number;
   /** 服务端返回的助手消息 id，用于主动停止时先标记停止意图 */
   serverMessageId?: string;
+  /** 本次生成代次（随 meta 下发）：停止时带上，服务端只取消这一轮，不会误伤重新生成的新一轮 */
+  generationId?: string;
   /** 是否由用户主动点击停止；用于与卸载/刷新导致的被动中断区分 */
   stoppedByUser?: boolean;
   /** 是否已软断开（切换会话/离开页面）：服务端继续生成，本地不再回写消息终态 */

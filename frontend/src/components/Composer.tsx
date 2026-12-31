@@ -26,6 +26,8 @@ interface ComposerProps {
   value: string;
   disabled: boolean;
   isStreaming: boolean;
+  /** 停止接口已发出但未落定：输入框与按钮全部禁用，避免停止未完成时又发起新一轮生成 */
+  stopping?: boolean;
   uploading: boolean;
   attachments: MessageAttachment[];
   models: AiModel[];
@@ -53,6 +55,7 @@ export function Composer({
   value,
   disabled,
   isStreaming,
+  stopping = false,
   uploading,
   attachments,
   models,
@@ -77,13 +80,14 @@ export function Composer({
   const canSend =
     !disabled &&
     !isStreaming &&
+    !stopping &&
     (value.trim().length > 0 || attachments.length > 0) &&
     value.length <= MAX_LENGTH;
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (isStreaming && event.key === 'Enter') {
+    if ((isStreaming || stopping) && event.key === 'Enter') {
       event.preventDefault();
-      toast.warning('对话生成中，请稍后发送');
+      toast.warning(stopping ? '正在停止生成，请稍候' : '对话生成中，请稍后发送');
       return;
     }
     if (
@@ -106,7 +110,7 @@ export function Composer({
       toast.warning('当前模型不支持上传附件');
       return;
     }
-    if (disabled || isStreaming) {
+    if (disabled || isStreaming || stopping) {
       toast.warning('对话生成中，请稍后上传');
       return;
     }
@@ -180,6 +184,7 @@ export function Composer({
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
+          disabled={stopping}
           className="composer-input"
           placeholder="输入经营问题，例如：最近转化率下降，我该先检查什么？"
           autoSize={{ minRows: 1, maxRows: 6 }}
@@ -198,7 +203,7 @@ export function Composer({
                       className="composer-upload-button"
                       icon={<PaperClipOutlined />}
                       loading={uploading}
-                      disabled={disabled || isStreaming || attachments.length >= 4}
+                      disabled={disabled || isStreaming || stopping || attachments.length >= 4}
                       aria-label="上传图片或文档"
                       title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
                       onClick={() => mobilePickerRef.current?.click()}
@@ -220,7 +225,9 @@ export function Composer({
                     accept={ACCEPT_TYPES}
                     multiple={false}
                     showUploadList={false}
-                    disabled={disabled || isStreaming || uploading || attachments.length >= 4}
+                    disabled={
+                      disabled || isStreaming || stopping || uploading || attachments.length >= 4
+                    }
                     beforeUpload={(file) => {
                       onUpload(file);
                       return false;
@@ -232,7 +239,7 @@ export function Composer({
                       className="composer-upload-button"
                       icon={<PaperClipOutlined />}
                       loading={uploading}
-                      disabled={disabled || isStreaming || attachments.length >= 4}
+                      disabled={disabled || isStreaming || stopping || attachments.length >= 4}
                       aria-label="上传图片或文档"
                       title="上传图片或 PDF/Word/Excel/CSV（最多 4 个）"
                     />
@@ -247,7 +254,7 @@ export function Composer({
                 value={model || undefined}
                 onChange={onModelChange}
                 options={models.map((item) => ({ value: item.id, label: item.label }))}
-                disabled={isStreaming}
+                disabled={isStreaming || stopping}
                 popupMatchSelectWidth={false}
                 aria-label="选择模型"
               />
@@ -256,7 +263,7 @@ export function Composer({
               <Dropdown
                 trigger={['click']}
                 placement="top"
-                disabled={isStreaming}
+                disabled={isStreaming || stopping}
                 menu={{
                   selectable: true,
                   selectedKeys: [thinking ? 'expert' : 'fast'],
@@ -271,7 +278,7 @@ export function Composer({
                   size="small"
                   type="text"
                   className="composer-mode-trigger"
-                  disabled={isStreaming}
+                  disabled={isStreaming || stopping}
                   aria-label={`回答模式：${thinking ? '专家' : '快速'}，点击切换`}
                 >
                   {thinking ? '专家' : '快速'}
@@ -293,6 +300,10 @@ export function Composer({
                 aria-label="停止生成"
               >
                 停止
+              </Button>
+            ) : stopping ? (
+              <Button type="primary" loading aria-label="正在停止生成">
+                停止中
               </Button>
             ) : (
               <Button

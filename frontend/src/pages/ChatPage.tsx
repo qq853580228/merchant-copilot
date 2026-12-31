@@ -98,6 +98,7 @@ export function ChatPage() {
   const {
     activeStream,
     activeStreamRef,
+    stopping,
     failures,
     toolCalls,
     startStream,
@@ -379,6 +380,7 @@ export function ChatPage() {
       content.length > 4000 ||
       uploading ||
       activeStreamRef.current ||
+      stopping ||
       creatingConversationRef.current
     ) {
       return;
@@ -440,6 +442,7 @@ export function ChatPage() {
   const { handleRetry, handleRegenerate } = useRetryActions({
     activeId,
     activeStreamRef,
+    stopping,
     startStream,
     failures,
     visibleMessages,
@@ -599,6 +602,7 @@ export function ChatPage() {
             value: draft,
             disabled: creating || messagesQuery.isLoading || uploading,
             isStreaming: Boolean(activeStream),
+            stopping,
             uploading,
             attachments,
             models: aiModels,

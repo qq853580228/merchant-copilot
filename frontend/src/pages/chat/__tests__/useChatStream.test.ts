@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement, type ReactNode } from 'react';
 import { streamConversationMessage, StreamRequestError } from '@/api/stream';
 import { requestStopMessage } from '@/api/client';
+import { toast } from '@/utils/toast';
 import { useChatStream } from '../useChatStream';
 import { messagesKey } from '../messages';
 import type { MessagePage } from '@/types';
@@ -34,6 +35,8 @@ describe('useChatStream', () => {
     createElement(QueryClientProvider, { client: queryClient }, children);
 
   beforeEach(() => {
+    sessionStorage.clear();
+    vi.mocked(requestStopMessage).mockResolvedValue(undefined);
     // 环境可能没有 rAF：用宏任务桩保证节流缓冲可推进
     vi.stubGlobal(
       'requestAnimationFrame',
@@ -41,7 +44,12 @@ describe('useChatStream', () => {
     );
     vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
     vi.mocked(streamConversationMessage).mockImplementation(async (options) => {
-      options.onMeta({ messageId: 'srv-1', userMessageId: 'u1', model: 'test-model' });
+      options.onMeta({
+        messageId: 'srv-1',
+        userMessageId: 'u1',
+        model: 'test-model',
+        generationId: 'gen-1',
+      });
       options.onDelta('hello');
       options.onToolCall?.(
         '{"type":"tool_call","name":"get_sales_summary","status":"start","error":null}',
@@ -213,8 +221,8 @@ describe('useChatStream', () => {
     await act(async () => {
       result.current.stopStreaming();
     });
-    // 目标消息已落库：不必等 meta，直接用目标消息 id 调停止接口
-    expect(requestStopMessage).toHaveBeenCalledWith('c1', 'a1');
+    // 目标消息已落库：不必等 meta，直接用目标消息 id 调停止接口（此时没有代次，服务端按消息 id 处理）
+    expect(requestStopMessage).toHaveBeenCalledWith('c1', 'a1', undefined);
 
     await act(async () => {
       await started;
@@ -227,7 +235,14 @@ describe('useChatStream', () => {
 
   it('meta 未到达就停止：拿到 serverMessageId 后先调停止接口再断开', async () => {
     const metaHolder: {
-      emit: ((meta: { messageId: string; userMessageId: string; model: string }) => void) | null;
+      emit:
+        | ((meta: {
+            messageId: string;
+            userMessageId: string;
+            model: string;
+            generationId?: string;
+          }) => void)
+        | null;
     } = { emit: null };
     vi.mocked(streamConversationMessage).mockImplementationOnce(
       (options) =>
@@ -258,12 +273,52 @@ describe('useChatStream', () => {
       ?.items.find((item) => item.role === 'assistant');
     expect(stopped?.status).toBe('stopped');
 
-    // meta 到达：立刻用服务端 id 调停止接口，然后断开连接
+    // meta 到达：立刻用服务端 id + 本次代次调停止接口，然后断开连接
     await act(async () => {
-      metaHolder.emit?.({ messageId: 'srv-slow', userMessageId: 'u1', model: 'test-model' });
+      metaHolder.emit?.({
+        messageId: 'srv-slow',
+        userMessageId: 'u1',
+        model: 'test-model',
+        generationId: 'gen-slow',
+      });
       await started;
     });
-    expect(requestStopMessage).toHaveBeenCalledWith('c1', 'srv-slow');
+    expect(requestStopMessage).toHaveBeenCalledWith('c1', 'srv-slow', 'gen-slow');
+  });
+
+  it('停止带 meta 下发的代次：服务端只取消这一轮生成', async () => {
+    vi.mocked(streamConversationMessage).mockImplementationOnce(
+      (options) =>
+        new Promise((_resolve, reject) => {
+          options.onMeta({
+            messageId: 'srv-1',
+            userMessageId: 'u1',
+            model: 'test-model',
+            generationId: 'gen-1',
+          });
+          options.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const { result } = renderHook(
+      () => useChatStream({ activeId: 'c1', onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    let started: Promise<void> | undefined;
+    await act(async () => {
+      started = result.current.startStream({ conversationId: 'c1', content: '问题' });
+    });
+    await act(async () => {
+      result.current.stopStreaming();
+    });
+
+    // 迟到的旧停止请求会带上旧代次，服务端据此忽略，不会取消重新生成的新一轮
+    expect(requestStopMessage).toHaveBeenCalledWith('c1', 'srv-1', 'gen-1');
+    await act(async () => {
+      await started;
+    });
   });
 
   it('停止后回查读到上一轮旧回答：不用它覆盖已停止的消息', async () => {
@@ -354,5 +409,102 @@ describe('useChatStream', () => {
     expect(assistant?.content).toBe('');
     expect(assistant?.durationMs).not.toBe(6713);
     invalidateSpy.mockRestore();
+  });
+
+  it('停止接口落定前保持停止中：期间不允许发起新一轮生成，落定后恢复', async () => {
+    let resolveStop: (() => void) | undefined;
+    vi.mocked(requestStopMessage).mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveStop = resolve;
+        }),
+    );
+    vi.mocked(streamConversationMessage).mockImplementationOnce(
+      (options) =>
+        new Promise((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const { result } = renderHook(
+      () => useChatStream({ activeId: 'c1', onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    let started: Promise<void> | undefined;
+    await act(async () => {
+      started = result.current.startStream({
+        conversationId: 'c1',
+        content: '原问题',
+        regenerate: true,
+        replaceAssistantId: 'a1',
+        targetMessageId: 'a1',
+      });
+    });
+
+    await act(async () => {
+      result.current.stopStreaming();
+    });
+    // /stop 未返回：保持停止中，此时发起重新生成会把新一轮当成要停的那一轮取消
+    expect(result.current.stopping).toBe(true);
+
+    await act(async () => {
+      resolveStop?.();
+      await started;
+    });
+    expect(result.current.stopping).toBe(false);
+  });
+
+  it('停止接口重试仍失败：不立即解除停止中，避免新一轮被误杀', async () => {
+    vi.mocked(requestStopMessage).mockRejectedValue(new Error('network'));
+    const warn = vi.spyOn(toast, 'warning').mockImplementation(() => undefined);
+    vi.mocked(streamConversationMessage).mockImplementationOnce(
+      (options) =>
+        new Promise((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const { result } = renderHook(
+      () => useChatStream({ activeId: 'c1', onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    let started: Promise<void> | undefined;
+    await act(async () => {
+      started = result.current.startStream({
+        conversationId: 'c1',
+        content: '原问题',
+        regenerate: true,
+        replaceAssistantId: 'a1',
+        targetMessageId: 'a1',
+      });
+    });
+
+    await act(async () => {
+      result.current.stopStreaming();
+      await started;
+    });
+
+    // 停止接口失败说明服务端可能还在生成：保持禁用，交由兜底超时解除
+    expect(vi.mocked(requestStopMessage)).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith('停止生成失败，请稍后重试');
+    expect(result.current.stopping).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('刷新重进：停止中标记跨刷新保留，期间仍拦截新生成', async () => {
+    sessionStorage.setItem(
+      'chat:stopping-conversation-ids',
+      JSON.stringify({ c1: Date.now() }),
+    );
+    const { result } = renderHook(
+      () => useChatStream({ activeId: 'c1', onRequestSucceeded: vi.fn(), onRequestFailed: vi.fn() }),
+      { wrapper },
+    );
+
+    expect(result.current.stopping).toBe(true);
   });
 });

@@ -1,20 +1,21 @@
 package com.merchantcopilot.service;
 
-import com.merchantcopilot.ai.ModelChunk;
-import com.merchantcopilot.ai.ModelToolCall;
-import com.merchantcopilot.dto.ChatEventPayloads;
-import com.merchantcopilot.dto.Envelope;
-import com.merchantcopilot.exception.ErrorCode;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.http.codec.ServerSentEvent;
-import org.springframework.security.core.context.SecurityContext;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
+
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.security.core.context.SecurityContext;
+
+import com.merchantcopilot.ai.ModelChunk;
+import com.merchantcopilot.ai.ModelToolCall;
+import com.merchantcopilot.dto.ChatEventPayloads;
+import com.merchantcopilot.dto.Envelope;
+import com.merchantcopilot.exception.ErrorCode;
 
 /**
  * 单次流式请求的跨轮次状态（PRODUCT_PLAN 1.4）：
@@ -25,6 +26,8 @@ class ChatStreamState {
 
     final String conversationId;
     final String messageId;
+    /** 本次生成代次：停止请求按代次精确取消，避免旧代次误伤重新生成的新一轮 */
+    final String generationId;
     final String model;
     final String owner;
     final boolean thinking;
@@ -56,10 +59,11 @@ class ChatStreamState {
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON_MAPPER =
             new com.fasterxml.jackson.databind.ObjectMapper();
 
-    ChatStreamState(String conversationId, String messageId, String model, String owner, boolean thinking,
-            List<ToolCallback> toolCallbacks, long startedNanos, SecurityContext securityContext) {
+    ChatStreamState(String conversationId, String messageId, String generationId, String model, String owner,
+            boolean thinking, List<ToolCallback> toolCallbacks, long startedNanos, SecurityContext securityContext) {
         this.conversationId = conversationId;
         this.messageId = messageId;
+        this.generationId = generationId;
         this.model = model;
         this.owner = owner;
         this.thinking = thinking;

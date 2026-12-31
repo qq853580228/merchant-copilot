@@ -138,16 +138,18 @@ public class ChatService {
         }
 
         String messageId = prepared.assistantMessageId();
+        // 代次先于 meta 登记：meta 里要带 generationId，前端「停止」据此精确取消本轮生成
+        String generationId = stopRegistry.registerPending(messageId);
 
         // 首条 meta 在消息落库后立即下发：前端「停止」依赖它调用停止接口，
         // 不能等 RAG 检索与模型首字（慢模型下可能数秒）；命中知识库时后续再补发一条带引用的 meta
         ServerSentEvent<Object> metaEvent = event("meta",
-                ChatEventPayloads.metaFrom(messageId, prepared.userMessageId(), model));
+                ChatEventPayloads.metaFrom(messageId, prepared.userMessageId(), model, generationId));
         // meta 先进续传缓冲：刷新后 resume 的客户端靠它拿到 messageId/模型
         publishToStreamTask(conversationId, List.of(metaEvent));
 
         // 跨轮次共享状态：正文/推理/token 累计、工具轮次计数、入口线程登录上下文（工具执行时回填）
-        ChatStreamState state = new ChatStreamState(conversationId, messageId, model, owner,
+        ChatStreamState state = new ChatStreamState(conversationId, messageId, generationId, model, owner,
                 request.thinking(), analyticsTools == null ? List.of() : analyticsTools.callbacks(),
                 System.nanoTime(), SecurityContextHolder.getContext());
         // RAG 知识库检索改到首条 meta 之后异步执行，命中后补发一条带引用的 meta 再开始生成
@@ -163,7 +165,7 @@ public class ChatService {
                             if (!rag.references().isEmpty()) {
                                 ServerSentEvent<Object> referencesEvent = event("meta",
                                         ChatEventPayloads.metaFrom(rag.references(), messageId,
-                                                prepared.userMessageId(), model));
+                                                prepared.userMessageId(), model, generationId));
                                 publishToStreamTask(conversationId, List.of(referencesEvent));
                                 ragEvents.add(referencesEvent);
                             }
@@ -178,7 +180,7 @@ public class ChatService {
                         }))
                 .onErrorResume(error -> streamError(error, state))
                 .doOnCancel(() -> {
-                    finishOnce(state, stopRegistry.hasIntent(state.messageId)
+                    finishOnce(state, stopRegistry.hasIntent(state.messageId, state.generationId)
                             ? MessageStatus.STOPPED : MessageStatus.DONE);
                     completeStreamTask(conversationId);
                 })
@@ -186,20 +188,18 @@ public class ChatService {
                     if (llmSample[0] != null && chatMetrics != null) {
                         chatMetrics.stopLlmTimer(llmSample[0]);
                     }
-                    stopRegistry.unregisterGeneration(state.messageId);
-                    stopRegistry.clearIntent(state.messageId);
+                    stopRegistry.unregisterGeneration(state.messageId, state.generationId);
+                    stopRegistry.clearIntent(state.messageId, state.generationId);
                 });
 
         // 生成任务与 HTTP 连接解耦：SSE 断开（刷新/关闭页面）只会取消当前订阅，
         // 后台仍继续生成并落库完整回答；只有用户主动「停止」才会取消生成订阅。
         ConnectableFlux<ServerSentEvent<Object>> connectable = generation.replay();
-        // 信号先于订阅登记：停止请求可能正好落在 prepareChat 之后、meta 之前，此时也要能等到终态
-        stopRegistry.registerPending(messageId);
         Disposable connection = connectable.connect();
-        stopRegistry.registerGeneration(messageId, connection);
-        if (connection.isDisposed() || stopRegistry.hasIntent(messageId)) {
+        stopRegistry.registerGeneration(messageId, generationId, connection);
+        if (connection.isDisposed() || stopRegistry.hasIntent(messageId, generationId)) {
             connection.dispose();
-            stopRegistry.unregisterGeneration(messageId, connection);
+            stopRegistry.unregisterGeneration(messageId, generationId);
         }
         return connectable;
     }
@@ -218,7 +218,13 @@ public class ChatService {
      * 刷新、关闭页面、切换网络等被动断开只取消 SSE 订阅，不会调用该方法，因此后台会继续生成完整回答。
      * 停止请求可能早于生成订阅登记（prepareChat 已改写消息、meta 尚未下发），此时也先记下意图，
      * stream() 在登记订阅后会据此立即取消，避免用户点了停止、后台却继续生成。
+     * generationId 由 meta 下发，用于精确指向某一轮生成：旧代次的迟到停止不会取消新一轮生成。
      */
+    public void requestStop(String messageId, String generationId) {
+        stopRegistry.stop(messageId, generationId);
+    }
+
+    /** 未带代次的停止（兼容未升级的客户端）：按消息 id 处理 */
     public void requestStop(String messageId) {
         stopRegistry.stop(messageId);
     }
@@ -260,13 +266,13 @@ public class ChatService {
     /** errorMessage 仅失败终态写入，刷新后仍展示与流式时一致的报错文案 */
     private void finishOnce(ChatStreamState state, MessageStatus status, String errorMessage) {
         if (state.finished.compareAndSet(false, true)) {
-            stopRegistry.clearIntent(state.messageId);
+            stopRegistry.clearIntent(state.messageId, state.generationId);
             conversationService.completeMessage(state.messageId, state.conversationId, state.answer.toString(),
                     status, state.model, state.durationMs(), state.ttftOrNull(), state.measuredReasoningOrNull(),
                     state.persistedReasoning(), state.owner, errorMessage);
             conversationService.saveToolCalls(state.messageId, state.persistedToolCallsJson());
             // 终态已落库：唤醒等待中的停止接口，让它确认后再返回
-            stopRegistry.confirmTerminal(state.messageId);
+            stopRegistry.confirmTerminal(state.messageId, state.generationId);
         }
     }
 

@@ -24,8 +24,9 @@ export const API_PATH = {
   messagePage: (id: string) => `/api/conversations/${encodeURIComponent(id)}/messages/page`,
   streamMessage: (id: string) =>
     `/api/conversations/${encodeURIComponent(id)}/messages/stream`,
-  stopMessage: (id: string, messageId: string) =>
-    `/api/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/stop`,
+  stopMessage: (id: string, messageId: string, generationId?: string) =>
+    `/api/conversations/${encodeURIComponent(id)}/messages/${encodeURIComponent(messageId)}/stop` +
+    (generationId ? `?generationId=${encodeURIComponent(generationId)}` : ''),
   sseResume: (id: string) => `/api/sse/resume?conversationId=${encodeURIComponent(id)}`,
   conversationShare: (id: string) => `/api/conversations/${encodeURIComponent(id)}/share`,
   sharedConversation: (token: string) => `/api/share/${encodeURIComponent(token)}`,
