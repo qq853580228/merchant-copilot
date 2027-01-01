@@ -24,6 +24,6 @@ public interface RagService {
     /** 向量相似度检索，返回来源文档与原文片段 */
     List<RagSearchResult> search(Long merchantId, String query);
 
-    /** 拼接带引用标记的上下文，供模型生成时溯源 */
-    String buildContextWithCitations(String query);
+    /** 拼接带引用标记的上下文，供模型生成时溯源；租户显式传入，避免异步线程丢失登录上下文 */
+    String buildContextWithCitations(Long merchantId, String query);
 }
