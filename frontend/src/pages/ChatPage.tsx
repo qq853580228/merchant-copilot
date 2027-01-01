@@ -243,11 +243,13 @@ export function ChatPage() {
       }
       return;
     }
+    // 停止进行中不发起续接，避免回查短暂读到 streaming 时被续接清空正文
+    if (stopping) return;
     if (resumedMessageIdsRef.current.has(last.id)) return;
     resumedMessageIdsRef.current.add(last.id);
     void resumeStream(activeId, last.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId, activeStream, messages]);
+  }, [activeId, activeStream, messages, stopping]);
 
   // 切换会话时关闭正在预览的附件与重命名弹窗
   useEffect(() => {
