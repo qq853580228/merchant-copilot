@@ -101,9 +101,16 @@ export function deleteConversationMessages(
 /**
  * 标记用户主动停止生成：服务端会取消后台生成并把已生成内容保存为 stopped。
  * 页面刷新/关闭只中断 SSE 连接，不会调用该接口，后台会继续生成完整回答。
+ * generationId 来自 meta：停止只作用于这一轮生成，迟到的旧停止不会取消重新生成的新一轮。
  */
-export function requestStopMessage(conversationId: string, messageId: string): Promise<void> {
-  return http.post(API_PATH.stopMessage(conversationId, messageId)).then(() => undefined);
+export function requestStopMessage(
+  conversationId: string,
+  messageId: string,
+  generationId?: string,
+): Promise<void> {
+  return http
+    .post(API_PATH.stopMessage(conversationId, messageId, generationId))
+    .then(() => undefined);
 }
 
 /** 游标分页读取消息；before 为上一页的 nextCursor */

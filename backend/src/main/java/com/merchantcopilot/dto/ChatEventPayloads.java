@@ -1,20 +1,21 @@
 package com.merchantcopilot.dto;
 
-import com.merchantcopilot.rag.dto.RagSearchResult;
-
 import java.util.List;
 
+import com.merchantcopilot.rag.dto.RagSearchResult;
+
 public class ChatEventPayloads {
-    /** 始流：返回 assistant 与 user 消息 ID + 模型，为前端预留引用位置 */
+    /**
+     * 始流：返回 assistant 与 user 消息 ID + 模型 + 本次生成代次，为前端预留引用位置。
+     * generationId 用于「停止」精确指向某一轮生成：同一消息重新生成时旧代次不可误伤新一轮。
+     */
     public record Meta(
             String messageId,
             String userMessageId,
             String model,
+            String generationId,
             List<Reference> references
     ) {
-        public Meta(String messageId, String userMessageId, String model) {
-            this(messageId, userMessageId, model, List.of());
-        }
     }
 
     /** 思考过程增量 */
@@ -80,18 +81,20 @@ public class ChatEventPayloads {
         }
     }
 
-    public static Meta metaFrom(List<RagSearchResult> references, String assistantId, String userMessageId, String model) {
+    public static Meta metaFrom(List<RagSearchResult> references, String assistantId, String userMessageId,
+            String model, String generationId) {
         return new Meta(
                 assistantId,
                 userMessageId,
                 model,
+                generationId,
                 references.stream()
                         .map(Reference::from)
                         .toList()
         );
     }
 
-    public static Meta metaFrom(String assistantId, String userMessageId, String model) {
-        return new Meta(assistantId, userMessageId, model);
+    public static Meta metaFrom(String assistantId, String userMessageId, String model, String generationId) {
+        return new Meta(assistantId, userMessageId, model, generationId, List.of());
     }
 }

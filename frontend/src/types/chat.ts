@@ -69,6 +69,8 @@ export interface StreamMeta {
   /** 本轮用户消息在服务端持久化后的真实 id，用于替换前端的临时 id */
   userMessageId?: string;
   model: string;
+  /** 本次生成代次：停止时带上，服务端据此只取消这一轮，不会误伤重新生成的新一轮 */
+  generationId?: string;
   /** RAG 检索命中的引用，空数组表示未开启 RAG 或未命中 */
   references?: RagReference[];
 }

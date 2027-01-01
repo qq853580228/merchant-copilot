@@ -109,10 +109,11 @@ public class ConversationController {
         return chatService.stream(id, request);
     }
 
-    /** 用户主动停止生成：取消后台生成订阅，已生成内容保存为 stopped */
+    /** 用户主动停止生成：取消后台生成订阅，已生成内容保存为 stopped；generationId 精确定位某一轮生成 */
     @PostMapping("/{id}/messages/{messageId}/stop")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void stopMessage(@PathVariable String id, @PathVariable String messageId) {
-        chatService.requestStop(messageId);
+    public void stopMessage(@PathVariable String id, @PathVariable String messageId,
+            @RequestParam(required = false) String generationId) {
+        chatService.requestStop(messageId, generationId);
     }
 }

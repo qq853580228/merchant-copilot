@@ -80,8 +80,13 @@ class ChatServiceTest {
         assertThat(events.get(0).event()).isEqualTo("meta");
         Envelope metaEnv = (Envelope) events.get(0).data();
         assertThat(metaEnv.code()).isEqualTo(200);
-        assertThat(metaEnv.data()).isEqualTo(
-                new ChatEventPayloads.Meta(MESSAGE_ID, "user-message-id", "demo-merchant-copilot"));
+        ChatEventPayloads.Meta meta = (ChatEventPayloads.Meta) metaEnv.data();
+        assertThat(meta.messageId()).isEqualTo(MESSAGE_ID);
+        assertThat(meta.userMessageId()).isEqualTo("user-message-id");
+        assertThat(meta.model()).isEqualTo("demo-merchant-copilot");
+        assertThat(meta.references()).isEmpty();
+        // 代次随 meta 下发：前端「停止」据此精确取消本轮，不会误伤重新生成的新一轮
+        assertThat(meta.generationId()).isNotBlank();
         assertThat(events.subList(1, events.size() - 1))
                 .allSatisfy(event -> assertThat(event.event()).isIn("delta", "reasoning", "reasoning_start", "reasoning_end"));
         assertThat(events).anySatisfy(event -> assertThat(event.event()).isEqualTo("reasoning"));
@@ -136,6 +141,33 @@ class ChatServiceTest {
         verify(conversationService).completeMessage(eq(MESSAGE_ID), eq(CONVERSATION_ID), eq("已生成部分"),
                 eq(MessageStatus.ERROR), eq("failing-model"), anyLong(), isNotNull(), any(), any(), eq("1"),
                 eq("AI 服务暂时不可用，请稍后重试"));
+    }
+
+    @Test
+    void metaCarriesGenerationIdSoStopCanTargetOneRun() {
+        ChatModelClient nonCompletingClient = new ChatModelClient() {
+            @Override
+            public String modelName() {
+                return "slow-model";
+            }
+
+            @Override
+            public Flux<ModelChunk> stream(List<ModelMessage> messages, String model) {
+                return Flux.create(sink -> sink.next(ModelChunk.content("部分内容")));
+            }
+        };
+        ChatService chatService = new ChatService(conversationService, nonCompletingClient, rateLimiter,
+                currentUserService, new AiProperties(), fileStorageService);
+        givenPreparedChat("slow-model");
+
+        StepVerifier.create(chatService.stream(CONVERSATION_ID, new StreamMessageRequest("问题", false, null)))
+                .expectNextMatches(event -> {
+                    ChatEventPayloads.Meta meta = (ChatEventPayloads.Meta) ((Envelope) event.data()).data();
+                    return "meta".equals(event.event()) && meta.generationId() != null
+                            && !meta.generationId().isBlank();
+                })
+                .thenCancel()
+                .verify(Duration.ofSeconds(5));
     }
 
     @Test
