@@ -33,6 +33,8 @@ interface FooterActionsProps {
   onRegenerate?: (message: Message) => void;
   /** 打开消息级举报弹窗（仅 assistant 的「更多」菜单） */
   onReport?: () => void;
+  /** 流式/停止中：footer 只留复制 */
+  copyOnly?: boolean;
 }
 
 /** 分享页等只读场景：footer 只保留一个举报入口 */
@@ -69,6 +71,7 @@ export function FooterActions({
   canRegenerate = false,
   onRegenerate,
   onReport,
+  copyOnly = false,
 }: FooterActionsProps) {
   const timeNode = (
     <div
@@ -127,6 +130,14 @@ export function FooterActions({
             </Tooltip>
           )}
         </div>
+      </div>
+    );
+  }
+
+  if (copyOnly) {
+    return (
+      <div className="message-footer">
+        <div className="message-actions">{copyAction}</div>
       </div>
     );
   }

@@ -433,13 +433,12 @@ export function useChatStream({
     const stream = activeStreamRef.current;
     if (!stream) return;
 
-    // 先把 store 正文回写查询缓存再写「已停止」，保证停止前收到的字不丢
+    // 先把 store 正文回写查询缓存，保证停止前收到的字不丢；「已停止」等停止接口落定后再写
     finalizeStreamContent(stream.conversationId, stream.assistantId);
     stream.stoppedByUser = true;
     const messageId = adoptServerMessageId(stream.conversationId, stream.assistantId);
     updateMessage(stream.conversationId, messageId, (item) => ({
       ...item,
-      status: 'stopped',
       durationMs: Date.now() - stream.startedAt,
     }));
 
@@ -452,6 +451,8 @@ export function useChatStream({
       // 首条 meta 还没到（prepareChat 尚未返回）：此时立刻断开会被服务端当作被动断开继续生成。
       // 保留连接等 meta 到达，拿到服务端 id 后立即调停止接口再断开；超时兜底直接断开。
       stream.pendingStop = true;
+      // 没有可回查的服务端 id：立即定格为已停止
+      updateMessage(stream.conversationId, messageId, (item) => ({ ...item, status: 'stopped' }));
       beginStopping(stream.conversationId);
       pendingStopTimerRef.current = window.setTimeout(() => {
         pendingStopTimerRef.current = null;
@@ -487,6 +488,9 @@ export function useChatStream({
       toast.warning('停止生成失败，请稍后重试');
       return;
     }
+    // 204 后定格：正文回写 + 标记已停止，再回查（回查只补思考耗时，本地已停止的结果优先）
+    finalizeStreamContent(conversationId, messageId);
+    updateMessage(conversationId, messageId, (item) => ({ ...item, status: 'stopped' }));
     await refreshStoppedMessage(conversationId, messageId);
     endStopping(conversationId);
   }
