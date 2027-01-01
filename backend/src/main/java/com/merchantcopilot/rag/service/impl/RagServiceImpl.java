@@ -1,6 +1,16 @@
 package com.merchantcopilot.rag.service.impl;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+
 import com.merchantcopilot.config.AiProperties;
+import com.merchantcopilot.observability.ChatMetrics;
 import com.merchantcopilot.rag.client.EmbeddingClient;
 import com.merchantcopilot.rag.client.VectorStoreClient;
 import com.merchantcopilot.rag.dto.RagDocumentInfo;
@@ -12,17 +22,6 @@ import com.merchantcopilot.rag.repository.mapper.RagChunkMapper;
 import com.merchantcopilot.rag.repository.mapper.RagDocumentMapper;
 import com.merchantcopilot.rag.service.contract.RagService;
 import com.merchantcopilot.rag.util.TextSplitter;
-import com.merchantcopilot.security.MerchantContext;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.stereotype.Service;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
-
-import com.merchantcopilot.observability.ChatMetrics;
 
 @Service
 @ConditionalOnProperty(prefix = "app.ai.rag", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -139,8 +138,8 @@ public class RagServiceImpl implements RagService {
     }
 
     @Override
-    public String buildContextWithCitations(String query) {
-        List<RagSearchResult> results = search(MerchantContext.current(), query);
+    public String buildContextWithCitations(Long merchantId, String query) {
+        List<RagSearchResult> results = search(merchantId, query);
         if (results.isEmpty()) {
             return "";
         }

@@ -43,7 +43,7 @@ final class ChatRagSupport {
         }
         return Mono.fromCallable(() -> {
             try {
-                String context = service.buildContextWithCitations(content);
+                String context = service.buildContextWithCitations(merchantId, content);
                 if (context.isBlank()) {
                     return Outcome.empty();
                 }

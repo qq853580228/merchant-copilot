@@ -329,7 +329,7 @@ class ChatServiceTest {
             RagService ragService = mock(RagService.class);
             CountDownLatch ragStarted = new CountDownLatch(1);
             CountDownLatch releaseRag = new CountDownLatch(1);
-            when(ragService.buildContextWithCitations("问题")).thenAnswer(invocation -> {
+            when(ragService.buildContextWithCitations(any(), eq("问题"))).thenAnswer(invocation -> {
                 ragStarted.countDown();
                 releaseRag.await(5, TimeUnit.SECONDS);
                 return "检索上下文";
