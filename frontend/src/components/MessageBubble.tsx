@@ -332,7 +332,6 @@ export const MessageBubble = memo(function MessageBubble({
           {showFooter &&
             footerMode === 'full' &&
             (showMetrics || hasBody) &&
-            !isStreaming &&
             !isFailed && (
               <FooterActions
                 variant="assistant"
@@ -347,6 +346,7 @@ export const MessageBubble = memo(function MessageBubble({
                 canRegenerate={canRegenerate}
                 onRegenerate={onRegenerate}
                 onReport={handleReport}
+                copyOnly={isStreaming}
               />
             )}
           {reportModal}
