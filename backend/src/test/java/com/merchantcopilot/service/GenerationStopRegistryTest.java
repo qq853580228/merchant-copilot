@@ -1,5 +1,7 @@
 package com.merchantcopilot.service;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,5 +62,21 @@ class GenerationStopRegistryTest {
         // 旧代次收尾：不能清掉新一代的停止意图
         registry.clearIntent("m1", first);
         assertThat(registry.hasIntent("m1", second)).isTrue();
+    }
+
+    @Test
+    void stopBeforeRegistrationWaitsForTerminalState() throws Exception {
+        // 停止早于登记：不得立即返回，必须等 registerPending 补上终态信号
+        CompletableFuture<Void> stopDone = CompletableFuture.runAsync(() -> registry.stop("m1"));
+        Thread.sleep(100);
+        assertThat(stopDone).isNotDone();
+
+        String generationId = registry.registerPending("m1");
+        Thread.sleep(100);
+        // 登记后仍等终态落库，confirmTerminal 才唤醒
+        assertThat(stopDone).isNotDone();
+
+        registry.confirmTerminal("m1", generationId);
+        stopDone.get(3, TimeUnit.SECONDS);
     }
 }

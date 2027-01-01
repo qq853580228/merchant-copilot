@@ -119,7 +119,7 @@ class GenerationStopRegistry {
         stopIntents.remove(messageId);
     }
 
-    /** 用户主动停止：记意图 → 取消生成订阅 → 等终态落库后再返回 */
+    /** 用户主动停止：记意图 → 等生成登记 → 取消生成订阅 → 等终态落库后再返回 */
     void stop(String messageId, String generationId) {
         if (!StringUtils.hasText(messageId)) {
             return;
@@ -130,7 +130,8 @@ class GenerationStopRegistry {
             return;
         }
         recordIntent(messageId, generationId);
-        CompletableFuture<Void> terminalSignal = terminalSignals.get(messageId);
+        // 停止早于 registerPending 到达：有界等待补上终态信号，不再立即返回
+        CompletableFuture<Void> terminalSignal = awaitRegistration(messageId);
         Disposable connection = runningGenerations.remove(messageId);
         if (connection != null) {
             connection.dispose();
@@ -150,9 +151,25 @@ class GenerationStopRegistry {
     }
 
     /**
-     * 等终态落库后再返回：生成尚未登记（prepareChat 之前）时没有信号，直接返回——
-     * 那时消息还没被改成 streaming，前端回查不会误判。
+     * 等 registerPending 登记终态信号：停止早于生成登记时限内等待，
+     * 超时仍未登记说明生成未真正开始，按旧行为直接返回。
      */
+    private CompletableFuture<Void> awaitRegistration(String messageId) {
+        CompletableFuture<Void> signal = terminalSignals.get(messageId);
+        long deadline = System.nanoTime() + CONFIRM_TIMEOUT.toNanos();
+        while (signal == null && System.nanoTime() < deadline) {
+            try {
+                Thread.sleep(10);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+            signal = terminalSignals.get(messageId);
+        }
+        return signal;
+    }
+
+    /** 等终态落库后再返回；无信号（登记超时，生成未开始）时直接返回 */
     private void awaitTerminal(CompletableFuture<Void> terminalSignal) {
         if (terminalSignal == null) {
             return;
