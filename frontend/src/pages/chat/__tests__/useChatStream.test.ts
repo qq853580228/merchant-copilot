@@ -321,7 +321,7 @@ describe('useChatStream', () => {
     });
   });
 
-  it('停止后回查读到上一轮旧回答：不用它覆盖已停止的消息', async () => {
+  it('非深度停止免回查：不请求 /messages/page，本地已停止结果与新 model 直接定格', async () => {
     queryClient.setQueryData<MessagePage>(messagesKey('c1'), {
       items: [
         {
@@ -347,7 +347,7 @@ describe('useChatStream', () => {
       hasMore: false,
       nextCursor: null,
     });
-    // 停止请求早于服务端开始本次生成：回查读到的仍是上一轮已落库的旧回答
+    // 若发生回查会读到上一轮已落库的旧回答：非深度停止不应发起回查
     const invalidateSpy = vi
       .spyOn(queryClient, 'invalidateQueries')
       .mockImplementation(async () => {
@@ -373,6 +373,7 @@ describe('useChatStream', () => {
     vi.mocked(streamConversationMessage).mockImplementationOnce(
       (options) =>
         new Promise((_resolve, reject) => {
+          options.onMeta({ messageId: 'a1', userMessageId: 'u1', model: 'new-model' });
           options.signal?.addEventListener('abort', () =>
             reject(new DOMException('aborted', 'AbortError')),
           );
@@ -400,14 +401,15 @@ describe('useChatStream', () => {
       await started;
     });
 
-    // 回查只用于补思考耗时：正文与状态保留本地已停止的结果，旧回答不能被显示回来
-    expect(invalidateSpy).toHaveBeenCalled();
+    // 非深度停止免回查：无 /messages/page 请求，正文/状态/model 均为本地结果
+    expect(invalidateSpy).not.toHaveBeenCalled();
     const assistant = queryClient
       .getQueryData<MessagePage>(messagesKey('c1'))
       ?.items.find((item) => item.id === 'a1');
     expect(assistant?.status).toBe('stopped');
     expect(assistant?.content).toBe('');
     expect(assistant?.durationMs).not.toBe(6713);
+    expect(assistant?.model).toBe('new-model');
     invalidateSpy.mockRestore();
   });
 
