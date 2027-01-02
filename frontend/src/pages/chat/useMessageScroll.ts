@@ -283,7 +283,6 @@ export function useMessageScroll({
       container.removeEventListener('wheel', stopSettling);
       container.removeEventListener('touchmove', stopSettling);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeStream]);
 
   /**
