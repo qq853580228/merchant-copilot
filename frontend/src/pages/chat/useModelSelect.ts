@@ -37,10 +37,10 @@ export function useModelSelect() {
   const selectedModelInfo = aiModels.find((model) => model.id === selectedModel);
   const showModelSelect = aiModelsQuery.data?.provider !== 'none' && aiModels.length > 0;
   const requestModel = showModelSelect && selectedModel ? selectedModel : undefined;
-  /** 能力开关：字段缺省时按支持处理，避免旧后端或不支持的模型误关功能 */
+  /** 能力开关：思考模式缺省按支持处理，避免旧后端误关；上传默认关闭，仅模型显式声明 upload 才显示入口 */
   const showReasoning =
     Boolean(selectedModelInfo) && selectedModelInfo?.reasoning !== false;
-  const allowUpload = !selectedModelInfo || selectedModelInfo.upload !== false;
+  const allowUpload = selectedModelInfo?.upload === true;
 
   return {
     aiModels,

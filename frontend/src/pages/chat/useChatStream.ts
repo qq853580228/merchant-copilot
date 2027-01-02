@@ -467,9 +467,12 @@ export function useChatStream({
     rememberStopped(serverMessageId);
     // 停止接口落定前保持「停止中」，期间不允许再发起新生成
     beginStopping(stream.conversationId);
-    void stopOnServer(stream.conversationId, serverMessageId, stream.generationId).finally(() =>
-      controller?.abort(),
-    );
+    void stopOnServer(
+      stream.conversationId,
+      serverMessageId,
+      stream.generationId,
+      () => controller?.abort(),
+    ).finally(() => controller?.abort());
   }
 
   /** 待停止等待结束（meta 到达或超时）：清掉兜底定时器 */
@@ -479,20 +482,62 @@ export function useChatStream({
     pendingStopTimerRef.current = null;
   }
 
+  /** 本轮 stream fetch 的 settle 通知：停止后的回查须等它落定，避免读到 regenerate 前旧行 */
+  const fetchSettledRef = useRef<Promise<void> | null>(null);
+  /** 本轮 meta 下发的 model（null=尚未收到）：回查后据此判断本轮 regenerate 是否已落库 */
+  const metaModelRef = useRef<string | null>(null);
+
+  /** 停止后回查：本轮 regenerate 未落库时延迟 500ms 重试，最多 2 次，之后按现状展示 */
+  async function refreshStoppedMessageWithRetry(conversationId: string, messageId: string) {
+    const metaModel = metaModelRef.current;
+    const localBefore = readCachedMessage(conversationId, messageId);
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (attempt > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, 500));
+      }
+      await refreshStoppedMessage(conversationId, messageId);
+      const row = readCachedMessage(conversationId, messageId);
+      if (metaModel) {
+        // meta 已到：服务端行 model 与本轮一致才算 regenerate 已落库
+        if (row?.model === metaModel) return;
+        continue;
+      }
+      // meta 未到：比 regeneratedAt/model 与回查前本地行，明显早于本轮占位即未生效
+      const rowAt = row?.regeneratedAt ? Date.parse(row.regeneratedAt) : Number.NaN;
+      const localAt = localBefore?.regeneratedAt
+        ? Date.parse(localBefore.regeneratedAt)
+        : Number.NaN;
+      let applied = true;
+      if (!Number.isNaN(localAt)) {
+        applied = Number.isNaN(rowAt) ? row?.model === localBefore?.model : rowAt >= localAt - 5000;
+      }
+      if (applied) return;
+    }
+  }
+
   /**
    * 调停止接口并回查终态：失败重试一次，两次都失败说明服务端可能还在生成，
    * 此时不解除「停止中」，交由门禁超时兜底，避免立刻发起的新一轮被误杀。
    */
-  async function stopOnServer(conversationId: string, messageId: string, generationId?: string) {
+  async function stopOnServer(
+    conversationId: string,
+    messageId: string,
+    generationId?: string,
+    abortStream?: () => void,
+  ) {
     if (!(await requestStopWithRetry(conversationId, messageId, generationId))) {
       toast.warning('停止生成失败，请稍后重试');
       return;
     }
-    // 204 后定格：正文回写 + 标记已停止，再回查（回查只补思考耗时，本地已停止的结果优先）
+    // 204 后定格：正文回写 + 标记已停止
     finalizeStreamContent(conversationId, messageId);
     updateMessage(conversationId, messageId, (item) => ({ ...item, status: 'stopped' }));
-    await refreshStoppedMessage(conversationId, messageId);
     endStopping(conversationId);
+    // 先中断本让 stream fetch settle，回查推迟到 settle 之后，避免慢网络下读到 regenerate 前旧行
+    abortStream?.();
+    const settled = fetchSettledRef.current;
+    if (settled) await settled;
+    await refreshStoppedMessageWithRetry(conversationId, messageId);
   }
 
   /** 停止接口失败重试一次：仍失败返回 false */
@@ -606,6 +651,12 @@ export function useChatStream({
     patchStoppedIds((ids) => delete ids[assistantId]);
     const controller = openStream(stream);
 
+    metaModelRef.current = null;
+    let markFetchSettled: () => void = () => {};
+    fetchSettledRef.current = new Promise<void>((resolve) => {
+      markFetchSettled = resolve;
+    });
+
     try {
       const result = await streamConversationMessage({
         conversationId,
@@ -617,6 +668,7 @@ export function useChatStream({
         thinking: deepThinking,
         signal: controller.signal,
         onMeta: (meta: StreamMeta) => {
+          metaModelRef.current = meta.model || null;
           // 记录服务端消息 id 与本次生成代次，供「停止」精确取消这一轮
           stream.serverMessageId = meta.messageId;
           stream.generationId = meta.generationId;
@@ -631,9 +683,12 @@ export function useChatStream({
             // 停止意图早于 meta：拿到服务端 id 立即调停止接口，再断开 SSE
             clearPendingStopTimer();
             rememberStopped(meta.messageId);
-            void stopOnServer(conversationId, meta.messageId, meta.generationId).finally(() =>
-              controller.abort(),
-            );
+            void stopOnServer(
+              conversationId,
+              meta.messageId,
+              meta.generationId,
+              () => controller.abort(),
+            ).finally(() => controller.abort());
             return;
           }
           // 停止/切换后活动流已被接管：迟到的 meta 不再写回消息
@@ -647,7 +702,7 @@ export function useChatStream({
           }));
         },
         ...chunkHandlers(conversationId, assistantId),
-      });
+      }).finally(() => markFetchSettled());
 
       if (!isActive(assistantId)) return;
       // 流结束：completeStream 内先回写正文再写终态，保证尾部内容完整
@@ -726,6 +781,12 @@ export function useChatStream({
       status: 'streaming',
     }));
 
+    metaModelRef.current = null;
+    let markFetchSettled: () => void = () => {};
+    fetchSettledRef.current = new Promise<void>((resolve) => {
+      markFetchSettled = resolve;
+    });
+
     try {
       const result = await resumeConversationStream({
         conversationId,
@@ -739,7 +800,7 @@ export function useChatStream({
           }));
         }),
         ...chunkHandlers(conversationId, serverMessageId),
-      });
+      }).finally(() => markFetchSettled());
 
       if (!isActive(serverMessageId)) return;
       // 有终态：回写正文与终态并刷新会话列表；无进行中任务（缓冲过期）：拉落库终态兜底

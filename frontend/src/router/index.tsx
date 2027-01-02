@@ -1,8 +1,7 @@
 import { Spin } from 'antd';
-import { Suspense, lazy, type ReactNode } from 'react';
+import { Suspense, lazy } from 'react';
 import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { ROUTE_PATH } from '@/constants/route';
-import { useAuthStore } from '@/store/auth';
 import { AlertPage } from '@/pages/AlertPage';
 import { ChatPage } from '@/pages/ChatPage';
 import { DataImportPage } from '@/pages/DataImportPage';
@@ -14,6 +13,7 @@ import { RegisterPage } from '@/pages/RegisterPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { SharedConversationPage } from '@/pages/SharedConversationPage';
 import { RedirectIfAuthed, RequireAuth } from './guards';
+import { RequirePermission } from '@/components/RequirePermission'
 
 // 看板依赖 ECharts，按路由懒加载以缩减首屏体积
 const AnalyticsPage = lazy(() =>
@@ -25,15 +25,6 @@ const UsersPage = lazy(() =>
 const AuditLogPage = lazy(() =>
   import('@/pages/admin/AuditLogPage').then((module) => ({ default: module.AuditLogPage })),
 );
-
-/** 权限守卫：无 sys_user 权限时回首页（对应后端 @PreAuthorize("hasAuthority('sys_user')")） */
-function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
-  const hasPermission = useAuthStore((state) => state.hasPermission);
-  if (!hasPermission(permission)) {
-    return <Navigate to={ROUTE_PATH.root} replace />;
-  }
-  return <>{children}</>;
-}
 
 /** 看板懒加载占位：铺满 chat-panel 内容区（基础布局内不再是整视口） */
 const pageLoadingFallback = (

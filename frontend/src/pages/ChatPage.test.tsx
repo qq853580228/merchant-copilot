@@ -212,6 +212,12 @@ describe('ChatPage 输入框回显策略', () => {
   }, 15000);
 
   it('附件发送后立即隐藏，失败时回显附件', async () => {
+    // 上传入口默认隐藏，仅当选中模型声明 upload 能力时才渲染
+    mocks.listAiModels.mockResolvedValue({
+      provider: 'openai',
+      defaultModel: 'vision',
+      models: [{ id: 'vision', label: '视觉模型', upload: true }],
+    });
     mocks.uploadFile.mockResolvedValue({
       id: 'a1',
       url: '/api/uploads/a1',
@@ -227,11 +233,15 @@ describe('ChatPage 输入框回显策略', () => {
     await screen.findByLabelText('输入经营问题');
 
     const file = new File(['x'], 'a1.png', { type: 'image/png' });
-    const uploadInput = document.querySelector('input[type="file"]');
-    expect(uploadInput).not.toBeNull();
+    // 模型列表异步返回后才渲染上传控件
+    const uploadInput = await waitFor(() => {
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+      expect(input).not.toBeNull();
+      return input!;
+    });
     // 消息列表加载期间上传控件是禁用的，等其可用再上传
     await waitFor(() => expect(uploadInput).toBeEnabled());
-    await userEvent.upload(uploadInput as HTMLInputElement, file);
+    await userEvent.upload(uploadInput, file);
     await waitFor(() => expect(screen.getByLabelText('移除 a1.png')).toBeInTheDocument());
 
     // 仅附件、无文字也可发送，发送后附件立即从输入区消失

@@ -380,6 +380,8 @@ data: {"type":"tool_call","name":"get_sales_summary","status":"done","error":nul
 - [x] T5.1 对话内工具调用轨迹渲染
 - [x] T4.1 后端统一响应信封 + 数字错误码
 - [x] T4.2 前端信封切换 + 按 code 分支
+- [x] T5.2 经营分析导出补全（CSV 全量 + PNG 改名）
+- [x] T5.3 流式面板提前折叠（参考来源 / 思考过程）
 
 ---
 
