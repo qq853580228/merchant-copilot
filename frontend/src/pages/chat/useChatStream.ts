@@ -317,10 +317,14 @@ export function useChatStream({
    * 此时回查读到的仍是上一轮的旧正文，直接覆盖缓存会把原回答重新显示出来。
    * 因此只有服务端已写入终态才采信整行，否则正文/状态保留本地已停止的结果。
    */
-  async function refreshStoppedMessage(conversationId: string, messageId: string) {
+  async function refreshStoppedMessage(conversationId: string, messageId: string): Promise<string | null> {
     const local = readCachedMessage(conversationId, messageId);
     await queryClient.invalidateQueries({ queryKey: messagesKey(conversationId) });
-    if (!local) return;
+    const serverModel =
+      queryClient
+        .getQueryData<MessagePage>(messagesKey(conversationId))
+        ?.items.find((item) => item.id === messageId)?.model ?? null;
+    if (!local) return serverModel;
     queryClient.setQueryData<MessagePage>(messagesKey(conversationId), (current) => {
       if (!current) return current;
       const index = current.items.findIndex((item) => item.id === messageId);
@@ -332,6 +336,8 @@ export function useChatStream({
         ...server,
         status: local.status,
         content: local.content,
+        // model 本地优先：meta 下发的新 model 不被未落库旧行的旧 model 覆盖
+        model: local.model ?? server.model,
         reasoning: local.reasoning,
         durationMs: local.durationMs,
         ttftMs: local.ttftMs,
@@ -339,6 +345,7 @@ export function useChatStream({
       };
       return { ...current, items };
     });
+    return serverModel;
   }
 
   /** 用户消息先以临时 id 入列，拿到服务端 id 后替换，避免删除/分享时引用不存在的 id */
@@ -495,13 +502,13 @@ export function useChatStream({
       if (attempt > 0) {
         await new Promise((resolve) => window.setTimeout(resolve, 500));
       }
-      await refreshStoppedMessage(conversationId, messageId);
-      const row = readCachedMessage(conversationId, messageId);
+      const serverModel = await refreshStoppedMessage(conversationId, messageId);
       if (metaModel) {
-        // meta 已到：服务端行 model 与本轮一致才算 regenerate 已落库
-        if (row?.model === metaModel) return;
+        // meta 已到：服务端原始 model 与本轮一致才算 regenerate 已落库（合并后 row.model 恒为本地值）
+        if (serverModel === metaModel) return;
         continue;
       }
+      const row = readCachedMessage(conversationId, messageId);
       // meta 未到：比 regeneratedAt/model 与回查前本地行，明显早于本轮占位即未生效
       const rowAt = row?.regeneratedAt ? Date.parse(row.regeneratedAt) : Number.NaN;
       const localAt = localBefore?.regeneratedAt
@@ -535,6 +542,9 @@ export function useChatStream({
     endStopping(conversationId);
     // 先中断本让 stream fetch settle，回查推迟到 settle 之后，避免慢网络下读到 regenerate 前旧行
     abortStream?.();
+    // 非深度停止免回查：reasoning 为 null 表示本轮未开思考，无思考耗时可回显，回查只会闪现未落库旧行的旧 model
+    const local = readCachedMessage(conversationId, messageId);
+    if (local && local.reasoning == null) return;
     const settled = fetchSettledRef.current;
     if (settled) await settled;
     await refreshStoppedMessageWithRetry(conversationId, messageId);
@@ -691,8 +701,11 @@ export function useChatStream({
             ).finally(() => controller.abort());
             return;
           }
-          // 停止/切换后活动流已被接管：迟到的 meta 不再写回消息
-          if (!isActive(assistantId)) return;
+          // 停止/切换后活动流已被接管：迟到的 meta 只回写 model（停止后免回查，本地是新 model 的唯一来源）
+          if (!isActive(assistantId)) {
+            updateMessage(conversationId, assistantId, (item) => ({ ...item, model: meta.model }));
+            return;
+          }
           updateMessage(conversationId, assistantId, (item) => ({
             ...item,
             status: 'streaming',
